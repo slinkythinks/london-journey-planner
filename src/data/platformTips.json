@@ -1,0 +1,20 @@
+{
+  "tips": [
+    {
+      "station": "Bank",
+      "from_line": "Central",
+      "direction": "Eastbound",
+      "to_connection": "Northern Line Southbound",
+      "best_carriage": "Front 2 carriages",
+      "notes": "Exit at front of train, follow signs to Northern line — saves ~90 seconds"
+    },
+    {
+      "station": "Waterloo",
+      "from_line": "Jubilee",
+      "direction": "Eastbound",
+      "to_connection": "Waterloo & City Line",
+      "best_carriage": "Rear carriage",
+      "notes": "Rear exit puts you directly at W&C platform entrance"
+    }
+  ]
+}
