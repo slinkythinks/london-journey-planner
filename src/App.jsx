@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import JourneySearch from './components/JourneySearch'
+import LiveDepartureSearch from './components/LiveDepartureSearch'
 import { planJourney } from './api/tfl'
 
 // ─────────────────────────────────────────────
@@ -30,7 +31,31 @@ function formatTime(isoString) {
 }
 
 // ─────────────────────────────────────────────
-// HELPER — Detect if two journeys are the same route
+// HELPER — Format pence to pounds
+// ─────────────────────────────────────────────
+function formatFare(pence) {
+  if (!pence && pence !== 0) return null
+  return `£${(pence / 100).toFixed(2)}`
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Extract fare info from a journey
+// ─────────────────────────────────────────────
+function getFareInfo(journey) {
+  const fares = journey.fare?.fares
+  if (!fares || fares.length === 0) return null
+  const fare = fares[0]
+  if (!fare || !fare.cost) return null
+  return {
+    cost: formatFare(fare.cost),
+    rawCost: fare.cost,
+    lowZone: fare.lowZone || null,
+    highZone: fare.highZone || null,
+  }
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Detect if two journeys are same route
 // ─────────────────────────────────────────────
 function isSameRoute(journeyA, journeyB) {
   if (journeyA.legs.length !== journeyB.legs.length) return false
@@ -81,15 +106,6 @@ function JourneyLeg({ leg }) {
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
 
-  // ── TEMPORARY DIAGNOSTIC — remove after fixing ──
-  console.log('--- LEG ---')
-  console.log('Departure station:', departureStation)
-  console.log('Arrival station:', arrivalStation)
-  console.log('Stops array:', stops.map(s => s.name))
-  console.log('Stops length:', stops.length)
-  console.log('numberOfStops:', numberOfStops)
-  // ── END DIAGNOSTIC ──
-
   // ── Walking leg ──
   if (isWalking) {
     return (
@@ -136,15 +152,13 @@ function JourneyLeg({ leg }) {
           </div>
         </div>
 
-        {/* Stops indicator — right side of header */}
+        {/* Stops indicator */}
         <div className="text-sm text-right shrink-0 ml-2">
           {isDirect ? (
-            // 1 stop — no dropdown, just a label
             <span className="text-gray-400 font-medium">
               1 stop
             </span>
           ) : (
-            // Multiple stops — show expandable button
             <button
               onClick={() => setShowStops(!showStops)}
               className="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
@@ -172,7 +186,7 @@ function JourneyLeg({ leg }) {
         </div>
       </div>
 
-      {/* Expandable intermediate stops — only when more than 1 stop */}
+      {/* Expandable intermediate stops */}
       {!isDirect && showStops && intermediateStops.length > 0 && (
         <div className="bg-gray-50 border-t border-gray-100">
           {intermediateStops.map((stop, i) => (
@@ -218,6 +232,7 @@ function ExpandedJourney({ journey, index, onClose }) {
   const departureTime = formatTime(journey.startDateTime)
   const arrivalTime = formatTime(journey.arrivalDateTime)
   const isDirect = journey.legs.filter(l => l.mode?.name !== 'walking').length === 1
+  const fareInfo = getFareInfo(journey)
 
   return (
     <div className="fixed inset-0 bg-gray-100 z-50 overflow-y-auto">
@@ -264,6 +279,25 @@ function ExpandedJourney({ journey, index, onClose }) {
           ← Back to all options
         </button>
 
+        {/* Fare info */}
+        {fareInfo && (
+          <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 flex items-center justify-between">
+            <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
+              💳 Oyster PAYG
+            </span>
+            <div className="flex items-center gap-2">
+              {fareInfo.lowZone && fareInfo.highZone && (
+                <span className="text-xs text-gray-400">
+                  Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+                </span>
+              )}
+              <span className="bg-blue-50 text-blue-700 text-base font-bold px-3 py-1.5 rounded-full border border-blue-100">
+                {fareInfo.cost}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* All legs */}
         <div className="flex flex-col gap-3">
           {journey.legs.map((leg, i) => (
@@ -295,6 +329,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
   const transitLegs = first.legs.filter(l => l.mode?.name !== 'walking')
   const isDirect = transitLegs.length === 1
   const changes = transitLegs.length - 1
+  const fareInfo = getFareInfo(first)
 
   return (
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
@@ -334,6 +369,25 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
         ))}
       </div>
 
+      {/* Fare section */}
+      {fareInfo && (
+        <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 flex items-center justify-between">
+          <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
+            💳 Oyster PAYG
+          </span>
+          <div className="flex items-center gap-2">
+            {fareInfo.lowZone && fareInfo.highZone && (
+              <span className="text-xs text-gray-400">
+                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+              </span>
+            )}
+            <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
+              {fareInfo.cost}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Later departures on same route */}
       {journeys.length > 1 && (
         <div className="border-t border-gray-100 px-4 py-3 bg-gray-50">
@@ -341,15 +395,32 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
             Later departures on this route
           </p>
           <div className="flex flex-wrap gap-2">
-            {journeys.map((j, i) => (
-              <button
-                key={i}
-                onClick={() => onSelect(j, groupIndex)}
-                className="bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-medium px-3 py-1 rounded-full border border-blue-100 transition-colors"
-              >
-                {formatTime(j.startDateTime)}
-              </button>
-            ))}
+            {journeys.map((j, i) => {
+              const thisFare = getFareInfo(j)
+              const isCheaper =
+                fareInfo &&
+                thisFare &&
+                thisFare.rawCost < fareInfo.rawCost
+
+              return (
+                <button
+                  key={i}
+                  onClick={() => onSelect(j, groupIndex)}
+                  className={`text-sm font-medium px-3 py-1 rounded-full border transition-colors ${
+                    isCheaper
+                      ? 'bg-green-50 hover:bg-green-100 text-green-700 border-green-200'
+                      : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-100'
+                  }`}
+                >
+                  {formatTime(j.startDateTime)}
+                  {isCheaper && thisFare && (
+                    <span className="ml-1 text-xs">
+                      · {thisFare.cost}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -410,9 +481,10 @@ function App() {
         {/* Asymmetric layout */}
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
 
-          {/* LEFT COLUMN — Search */}
+          {/* LEFT COLUMN — Search + Live Departures */}
           <div className="flex flex-col gap-6">
             <JourneySearch onSearch={handleSearch} />
+            <LiveDepartureSearch />
           </div>
 
           {/* RIGHT COLUMN — Results */}

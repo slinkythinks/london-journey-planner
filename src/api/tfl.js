@@ -69,6 +69,12 @@ export async function planJourney(from, to, timeOptions = {}) {
   const data = await response.json()
   console.log('Full response:', data)
 
+  // TEMPORARY — log fare data
+data.journeys?.forEach((journey, i) => {
+  console.log(`Journey ${i + 1} fares:`, journey.fare)
+  console.log(`Journey ${i + 1} fare breakdown:`, journey.fare?.fares)
+})
+
   if (response.status === 300) {
     return {
       ambiguous: true,
@@ -176,4 +182,46 @@ export async function getLineStatus() {
   )
   if (!response.ok) throw new Error('Failed to get line status')
   return response.json()
+}
+
+// ─────────────────────────────────────────────
+// LIVE DEPARTURES — Get upcoming departures for
+// a specific stop and line
+// ─────────────────────────────────────────────
+export async function getDepartures(stopId, lineId, limit = 20) {
+  const response = await fetch(
+    `${BASE_URL}/StopPoint/${stopId}/Arrivals?app_key=${API_KEY}`
+  )
+  if (!response.ok) throw new Error('Failed to get departures')
+  const data = await response.json()
+
+  const filtered = lineId
+    ? data.filter(d => d.lineId?.toLowerCase() === lineId.toLowerCase())
+    : data
+
+  const sorted = filtered.sort((a, b) =>
+    new Date(a.expectedArrival) - new Date(b.expectedArrival)
+  )
+
+  return sorted.slice(0, limit)
+}
+
+// ─────────────────────────────────────────────
+// Get calling points for a specific vehicle
+// to check if it stops at our destination
+// ─────────────────────────────────────────────
+export async function getVehicleStops(vehicleId, lineId) {
+  const response = await fetch(
+    `${BASE_URL}/Vehicle/${vehicleId}/Arrivals?app_key=${API_KEY}`
+  )
+  if (!response.ok) throw new Error('Failed to get vehicle stops')
+  const data = await response.json()
+
+  // Filter to only stops on our specific line
+  // to avoid getting stops from other lines using same vehicle ID
+  const filtered = lineId
+    ? data.filter(s => s.lineId?.toLowerCase() === lineId.toLowerCase())
+    : data
+
+  return filtered.sort((a, b) => a.timeToStation - b.timeToStation)
 }
