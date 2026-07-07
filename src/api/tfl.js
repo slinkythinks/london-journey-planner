@@ -43,22 +43,39 @@ async function resolveStationId(id) {
 // ─────────────────────────────────────────────
 // JOURNEY PLANNING
 // ─────────────────────────────────────────────
-export async function planJourney(from, to) {
+export async function planJourney(from, to, departureTime = 'now') {
   // Resolve both station IDs in case either is a HUB code
   const resolvedFrom = await resolveStationId(from)
   const resolvedTo = await resolveStationId(to)
 
   console.log('Resolved IDs — From:', resolvedFrom, '| To:', resolvedTo)
 
-  const url = `${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}?app_key=${API_KEY}`
+  const url = new URL(`${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}`)
+  url.searchParams.set('app_key', API_KEY)
 
-  console.log('Calling URL:', url)
+  if (departureTime && departureTime !== 'now') {
+    const [hours, minutes] = departureTime.split(':')
+    url.searchParams.set('time', `${hours}${minutes}`)
+    url.searchParams.set('timeIs', 'departing')
+  }
 
-  const response = await fetch(url)
+  console.log('Calling URL:', url.toString())
+
+  const response = await fetch(url.toString())
   console.log('Response status:', response.status)
 
   const data = await response.json()
   console.log('Full response:', data)
+
+  // Temporary — log all legs and their stops
+data.journeys[0]?.legs.forEach((leg, i) => {
+  console.log(`Leg ${i + 1}:`, leg.instruction.summary)
+  console.log(`Intermediate stops:`, leg.path?.stopPoints)
+  console.log(`Departure point:`, leg.departurePoint)
+  console.log(`Arrival point:`, leg.arrivalPoint)
+  console.log(`Departure time:`, leg.departureTime)
+  console.log(`Arrival time:`, leg.arrivalTime)
+})
 
   // 300 = still ambiguous even after resolving
   if (response.status === 300) {
@@ -76,6 +93,52 @@ export async function planJourney(from, to) {
   }
 
   return { ambiguous: false, journeys: data.journeys }
+}
+
+// ─────────────────────────────────────────────
+// LINE ROUTE SEQUENCE — Used for realistic maps and stop lists
+// ─────────────────────────────────────────────
+export async function getLineRouteSequence(lineId) {
+  if (!lineId) return null
+
+  const directions = ['outbound', 'inbound']
+
+  for (const direction of directions) {
+    const response = await fetch(
+      `${BASE_URL}/Line/${encodeURIComponent(lineId)}/Route/Sequence/${direction}?app_key=${API_KEY}`
+    )
+
+    if (!response.ok) continue
+
+    const data = await response.json()
+    const sequences = Array.isArray(data.stopPointSequences) ? data.stopPointSequences : []
+    const stopPoints = sequences.flatMap((sequence) => {
+      const points = Array.isArray(sequence?.stopPoint) ? sequence.stopPoint : []
+      return points.flatMap((point) => {
+        const lat = point?.lat ?? point?.latitude
+        const lon = point?.lon ?? point?.lng ?? point?.longitude
+        const name = point?.name || point?.stationName || point?.commonName
+        if (!name || typeof lat !== 'number' || typeof lon !== 'number') return []
+        return [{
+          id: point?.id || point?.stationNaptan || name,
+          name,
+          lat,
+          lon
+        }]
+      })
+    })
+
+    const lineStrings = Array.isArray(data.lineStrings) ? data.lineStrings : []
+
+    if (stopPoints.length > 0 || lineStrings.length > 0) {
+      return {
+        stops: stopPoints,
+        lineStrings
+      }
+    }
+  }
+
+  return null
 }
 
 // ─────────────────────────────────────────────
