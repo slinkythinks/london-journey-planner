@@ -43,41 +43,32 @@ async function resolveStationId(id) {
 // ─────────────────────────────────────────────
 // JOURNEY PLANNING
 // ─────────────────────────────────────────────
-export async function planJourney(from, to, departureTime = 'now') {
-  // Resolve both station IDs in case either is a HUB code
+export async function planJourney(from, to, timeOptions = {}) {
   const resolvedFrom = await resolveStationId(from)
   const resolvedTo = await resolveStationId(to)
 
   console.log('Resolved IDs — From:', resolvedFrom, '| To:', resolvedTo)
 
-  const url = new URL(`${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}`)
-  url.searchParams.set('app_key', API_KEY)
+  // Build query string
+  let query = `app_key=${API_KEY}`
 
-  if (departureTime && departureTime !== 'now') {
-    const [hours, minutes] = departureTime.split(':')
-    url.searchParams.set('time', `${hours}${minutes}`)
-    url.searchParams.set('timeIs', 'departing')
+  // Add time parameters if not "leave now"
+  if (timeOptions.date && timeOptions.time) {
+    query += `&date=${timeOptions.date}`
+    query += `&time=${timeOptions.time}`
+    query += `&timeIs=${timeOptions.timeIs}`
   }
 
-  console.log('Calling URL:', url.toString())
+  const url = `${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}?${query}`
 
-  const response = await fetch(url.toString())
+  console.log('Calling URL:', url)
+
+  const response = await fetch(url)
   console.log('Response status:', response.status)
 
   const data = await response.json()
   console.log('Full response:', data)
 
-  // Temporary — log all legs and their stops
-data.journeys[0]?.legs.forEach((leg, i) => {
-  console.log(`Leg ${i + 1}:`, leg.instruction.summary)
-  console.log(`Intermediate stops:`, leg.path?.stopPoints)
-  console.log(`Departure point:`, leg.departurePoint)
-  console.log(`Arrival point:`, leg.arrivalPoint)
-  console.log(`Departure time:`, leg.departureTime)
-  console.log(`Arrival time:`, leg.arrivalTime)
-})
-
-  // 300 = still ambiguous even after resolving
   if (response.status === 300) {
     return {
       ambiguous: true,

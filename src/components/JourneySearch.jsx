@@ -1,6 +1,39 @@
 import { useState } from 'react'
 import { searchStations } from '../api/tfl'
 
+// ─────────────────────────────────────────────
+// HELPER — Clean up station names from TfL data
+// ─────────────────────────────────────────────
+function cleanStationName(name) {
+  if (!name) return ''
+  return name
+    .replace(/ Underground Station$/i, '')
+    .replace(/ Rail Station$/i, '')
+    .replace(/ DLR Station$/i, '')
+    .replace(/ Overground Station$/i, '')
+    .replace(/ Elizabeth Line Station$/i, '')
+    .replace(/ Tram Stop$/i, '')
+    .replace(/ Bus Station$/i, '')
+    .replace(/ Ferry Terminal$/i, '')
+    .replace(/ Station$/i, '')
+    .trim()
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Get today's date in YYYY-MM-DD format
+// ─────────────────────────────────────────────
+function getTodayDate() {
+  return new Date().toISOString().split('T')[0]
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Get current time in HH:MM format
+// ─────────────────────────────────────────────
+function getCurrentTime() {
+  const now = new Date()
+  return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+}
+
 function JourneySearch({ onSearch }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -8,15 +41,13 @@ function JourneySearch({ onSearch }) {
   const [toId, setToId] = useState('')
   const [fromSuggestions, setFromSuggestions] = useState([])
   const [toSuggestions, setToSuggestions] = useState([])
-  const [departureTime, setDepartureTime] = useState('now')
 
-  const timeOptions = Array.from({ length: 48 }, (_, index) => {
-    const hours = String(Math.floor(index / 2)).padStart(2, '0')
-    const minutes = index % 2 === 0 ? '00' : '30'
-    return `${hours}:${minutes}`
-  })
+  // Time options — default to "Leave now"
+  const [timeType, setTimeType] = useState('now') // 'now' | 'departing' | 'arriving'
+  const [date, setDate] = useState(getTodayDate())
+  const [time, setTime] = useState(getCurrentTime())
 
-  // Search stations as user types in From field
+  // ── Station search handlers ──
   async function handleFromChange(e) {
     const value = e.target.value
     setFrom(value)
@@ -29,7 +60,6 @@ function JourneySearch({ onSearch }) {
     }
   }
 
-  // Search stations as user types in To field
   async function handleToChange(e) {
     const value = e.target.value
     setTo(value)
@@ -42,30 +72,37 @@ function JourneySearch({ onSearch }) {
     }
   }
 
-  // When user clicks a suggestion from the dropdown
-function selectFrom(station) {
-  // Log what ID we're actually using
-  console.log('Selected from station:', station.id, station.name)
-  setFrom(station.name)
-  setFromId(station.id)
-  setFromSuggestions([])
-}
+  function selectFrom(station) {
+    setFrom(cleanStationName(station.name))
+    setFromId(station.id)
+    setFromSuggestions([])
+  }
 
-function selectTo(station) {
-  // Log what ID we're actually using
-  console.log('Selected to station:', station.id, station.name)
-  setTo(station.name)
-  setToId(station.id)
-  setToSuggestions([])
-}
+  function selectTo(station) {
+    setTo(cleanStationName(station.name))
+    setToId(station.id)
+    setToSuggestions([])
+  }
 
+  // ── Form submit ──
   function handleSubmit(e) {
     e.preventDefault()
-    if (fromId && toId) {
-      onSearch(fromId, toId, departureTime)
-    } else {
+    if (!fromId || !toId) {
       alert('Please select stations from the dropdown list!')
+      return
     }
+
+    // Build time options to pass to the API
+    const timeOptions =
+      timeType === 'now'
+        ? { timeIs: 'Departing', date: null, time: null }
+        : {
+            timeIs: timeType === 'departing' ? 'Departing' : 'Arriving',
+            date: date.replace(/-/g, ''),   // TfL wants YYYYMMDD
+            time: time.replace(':', ''),     // TfL wants HHMM
+          }
+
+    onSearch(fromId, toId, timeOptions)
   }
 
   return (
@@ -73,6 +110,7 @@ function selectTo(station) {
       <h2 className="text-lg font-bold mb-3 text-blue-700">
         🚇 Plan Your Journey
       </h2>
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
 
         {/* FROM input */}
@@ -92,7 +130,7 @@ function selectTo(station) {
                   onClick={() => selectFrom(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm"
                 >
-                  {station.name}
+                  {cleanStationName(station.name)}
                 </li>
               ))}
             </ul>
@@ -116,19 +154,73 @@ function selectTo(station) {
                   onClick={() => selectTo(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm"
                 >
-                  {station.name}
+                  {cleanStationName(station.name)}
                 </li>
               ))}
             </ul>
           )}
         </div>
 
+        {/* ── Time selector ── */}
+        <div className="flex flex-col gap-2">
+
+          {/* Leave now / Departing / Arriving toggle */}
+          <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
+            {[
+              { value: 'now', label: '🕐 Leave now' },
+              { value: 'departing', label: '🚉 Departing' },
+              { value: 'arriving', label: '🏁 Arriving' },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setTimeType(option.value)}
+                className={`text-xs font-medium py-1.5 px-1 rounded-md transition-colors ${
+                  timeType === option.value
+                    ? 'bg-white text-blue-700 shadow font-bold'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Date and time pickers — only show if not "Leave now" */}
+          {timeType !== 'now' && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-gray-400 font-medium">Date</label>
+                <input
+                  type="date"
+                  value={date}
+                  min={getTodayDate()}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-gray-400 font-medium">Time</label>
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          )}
+
+        </div>
+
+        {/* Submit button */}
         <button
           type="submit"
           className="bg-blue-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-blue-700 transition-colors"
         >
           Find Journeys 🔍
         </button>
+
       </form>
     </div>
   )

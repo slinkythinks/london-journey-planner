@@ -3,6 +3,24 @@ import JourneySearch from './components/JourneySearch'
 import { planJourney } from './api/tfl'
 
 // ─────────────────────────────────────────────
+// HELPER — Clean up station names from TfL data
+// ─────────────────────────────────────────────
+function cleanStationName(name) {
+  if (!name) return ''
+  return name
+    .replace(/ Underground Station$/i, '')
+    .replace(/ Rail Station$/i, '')
+    .replace(/ DLR Station$/i, '')
+    .replace(/ Overground Station$/i, '')
+    .replace(/ Elizabeth Line Station$/i, '')
+    .replace(/ Tram Stop$/i, '')
+    .replace(/ Bus Station$/i, '')
+    .replace(/ Ferry Terminal$/i, '')
+    .replace(/ Station$/i, '')
+    .trim()
+}
+
+// ─────────────────────────────────────────────
 // HELPER — Format time from ISO string to HH:MM
 // ─────────────────────────────────────────────
 function formatTime(isoString) {
@@ -15,10 +33,7 @@ function formatTime(isoString) {
 // HELPER — Detect if two journeys are the same route
 // ─────────────────────────────────────────────
 function isSameRoute(journeyA, journeyB) {
-  // Must have same number of legs
   if (journeyA.legs.length !== journeyB.legs.length) return false
-
-  // Each leg must use the same line
   return journeyA.legs.every((legA, i) => {
     const legB = journeyB.legs[i]
     const lineA = legA.routeOptions?.[0]?.name || legA.mode?.name
@@ -32,22 +47,16 @@ function isSameRoute(journeyA, journeyB) {
 // ─────────────────────────────────────────────
 function groupJourneys(journeys) {
   const groups = []
-
   journeys.forEach(journey => {
-    // Try to find an existing group this journey belongs to
     const existingGroup = groups.find(group =>
       isSameRoute(group[0], journey)
     )
-
     if (existingGroup) {
-      // Add to existing group as a later departure
       existingGroup.push(journey)
     } else {
-      // Start a new group
       groups.push([journey])
     }
   })
-
   return groups
 }
 
@@ -68,9 +77,18 @@ function JourneyLeg({ leg }) {
   const duration = leg.duration || 0
   const departureStation = leg.departurePoint?.commonName || ''
   const arrivalStation = leg.arrivalPoint?.commonName || ''
+  const numberOfStops = stops.length
+  const intermediateStops = stops.slice(0, -1)
+  const isDirect = numberOfStops <= 1
 
-  // Number of stops — subtract 1 because departure station is included
-  const numberOfStops = stops.length > 1 ? stops.length - 1 : 0
+  // ── TEMPORARY DIAGNOSTIC — remove after fixing ──
+  console.log('--- LEG ---')
+  console.log('Departure station:', departureStation)
+  console.log('Arrival station:', arrivalStation)
+  console.log('Stops array:', stops.map(s => s.name))
+  console.log('Stops length:', stops.length)
+  console.log('numberOfStops:', numberOfStops)
+  // ── END DIAGNOSTIC ──
 
   // ── Walking leg ──
   if (isWalking) {
@@ -104,7 +122,7 @@ function JourneyLeg({ leg }) {
               {lineName}
               {direction ? (
                 <span className="font-normal text-gray-500 text-sm ml-2">
-                  → towards {direction}
+                  → towards {cleanStationName(direction)}
                 </span>
               ) : null}
             </p>
@@ -118,16 +136,24 @@ function JourneyLeg({ leg }) {
           </div>
         </div>
 
-        {/* Stops toggle button */}
-        {numberOfStops > 0 && (
-          <button
-            onClick={() => setShowStops(!showStops)}
-            className="text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
-          >
-            {numberOfStops} stop{numberOfStops !== 1 ? 's' : ''}
-            <span className="text-xs">{showStops ? '▲' : '▼'}</span>
-          </button>
-        )}
+        {/* Stops indicator — right side of header */}
+        <div className="text-sm text-right shrink-0 ml-2">
+          {isDirect ? (
+            // 1 stop — no dropdown, just a label
+            <span className="text-gray-400 font-medium">
+              1 stop
+            </span>
+          ) : (
+            // Multiple stops — show expandable button
+            <button
+              onClick={() => setShowStops(!showStops)}
+              className="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
+            >
+              {numberOfStops} stops
+              <span className="text-xs">{showStops ? '▲' : '▼'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Departure station */}
@@ -137,24 +163,28 @@ function JourneyLeg({ leg }) {
           <div className="w-0.5 h-4 bg-gray-300" />
         </div>
         <div>
-          <p className="font-semibold text-gray-800 text-sm">{departureStation}</p>
+          <p className="font-semibold text-gray-800 text-sm">
+            {cleanStationName(departureStation)}
+          </p>
           {departureTime && (
             <p className="text-xs text-gray-400">Depart {departureTime}</p>
           )}
         </div>
       </div>
 
-      {/* Expandable intermediate stops */}
-      {showStops && stops.length > 0 && (
+      {/* Expandable intermediate stops — only when more than 1 stop */}
+      {!isDirect && showStops && intermediateStops.length > 0 && (
         <div className="bg-gray-50 border-t border-gray-100">
-          {stops.slice(0, -1).map((stop, i) => (
+          {intermediateStops.map((stop, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-1.5">
               <div className="flex flex-col items-center">
                 <div className="w-0.5 h-2 bg-gray-300" />
                 <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
                 <div className="w-0.5 h-2 bg-gray-300" />
               </div>
-              <p className="text-sm text-gray-500">{stop.name}</p>
+              <p className="text-sm text-gray-500">
+                {cleanStationName(stop.name)}
+              </p>
             </div>
           ))}
         </div>
@@ -167,7 +197,9 @@ function JourneyLeg({ leg }) {
           <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow" />
         </div>
         <div>
-          <p className="font-semibold text-gray-800 text-sm">{arrivalStation}</p>
+          <p className="font-semibold text-gray-800 text-sm">
+            {cleanStationName(arrivalStation)}
+          </p>
           {arrivalTime && (
             <p className="text-xs text-gray-400">Arrive {arrivalTime}</p>
           )}
@@ -203,7 +235,10 @@ function ExpandedJourney({ journey, index, onClose }) {
               )}
               <span className="text-blue-200 text-sm">·</span>
               <span className="text-blue-100 text-sm">
-                {isDirect ? '🟢 Direct' : `🔄 ${journey.legs.filter(l => l.mode?.name !== 'walking').length - 1} change(s)`}
+                {isDirect
+                  ? '🟢 Direct'
+                  : `🔄 ${journey.legs.filter(l => l.mode?.name !== 'walking').length - 1} change(s)`
+                }
               </span>
             </div>
           </div>
@@ -212,7 +247,6 @@ function ExpandedJourney({ journey, index, onClose }) {
               <p className="font-bold text-3xl">{totalDuration}</p>
               <p className="text-blue-100 text-sm">mins</p>
             </div>
-            {/* Close button */}
             <button
               onClick={onClose}
               className="bg-white text-blue-600 hover:bg-blue-50 font-bold rounded-full w-9 h-9 flex items-center justify-center text-lg transition-colors shadow"
@@ -252,15 +286,12 @@ function ExpandedJourney({ journey, index, onClose }) {
 
 // ─────────────────────────────────────────────
 // COMPONENT — Grouped journey card
-// (handles same route with multiple departures)
 // ─────────────────────────────────────────────
 function JourneyGroup({ journeys, groupIndex, onSelect }) {
   const first = journeys[0]
   const totalDuration = first.duration
   const departureTime = formatTime(first.startDateTime)
   const arrivalTime = formatTime(first.arrivalDateTime)
-
-  // Count non-walking legs to determine if direct
   const transitLegs = first.legs.filter(l => l.mode?.name !== 'walking')
   const isDirect = transitLegs.length === 1
   const changes = transitLegs.length - 1
@@ -268,7 +299,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
   return (
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
 
-      {/* Blue header — clickable for expanded view */}
+      {/* Blue header — clickable */}
       <button
         onClick={() => onSelect(first, groupIndex)}
         className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white px-4 py-3 flex items-center justify-between transition-colors cursor-pointer"
@@ -283,7 +314,10 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
             )}
             <span className="text-blue-200 text-sm">·</span>
             <span className="text-blue-100 text-sm">
-              {isDirect ? '🟢 Direct' : `🔄 ${changes} change${changes !== 1 ? 's' : ''}`}
+              {isDirect
+                ? '🟢 Direct'
+                : `🔄 ${changes} change${changes !== 1 ? 's' : ''}`
+              }
             </span>
           </div>
         </div>
@@ -300,7 +334,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
         ))}
       </div>
 
-      {/* Multiple departures on same route */}
+      {/* Later departures on same route */}
       {journeys.length > 1 && (
         <div className="border-t border-gray-100 px-4 py-3 bg-gray-50">
           <p className="text-xs text-gray-400 font-medium mb-2 uppercase tracking-wide">
@@ -333,17 +367,16 @@ function App() {
   const [error, setError] = useState(null)
   const [selectedJourney, setSelectedJourney] = useState(null)
 
-  async function handleSearch(from, to) {
+  async function handleSearch(from, to, timeOptions) {
     setLoading(true)
     setError(null)
     setJourneys([])
     setSelectedJourney(null)
     try {
-      const data = await planJourney(from, to)
+      const data = await planJourney(from, to, timeOptions)
       if (data.ambiguous) {
         setError('Location was ambiguous — please select from the dropdown!')
       } else {
-        // Group journeys by route before storing
         const grouped = groupJourneys(data.journeys)
         setJourneys(grouped)
       }
@@ -374,7 +407,7 @@ function App() {
           🚇 London Journey Planner
         </h1>
 
-        {/* Asymmetric layout — narrow search left, wide results right */}
+        {/* Asymmetric layout */}
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
 
           {/* LEFT COLUMN — Search */}
@@ -407,8 +440,6 @@ function App() {
                 <p className="text-gray-500 text-sm text-center">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
                 </p>
-
-                {/* 1 col mobile, 2 col tablet, 3 col desktop */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {journeys.map((group, i) => (
                     <JourneyGroup
