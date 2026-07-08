@@ -11,6 +11,10 @@ import endImg from './assets/1995_stock_end.png'
 import victoriaFrontImg from './assets/2009_stock_front.png'
 import victoriaEndImg from './assets/2009_stock_end.png'
 
+import elizabethFrontImg from './assets/345_front.png'
+import elizabethMiddleImg from './assets/345_middle.png'
+import elizabethEndImg from './assets/345_back.png'
+
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
 // ─────────────────────────────────────────────
@@ -178,6 +182,11 @@ const LINE_STOCK_IMAGES = {
     front:  victoriaFrontImg,
     middle: null,
     end:    victoriaEndImg,
+  },
+  'elizabeth': {
+    front:  elizabethFrontImg,
+    middle: elizabethMiddleImg,
+    end:    elizabethEndImg,
   }
   // Add more lines here as you get the images:
   // 'victoria': {
@@ -290,46 +299,106 @@ function PlatformTip({ tip }) {
   if (!tip) return null
 
   const { position, reason } = tip
-  const { carriage, door, totalCarriages, side } = position
-  const trainImage = getTrainImage(carriage, totalCarriages, tip.line)
 
-  // Human readable carriage position
-  const carriageLabel = (() => {
-    if (carriage === 1) return 'Front carriage'
-    if (carriage === totalCarriages) return 'Rear carriage'
-    return `Carriage ${carriage} of ${totalCarriages}`
-  })()
+  // ── Handle multiple positions (array) ──
+  const isMultiple = Array.isArray(position)
+
+  // ── Handle single position (object) ──
+  const positions = isMultiple ? position : [position]
+
+  // Check if first position is "any"
+  const isAny = !isMultiple && position.carriage === 'any'
+
+  // Get image — always middle for multiple or any
+  const firstPos = positions[0]
+  const trainImage = (isMultiple || isAny)
+    ? getTrainImage(2, firstPos.totalCarriages, tip.line)
+    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, tip.line)
+
+  // Human readable carriage label for single position
+  function carriageLabel(pos) {
+    if (pos.carriage === 'any') return 'Any carriage'
+    if (pos.carriage === 1) return 'Front carriage'
+    if (pos.carriage === pos.totalCarriages) return 'Rear carriage'
+    return `Carriage ${pos.carriage} of ${pos.totalCarriages}`
+  }
+
+  // Human readable side label
+  function sideLabel(pos) {
+    if (!pos.side || pos.side === 'any') return null
+    return pos.side === 'left' ? 'Left side' : 'Right side'
+  }
 
   return (
     <div className="flex flex-col items-center gap-2">
 
-      {/* Train diagram image — only show if available for this line */}
+      {/* Train diagram image */}
       {trainImage && (
         <img
           src={trainImage}
-          alt={`Train diagram — ${carriageLabel}`}
+          alt="Train diagram"
           className="w-full max-w-[180px] object-contain"
         />
       )}
 
       {/* Position text */}
-      <div className="text-center">
-        <p className="text-xs font-bold text-gray-700">
+      <div className="text-center w-full">
+        <p className="text-xs font-bold text-gray-700 mb-1">
           📍 Best position
         </p>
-        <p className="text-xs text-gray-600 mt-0.5">
-          {carriageLabel}
-        </p>
-        {door && (
+
+        {/* ── Single position ── */}
+        {!isMultiple && !isAny && (
+          <>
+            <p className="text-xs text-gray-600">
+              {carriageLabel(firstPos)}
+            </p>
+            <p className="text-xs text-gray-600">
+              Door {firstPos.door}
+              {sideLabel(firstPos) ? ` · ${sideLabel(firstPos)}` : ''}
+            </p>
+          </>
+        )}
+
+        {/* ── Any carriage ── */}
+        {!isMultiple && isAny && (
           <p className="text-xs text-gray-600">
-            Door {door} · {side === 'left' ? 'Left side' : 'Right side'}
+            Any carriage
           </p>
         )}
-        <p className="text-xs text-gray-400 mt-1 leading-tight">
+
+        {/* ── Multiple positions ── */}
+        {isMultiple && (
+          <div className="flex flex-col gap-1.5 mt-1">
+            {positions.map((pos, i) => (
+              <div
+                key={i}
+                className="bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-left"
+              >
+                {/* Option label */}
+                {pos.label && (
+                  <p className="text-xs font-semibold text-blue-600 mb-0.5">
+                    {pos.label}
+                  </p>
+                )}
+                <p className="text-xs text-gray-600">
+                  {carriageLabel(pos)}
+                </p>
+                <p className="text-xs text-gray-600">
+                  Door {pos.door}
+                  {sideLabel(pos) ? ` · ${sideLabel(pos)}` : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Reason */}
+        <p className="text-xs text-gray-400 mt-1.5 leading-tight">
           {reason}
         </p>
-      </div>
 
+      </div>
     </div>
   )
 }
