@@ -3,6 +3,11 @@ import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import { planJourney } from './api/tfl'
 
+import platformTipsData from './data/platformTips.json'
+import frontImg from './assets/1995_stock_front.png'
+import middleImg from './assets/1995_stock_middle.png'
+import endImg from './assets/1995_stock_end.png'
+
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
 // ─────────────────────────────────────────────
@@ -135,9 +140,175 @@ function getLineColour(lineName, mode) {
 }
 
 // ─────────────────────────────────────────────
+// HELPER — Get correct train image based on carriage position
+// ─────────────────────────────────────────────
+function getTrainImage(carriage, totalCarriages, lineId) {
+  // Check if we have images for this line
+  const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
+
+  // No images for this line yet — return null
+  // PlatformTip will handle this gracefully
+  if (!stock) return null
+
+  if (carriage === 1) return stock.front
+  if (carriage === totalCarriages) return stock.end
+  return stock.middle
+}
+
+// ─────────────────────────────────────────────
+// LINE STOCK IMAGES
+// Maps each line to its set of train images
+// Add new entries as you get more PNG files
+// ─────────────────────────────────────────────
+const LINE_STOCK_IMAGES = {
+  'northern': {
+    front:  frontImg,
+    middle: middleImg,
+    end:    endImg,
+  },
+  'jubilee': {
+    front:  frontImg,
+    middle: middleImg,
+    end:    endImg,
+  },
+  // Add more lines here as you get the images:
+  // 'victoria': {
+  //   front:  victoriaFrontImg,
+  //   middle: victoriaMiddleImg,
+  //   end:    victoriaEndImg,
+  // },
+  // 'central': {
+  //   front:  centralFrontImg,
+  //   middle: centralMiddleImg,
+  //   end:    centralEndImg,
+  // },
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Get previous stop from leg data
+// ─────────────────────────────────────────────
+function getPreviousStop(leg) {
+  const stops = leg.path?.stopPoints || []
+  if (stops.length < 2) {
+    // Only 1 stop — use departure station as reference
+    return cleanStationName(leg.departurePoint?.commonName || '')
+  }
+  const secondToLast = stops[stops.length - 2]
+  return cleanStationName(secondToLast?.name || '')
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Find platform tip for a leg
+// ─────────────────────────────────────────────
+function findPlatformTip(leg, nextLeg) {
+  const tips = platformTipsData.tips
+  const lineId = (
+    leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+  ).toLowerCase()
+  const alightAt = cleanStationName(
+    leg.arrivalPoint?.commonName || ''
+  ).toLowerCase()
+  const previousStop = getPreviousStop(leg).toLowerCase()
+  const connectingLine = nextLeg
+    ? (nextLeg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase()
+    : null
+
+  console.log('Looking for tip:', { lineId, previousStop, alightAt, connectingLine })
+
+  // Filter to all matching tips first
+  const matchingTips = tips.filter(tip => {
+    const lineMatch = tip.line.toLowerCase() === lineId
+    const alightMatch = tip.alightAt.toLowerCase() === alightAt
+    const prevStopMatch = tip.previousStop.toLowerCase() === previousStop
+
+    const connectionMatch = (() => {
+      // No connecting line in tip — matches anything
+      if (!tip.connection?.connectingLine) return true
+
+      // Array of connecting lines — match if any of them match
+      if (Array.isArray(tip.connection.connectingLine)) {
+        return tip.connection.connectingLine
+          .map(l => l.toLowerCase())
+          .includes(connectingLine)
+      }
+
+      // Single connecting line string — direct match
+      return tip.connection.connectingLine.toLowerCase() === connectingLine
+    })()
+
+    return lineMatch && alightMatch && prevStopMatch && connectionMatch
+  })
+
+  if (matchingTips.length === 0) return null
+
+  // Sort so specific connectingLine tips take priority over null ones
+  // e.g. a tip for "central" beats a tip for null at the same station
+  const sorted = matchingTips.sort((a, b) => {
+    const aSpecific = a.connection?.connectingLine ? 1 : 0
+    const bSpecific = b.connection?.connectingLine ? 1 : 0
+    return bSpecific - aSpecific
+  })
+
+  console.log('Tip found:', sorted[0])
+
+  return sorted[0]
+}
+
+// ─────────────────────────────────────────────
+// COMPONENT — Platform position tip with train diagram
+// ─────────────────────────────────────────────
+function PlatformTip({ tip }) {
+  if (!tip) return null
+
+  const { position, reason } = tip
+  const { carriage, door, totalCarriages, side } = position
+  const trainImage = getTrainImage(carriage, totalCarriages, tip.line)
+
+  // Human readable carriage position
+  const carriageLabel = (() => {
+    if (carriage === 1) return 'Front carriage'
+    if (carriage === totalCarriages) return 'Rear carriage'
+    return `Carriage ${carriage} of ${totalCarriages}`
+  })()
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+
+      {/* Train diagram image — only show if available for this line */}
+      {trainImage && (
+        <img
+          src={trainImage}
+          alt={`Train diagram — ${carriageLabel}`}
+          className="w-full max-w-[180px] object-contain"
+        />
+      )}
+
+      {/* Position text */}
+      <div className="text-center">
+        <p className="text-xs font-bold text-gray-700">
+          📍 Best position
+        </p>
+        <p className="text-xs text-gray-600 mt-0.5">
+          {carriageLabel}
+        </p>
+        {door && (
+          <p className="text-xs text-gray-600">
+            Door {door} · {side === 'left' ? 'Left side' : 'Right side'}
+          </p>
+        )}
+        <p className="text-xs text-gray-400 mt-1 leading-tight">
+          {reason}
+        </p>
+      </div>
+
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg }) {
+function JourneyLeg({ leg, tip }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
@@ -229,25 +400,31 @@ function JourneyLeg({ leg }) {
         </div>
       </div>
 
-      {/* Departure station */}
-      <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 border-t border-gray-100">
-        <div className="flex flex-col items-center">
-          <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow" />
-          <div className="w-0.5 h-4 bg-gray-300" />
-        </div>
-        <div>
-          <p className="font-semibold text-gray-800 text-sm">
-            {cleanStationName(departureStation)}
-          </p>
-          {departureTime && (
-            <p className="text-xs text-gray-400">Depart {departureTime}</p>
-          )}
-        </div>
+      {/* Two column layout — stations left, tip right */}
+<div className="flex border-t border-gray-100">
+
+  {/* LEFT — Departure, intermediate stops, arrival */}
+  <div className="flex flex-col w-1/4">
+
+    {/* Departure station */}
+    <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
+      <div className="flex flex-col items-center">
+        <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow" />
+        <div className="w-0.5 h-4 bg-gray-300" />
       </div>
+      <div>
+        <p className="font-semibold text-gray-800 text-sm">
+          {cleanStationName(departureStation)}
+        </p>
+        {departureTime && (
+          <p className="text-xs text-gray-400">Depart {departureTime}</p>
+        )}
+      </div>
+    </div>
 
       {/* Expandable intermediate stops */}
       {!isDirect && showStops && intermediateStops.length > 0 && (
-        <div className="bg-gray-50 border-t border-gray-100">
+        <div className="bg-gray-50">
           {intermediateStops.map((stop, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-1.5">
               <div className="flex flex-col items-center">
@@ -264,7 +441,7 @@ function JourneyLeg({ leg }) {
       )}
 
       {/* Arrival station */}
-      <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 border-t border-gray-100">
+      <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
         <div className="flex flex-col items-center">
           <div className="w-0.5 h-4 bg-gray-300" />
           <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow" />
@@ -278,6 +455,17 @@ function JourneyLeg({ leg }) {
           )}
         </div>
       </div>
+
+    </div>
+
+    {/* RIGHT — Platform tip */}
+    {tip && (
+      <div className="w-3/4 shrink-0 bg-gray-50 border-l border-gray-100 px-3 py-3 flex items-center justify-center">
+        <PlatformTip tip={tip} />
+      </div>
+    )}
+
+  </div>
 
     </div>
   )
@@ -357,11 +545,26 @@ function ExpandedJourney({ journey, index, onClose }) {
           </div>
         )}
 
-        {/* All legs */}
+        {/* All legs with platform tips */}
         <div className="flex flex-col gap-3">
-          {journey.legs.map((leg, i) => (
-            <JourneyLeg key={i} leg={leg} />
-          ))}
+          {journey.legs.map((leg, i) => {
+            // Next leg is used to match connecting line in tip lookup
+            const nextLeg = journey.legs[i + 1] || null
+            // Skip walking legs for tip lookup
+            const tip = leg.mode?.name !== 'walking'
+              ? findPlatformTip(leg, nextLeg)
+              : null
+
+            console.log(`Leg ${i + 1} tip found:`, tip)
+
+            return (
+              <JourneyLeg
+                key={i}
+                leg={leg}
+                tip={tip}
+              />
+            )
+          })}
         </div>
 
         {/* Bottom back button */}
