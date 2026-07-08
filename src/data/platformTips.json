@@ -37,6 +37,110 @@
     },
 
     {
+      "id": "northern-war-nb1",
+      "line": "northern",
+      "previousStop": "Goodge Street",
+      "alightAt": "Warren Street",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Take escalators for Victoria line or main exit"
+    },
+    {
+      "id": "northern-war-sb1",
+      "line": "northern",
+      "previousStop": "Euston",
+      "alightAt": "Warren Street",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Take escalators for Victoria line or main exit"
+    },
+
+    {
+      "id": "northern-tcr-nb1",
+      "line": "northern",
+      "previousStop": "Leicester Square",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "Central"
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow passageway for Central line"
+    },
+    {
+      "id": "northern-tcr-nb2",
+      "line": "northern",
+      "previousStop": "Leicester Square",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Exit"
+    },
+    {
+      "id": "northern-tcr-sb1",
+      "line": "northern",
+      "previousStop": "Goodge Street",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "Central"
+      },
+      "position": {
+        "carriage": 6,
+        "door": 4,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow passageway for Central line"
+    },
+    {
+      "id": "northern-tcr-sb2",
+      "line": "northern",
+      "previousStop": "Goodge Street",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 6,
+        "door": 4,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Exit"
+    },
+
+    {
       "id": "northern-lsq-nb1",
       "line": "northern",
       "previousStop": "Charing Cross",
@@ -105,9 +209,6 @@
       "reason": "Take stairs up for main exit"
     },
 
-    
-    
-    
     {
       "line": "northern",
       "previousStop": "London Bridge",
@@ -125,7 +226,6 @@
       ,
       "reason": "Choose based on your onward direction"
     },
-
     {
       "id": "northern-moorgate-bank-central",
       "line": "northern",
@@ -143,12 +243,114 @@
       },
       "reason": "Rear of train — directly at Central line platform entrance"
     },
+    {
+      "id": "stockwell nb1",
+      "line": "northern",
+      "previousStop": "Clapham North",
+      "alightAt": "Stockwell",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Front of train — for exit"
+    },
+    {
+      "id": "stockwell nb2",
+      "line": "northern",
+      "previousStop": "Clapham North",
+      "alightAt": "Stockwell",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "victoria"
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Middle or rear of train for cross-platform interchange for northbound Victoria line. If traveling southbound on Victoria line to Brixton, use the passageway at the very front of the train."
+    },
+    {
+      "id": "northern-morden",
+      "line": "northern",
+      "previousStop": "South Wimbledon",
+      "alightAt": "Morden",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 6,
+        "side": "platform-dependent"
+      },
+      "reason": "Take stairs up to main exit and bus interchange"
+    },
 
 
 
 
 
 
+    {
+      "id": "elizabeth-ealingbroadwayeb1",
+      "line": "elizabeth",
+      "previousStop": "West Ealing",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near middle/back of train - for any interchange or exit."
+    },
+    {
+      "id": "elizabeth-ealingbroadwayeb2",
+      "line": "elizabeth",
+      "previousStop": "Southall",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near middle/back of train - for any interchange or exit."
+    },
+    {
+      "id": "elizabeth-ealingbroadwayeb2",
+      "line": "elizabeth",
+      "previousStop": "West Drayton",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near middle/back of train - for any interchange or exit."
+    },
 
     {
       "id": "elizabeth-bondstreet-tcr-interchange",
@@ -344,6 +546,57 @@
       }],
       "reason": "Choose exit based on your onward direction"
     },
+    {
+      "id": "elizabeth-whitechapel-eb",
+      "line": "elizabeth",
+      "previousStop": "Liverpool Street",
+      "alightAt": "Whitechapel",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near front/middle of train - for any interchange or exit."
+    },
+    {
+      "id": "elizabeth-whitechapel-wb1",
+      "line": "elizabeth",
+      "previousStop": "Canary Wharf",
+      "alightAt": "Whitechapel",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near middle/back of train - for any interchange or exit."
+    },
+    {
+      "id": "elizabeth-whitechapel-wb1",
+      "line": "elizabeth",
+      "previousStop": "Stratford",
+      "alightAt": "Whitechapel",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Near middle/back of train - for any interchange or exit."
+    },
 
 
 
@@ -352,7 +605,57 @@
 
 
 
-
+    {
+      "id": "stockwell-sb1",
+      "line": "victoria",
+      "previousStop": "Vauxhall",
+      "alightAt": "Stockwell",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": ["northern"]
+      },
+      "position": {
+        "carriage": 2,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle/back of train - cross-passageway connections for southbound Northern line towards Morden only. For northbound Northern line, use stairs at rear of train?"
+    },
+    {
+      "id": "vauxhall-nb",
+      "line": "victoria",
+      "previousStop": "Stockwell",
+      "alightAt": "Vauxhall",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take escalators up to main exit or interchange"
+    },
+    {
+      "id": "vauxhall-sb",
+      "line": "victoria",
+      "previousStop": "Pimlico",
+      "alightAt": "Vauxhall",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take escalators up to main exit or interchange"
+    },
     {
       "id": "victoria-nb1-cdt",
       "line": "victoria",
@@ -394,7 +697,7 @@
       "alightAt": "Victoria",
       "connection": {
         "type": "exit",
-        "connectingLine": null
+        "connectingLine": "exit"
       },
       "position": {
         "carriage": 1,
@@ -411,7 +714,7 @@
       "alightAt": "Victoria",
       "connection": {
         "type": "exit",
-        "connectingLine": null
+        "connectingLine": "exit"
       },
       "position": {
         "carriage": 8,
@@ -489,17 +792,106 @@
       },
       "reason": "Take stairs down for Central line"
     },
+    {
+      "id": "warrensteet-nb",
+      "line": "victoria",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Warren Street",
+      "connection":{
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Follow passageway and take escalator up to main exit or Northern line interchange"
+    },
+    {
+      "id": "warrensteet-sb",
+      "line": "victoria",
+      "previousStop": "Euston",
+      "alightAt": "Warren Street",
+      "connection":{
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Follow passageway and take escalator up to main exit or Northern line interchange"
+    },
+    {
+      "id": "euston-nb1",
+      "line": "victoria",
+      "previousStop": "Warren Street",
+      "alightAt": "Euston",
+      "connection":{
+        "type": "interchange",
+        "connectingLine": ["national-rail", "lioness", "exit"]
+      },
+      "position": {
+        "carriage": 6,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go straight through the passageway directly in front of you, then turn right and up the escalators."
+    },
+
+    {
+      "id": "kgxstp-nb1",
+      "line": "victoria",
+      "previousStop": "Euston",
+      "alightAt": "King's Cross St. Pancras",
+      "connection":{
+        "type": "interchange",
+        "connectingLine":  "exit"
+      },
+      "position": {
+        "carriage": 8,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Best position for Euston Road exit, does not involve long interchange passageway. Also fastest access to King's Cross station."
+    },
+    {
+      "id": "kgxstp-sb1",
+      "line": "victoria",
+      "previousStop": "Highbury & Islington",
+      "alightAt": "King's Cross St. Pancras",
+      "connection":{
+        "type": "interchange",
+        "connectingLine":  "exit"
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Best position for Euston Road exit, does not involve long interchange passageway. Also fastest access to King's Cross station."
+    },
+
+
+
 
 
 
     {
-      "id": "jubilee-lbg-wb",
+      "id": "canarywharf-eb1",
       "line": "jubilee",
-      "previousStop": "Southwark",
-      "alightAt": "London Bridge",
-      "connection": {
-        "type": "exit",
-        "connectingLine": null
+      "previousStop": "Canada Water",
+      "alightAt": "Canary Wharf",
+      "connection":{
+        "type": "interchange",
+        "connectingLine":  null
       },
       "position": {
         "carriage": 4,
@@ -507,12 +899,81 @@
         "totalCarriages": 7,
         "side": "right"
       },
-      "reason": "Middle of train — for escalators up towards any exit or interchange"
+      "reason": "Middle of train - go up escalators for main exit or interchange to DLR and Elizabeth line"
     },
-        {
-      "id": "jubilee-lbg-eb",
+    {
+      "id": "canarywharf-wb1",
+      "line": "jubilee",
+      "previousStop": "North Greenwich",
+      "alightAt": "Canary Wharf",
+      "connection":{
+        "type": "interchange",
+        "connectingLine":  null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up escalators for main exit or interchange to DLR and Elizabeth line"
+    },
+
+    {
+      "id": "canadawater-eb",
       "line": "jubilee",
       "previousStop": "Bermondsey",
+      "alightAt": "Canada Water",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "windrush"
+      },
+      "position": [{
+        "carriage": 4,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "right",
+        "label": "For southbound Windrush Overground services"
+      },
+       {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right",
+        "label": "For northbound Windrush Overground services"
+      }],
+      "reason": "Choose exit based on your direction of connecting Windrush service - remember to tap pink reader for a cheaper fare"
+    },
+    {
+      "id": "canadawater-wb",
+      "line": "jubilee",
+      "previousStop": "Canary Wharf",
+      "alightAt": "Canada Water",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "windrush"
+      },
+      "position": [{
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "right",
+        "label": "For southbound Windrush Overground services"
+      },
+       {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right",
+        "label": "For northbound Windrush Overground services"
+      }],
+      "reason": "Choose exit based on your direction of connecting Windrush service - remember to tap pink reader for a cheaper fare"
+    },
+
+    {
+      "id": "jubilee-lbg-eb",
+      "line": "jubilee",
+      "previousStop": "Southwark",
       "alightAt": "London Bridge",
       "connection": {
         "type": "exit",
@@ -527,6 +988,24 @@
       "reason": "Middle of train — for escalators up towards any exit or interchange"
     },
     {
+      "id": "jubilee-lbg-wb",
+      "line": "jubilee",
+      "previousStop": "Bermondsey",
+      "alightAt": "London Bridge",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train — for escalators up towards any exit or interchange"
+    },
+
+    {
       "id": "jubilee-southwark-waterloo-exit",
       "line": "jubilee",
       "previousStop": "Southwark",
@@ -536,12 +1015,80 @@
         "connectingLine": null
       },
       "position": {
-        "carriage": 3,
+        "carriage": 1,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Front of train — possible alternative at C7 D1"
+    },
+    {
+      "id": "jubilee-waterloo-eb1",
+      "line": "jubilee",
+      "previousStop": "Westminster",
+      "alightAt": "Waterloo",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
         "door": 2,
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Middle of train — closest to main exit and escalators"
+      "reason": "Back of train — possible alternative at C1"
+    },
+    {
+      "id": "jubilee-westminster-eb-any",
+      "line": "jubilee",
+      "previousStop": "Green Park",
+      "alightAt": "Westminster",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train — for any interchange or main exit"
+    },
+    {
+      "id": "jubilee-westminster-wb1",
+      "line": "jubilee",
+      "previousStop": "Waterloo",
+      "alightAt": "Westminster",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["circle", "district"]
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train — for interchange with Circle and District lines"
+    },
+    {
+      "id": "jubilee-westminster-wb2",
+      "line": "jubilee",
+      "previousStop": "Waterloo",
+      "alightAt": "Westminster",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Back of train — for way out"
     },
     {
       "id": "jub-westminster-greenpark-exitorvic",
@@ -554,7 +1101,7 @@
       },
       "position": {
         "carriage": 3,
-        "door": 2,
+        "door": 3,
         "totalCarriages": 7,
         "side": "left"
       },
@@ -567,7 +1114,7 @@
       "alightAt": "Bond Street",
       "connection": {
         "type": "exit",
-        "connectingLine": ["exit", "central", "elizabeth"]
+        "connectingLine": null
       },
       "position": {
         "carriage": 4,
@@ -575,7 +1122,7 @@
         "totalCarriages": 7,
         "side": "right"
       },
-      "reason": "Middle of train — take escaltors up towards any interchange or main exit"
+      "reason": "Middle of train — take escalators up towards any interchange or main exit"
     },
      {
       "id": "jub-bakerstreet-bondstreet-any",
@@ -584,7 +1131,7 @@
       "alightAt": "Bond Street",
       "connection": {
         "type": "exit",
-        "connectingLine": ["exit", "central", "elizabeth"]
+        "connectingLine": null
       },
       "position": {
         "carriage": 4,
@@ -592,7 +1139,7 @@
         "totalCarriages": 7,
         "side": "right"
       },
-      "reason": "Middle of train — take escaltors up towards any interchange or main exit"
+      "reason": "Middle of train — take escalators up towards any interchange or main exit"
     },
     {
       "id": "jub-swisscottage-finchleyroad-exit",
@@ -610,6 +1157,483 @@
         "side": "left"
       },
       "reason": "Back of train - turn right and head upstairs for main exit"
+    },
+
+
+
+
+
+
+    {
+      "id": "nac-eb1",
+      "line": "central",
+      "previousStop": "West Acton",
+      "alightAt": "North Acton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up stairs for exit"
+    },
+    {
+      "id": "nac-eb2",
+      "line": "central",
+      "previousStop": "Hangar Lane",
+      "alightAt": "North Acton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up stairs for exit"
+    },
+    {
+      "id": "nac-wb",
+      "line": "central",
+      "previousStop": "East Acton",
+      "alightAt": "North Acton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Middle of train - go up stairs for exit. If the train is terminating at North Acton, use C4 D3"
+    },
+
+    {
+      "id": "wac-wb",
+      "line": "central",
+      "previousStop": "Shepherd's Bush",
+      "alightAt": "White City",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Go up stairs for exit. Same stairs also reachable from C3 D3/4."
+    },
+    {
+      "id": "wac-eb",
+      "line": "central",
+      "previousStop": "East Acton",
+      "alightAt": "White City",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Go up stairs for exit. Same stairs also reachable from C7 D1"
+    },
+
+    {
+      "id": "shep-eb",
+      "line": "central",
+      "previousStop": "White City",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Follow signs for exit. At very empty times only, ignore signs and use the last carriage and head up those stairs instead."
+    },
+    {
+      "id": "shep-wb",
+      "line": "central",
+      "previousStop": "Holland Park",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very front of train - go up stairs and escalator for exit"
+    },
+
+    {
+      "id": "not-eb",
+      "line": "central",
+      "previousStop": "Holland Park",
+      "alightAt": "Notting Hill Gate",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Very front of train - go through passageway and up escalators for any interchange or exit"
+    },
+    {
+      "id": "not-wb",
+      "line": "central",
+      "previousStop": "Queensway",
+      "alightAt": "Notting Hill Gate",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very back of train - go through passageway and up escalators for any interchange or exit"
+    },
+
+    {
+      "id": "que-eb",
+      "line": "central",
+      "previousStop": "Notting Hill Gate",
+      "alightAt": "Queensway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up the stairs, then take lift for exit"
+    },
+    {
+      "id": "que-wb",
+      "line": "central",
+      "previousStop": "Lancaster Gate",
+      "alightAt": "Queensway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up the stairs, then take lift for exit"
+    },
+
+    {
+      "id": "mab-wb",
+      "line": "central",
+      "previousStop": "Bond Street",
+      "alightAt": "Marble Arch",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up escalators for exit"
+    },
+    {
+      "id": "mab-eb",
+      "line": "central",
+      "previousStop": "Lancaster Gate",
+      "alightAt": "Marble Arch",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up escalators for exit"
+    },
+
+    {
+      "id": "bond-eb1",
+      "line": "central",
+      "previousStop": "Marble Arch",
+      "alightAt": "Bond Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "jubilee"
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take stairs and follow signs towards Jubilee line"
+    },
+    {
+      "id": "bond-eb2",
+      "line": "central",
+      "previousStop": "Marble Arch",
+      "alightAt": "Bond Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take stairs and follow signs"
+    },
+    {
+      "id": "bond-wb1",
+      "line": "central",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Bond Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "jubilee"
+      },
+      "position": {
+        "carriage": 4,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take stairs and follow signs for Jubilee line"
+    },
+    {
+      "id": "bond-wb2",
+      "line": "central",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Bond Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - take stairs and follow signs"
+    },
+
+    {
+      "id": "oxf-eb1",
+      "line": "central",
+      "previousStop": "Bond Street",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["bakerloo", "victoria"]
+      },
+      "position": {
+        "carriage": 8,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very back of train - turn right and follow passageway"
+    },
+    {
+      "id": "oxf-eb2",
+      "line": "central",
+      "previousStop": "Bond Street",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go upstairs and take escalator to exit"
+    },
+    {
+      "id": "oxf-wb1",
+      "line": "central",
+      "previousStop": "Tottenham Court Road",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["bakerloo", "victoria"]
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very front of train - turn left and follow passageway"
+    },
+    {
+      "id": "oxf-wb2",
+      "line": "central",
+      "previousStop": "Tottenham Court Road",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go upstairs and take escalator to exit"
+    },
+
+    {
+      "id": "tcr-eb",
+      "line": "central",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very front of train - for any exit or interchange"
+    },
+    {
+      "id": "tcr-wb",
+      "line": "central",
+      "previousStop": "Holborn",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very back of train - for any exit or interchange"
+    },
+
+    {
+      "id": "stp-eb",
+      "line": "central",
+      "previousStop": "Chancery Lane",
+      "alightAt": "St. Paul's",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 4,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up escalators for exit"
+    },
+    {
+      "id": "stp-wb",
+      "line": "central",
+      "previousStop": "Bank",
+      "alightAt": "St. Paul's",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Middle of train - go up escalators for exit"
+    },
+
+    {
+      "id": "livst-eb",
+      "line": "central",
+      "previousStop": "Bank",
+      "alightAt": "Liverpool Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Back of train - go up escalators and follow signs"
+    },
+    {
+      "id": "livst-wb",
+      "line": "central",
+      "previousStop": "Bethnal Green",
+      "alightAt": "Liverpool Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Front of train - go up escalators and follow signs"
     }
+
+
   ]
 }

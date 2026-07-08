@@ -9,11 +9,15 @@ import middleImg from './assets/1995_stock_middle.png'
 import endImg from './assets/1995_stock_end.png'
 
 import victoriaFrontImg from './assets/2009_stock_front.png'
+import victoriaMiddleImg from './assets/2009_stock_middle.png'
 import victoriaEndImg from './assets/2009_stock_end.png'
 
 import elizabethFrontImg from './assets/345_front.png'
 import elizabethMiddleImg from './assets/345_middle.png'
 import elizabethEndImg from './assets/345_back.png'
+
+import busImg from './assets/bus.png'
+import superloopImg from './assets/superloop.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -54,18 +58,20 @@ function formatFare(pence) {
 // HELPER — Extract fare info from a journey
 // ─────────────────────────────────────────────
 function getFareInfo(journey) {
-  const fares = journey.fare?.fares
-  if (!fares || fares.length === 0) return null
-  const fare = fares[0]
-  if (!fare || !fare.cost) return null
+  // Use totalCost for accuracy across multi-mode journeys
+  const totalCost = journey.fare?.totalCost
+  if (!totalCost) return null
+
+  // Still grab zones from first fare entry if available
+  const firstFare = journey.fare?.fares?.[0]
+
   return {
-    cost: formatFare(fare.cost),
-    rawCost: fare.cost,
-    lowZone: fare.lowZone || null,
-    highZone: fare.highZone || null,
+    cost: formatFare(totalCost),
+    rawCost: totalCost,
+    lowZone: firstFare?.lowZone || null,
+    highZone: firstFare?.highZone || null,
   }
 }
-
 // ─────────────────────────────────────────────
 // HELPER — Detect if two journeys are same route
 // ─────────────────────────────────────────────
@@ -141,7 +147,12 @@ const LINE_COLOURS = {
 }
 
 function getLineColour(lineName, mode) {
-  if (!lineName && !mode) return '#6B7280'
+  if (!mode && !lineName) return '#6B7280'
+  
+  // If mode is bus — always return bus red
+  // regardless of route number
+  if (mode === 'bus') return '#E8251F'
+
   const key = (lineName || mode || '').toLowerCase().trim()
   return LINE_COLOURS[key] || '#6B7280'
 }
@@ -180,7 +191,7 @@ const LINE_STOCK_IMAGES = {
   },
   'victoria': {
     front:  victoriaFrontImg,
-    middle: null,
+    middle: victoriaMiddleImg,
     end:    victoriaEndImg,
   },
   'elizabeth': {
@@ -189,11 +200,6 @@ const LINE_STOCK_IMAGES = {
     end:    elizabethEndImg,
   }
   // Add more lines here as you get the images:
-  // 'victoria': {
-  //   front:  victoriaFrontImg,
-  //   middle: victoriaMiddleImg,
-  //   end:    victoriaEndImg,
-  // },
   // 'central': {
   //   front:  centralFrontImg,
   //   middle: centralMiddleImg,
@@ -406,7 +412,7 @@ function PlatformTip({ tip }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg, tip }) {
+function JourneyLeg({ leg, tip, showBusImage, isSuperloop }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
@@ -556,16 +562,24 @@ function JourneyLeg({ leg, tip }) {
 
     </div>
 
-    {/* RIGHT — Platform tip */}
-    {tip && (
-      <div className="w-3/4 shrink-0 bg-gray-50 border-l border-gray-100 px-3 py-3 flex items-center justify-center">
-        <PlatformTip tip={tip} />
-      </div>
-    )}
+    {/* RIGHT — Platform tip, bus or superloop image */}
+        {(tip || showBusImage) && (
+          <div className="w-3/4 shrink-0 bg-gray-50 border-l border-gray-100 px-3 py-3 flex items-center justify-center">
+            {showBusImage ? (
+              <img
+                src={isSuperloop ? superloopImg : busImg}
+                alt={isSuperloop ? 'Superloop bus' : 'Bus'}
+                className="w-full max-w-[180px] object-contain"
+              />
+            ) : (
+              <PlatformTip tip={tip} />
+            )}
+          </div>
+        )}
 
   </div>
 
-    </div>
+  </div>
   )
 }
 
@@ -645,21 +659,25 @@ function ExpandedJourney({ journey, index, onClose }) {
 
         {/* All legs with platform tips */}
         <div className="flex flex-col gap-3">
-          {journey.legs.map((leg, i) => {
-            // Next leg is used to match connecting line in tip lookup
+                    {journey.legs.map((leg, i) => {
             const nextLeg = journey.legs[i + 1] || null
-            // Skip walking legs for tip lookup
-            const tip = leg.mode?.name !== 'walking'
+            const isBusLeg = leg.mode?.name === 'bus'
+
+            // Check if this is a Superloop service (SL1, SL2, SL3 etc)
+            const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+            const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
+
+            const tip = leg.mode?.name !== 'walking' && !isBusLeg
               ? findPlatformTip(leg, nextLeg)
               : null
-
-            console.log(`Leg ${i + 1} tip found:`, tip)
 
             return (
               <JourneyLeg
                 key={i}
                 leg={leg}
                 tip={tip}
+                showBusImage={isBusLeg}
+                isSuperloop={isSuperloopLeg}
               />
             )
           })}
