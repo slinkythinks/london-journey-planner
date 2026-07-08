@@ -8,6 +8,9 @@ import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
 import endImg from './assets/1995_stock_end.png'
 
+import victoriaFrontImg from './assets/2009_stock_front.png'
+import victoriaEndImg from './assets/2009_stock_end.png'
+
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
 // ─────────────────────────────────────────────
@@ -171,6 +174,11 @@ const LINE_STOCK_IMAGES = {
     middle: middleImg,
     end:    endImg,
   },
+  'victoria': {
+    front:  victoriaFrontImg,
+    middle: null,
+    end:    victoriaEndImg,
+  }
   // Add more lines here as you get the images:
   // 'victoria': {
   //   front:  victoriaFrontImg,
@@ -201,6 +209,11 @@ function getPreviousStop(leg) {
 // HELPER — Find platform tip for a leg
 // ─────────────────────────────────────────────
 function findPlatformTip(leg, nextLeg) {
+
+  console.log('platformTipsData:', platformTipsData)
+  console.log('tips array:', platformTipsData?.tips)
+
+
   const tips = platformTipsData.tips
   const lineId = (
     leg.routeOptions?.[0]?.lineIdentifier?.id || ''
@@ -221,20 +234,36 @@ function findPlatformTip(leg, nextLeg) {
     const alightMatch = tip.alightAt.toLowerCase() === alightAt
     const prevStopMatch = tip.previousStop.toLowerCase() === previousStop
 
-    const connectionMatch = (() => {
-      // No connecting line in tip — matches anything
-      if (!tip.connection?.connectingLine) return true
+      const connectionMatch = (() => {
+      const tipConnection = tip.connection?.connectingLine
 
-      // Array of connecting lines — match if any of them match
-      if (Array.isArray(tip.connection.connectingLine)) {
-        return tip.connection.connectingLine
-          .map(l => l.toLowerCase())
-          .includes(connectingLine)
+      // ── No connecting line in tip — matches absolutely anything ──
+      if (tipConnection === null || tipConnection === undefined) return true
+
+      // ── Array of connecting lines ──
+      if (Array.isArray(tipConnection)) {
+        const lowerCased = tipConnection.map(l => l.toLowerCase())
+
+        // User has no connecting line (just exiting the station)
+        // check if "exit" is listed in the array
+        if (!connectingLine) {
+          return lowerCased.includes('exit')
+        }
+
+        // User is connecting to a line —
+        // check if that line is listed in the array
+        // also allow if "exit" is in array alongside line names
+        return lowerCased.includes(connectingLine.toLowerCase())
       }
 
-      // Single connecting line string — direct match
-      return tip.connection.connectingLine.toLowerCase() === connectingLine
-    })()
+      // ── Single string connecting line ──
+      // If tip has "exit" and user has no connecting line
+      if (tipConnection.toLowerCase() === 'exit' && !connectingLine) return true
+
+      // Direct line name match
+      if (!connectingLine) return false
+      return tipConnection.toLowerCase() === connectingLine.toLowerCase()
+      })()
 
     return lineMatch && alightMatch && prevStopMatch && connectionMatch
   })
