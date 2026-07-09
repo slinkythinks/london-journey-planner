@@ -137,6 +137,27 @@ function JourneySearch({ onSearch }) {
           )}
         </div>
 
+        {/* SWAP button */}
+        <div className="flex justify-center -my-1">
+          <button
+            type="button"
+            onClick={() => {
+              const tempName = from
+              setFrom(to)
+              setTo(tempName)
+              const tempId = fromId
+              setFromId(toId)
+              setToId(tempId)
+              setFromSuggestions([])
+              setToSuggestions([])
+            }}
+            className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors z-10"
+            title="Swap stations"
+          >
+            ⇅
+          </button>
+        </div>
+
         {/* TO input */}
         <div className="relative">
           <input
@@ -190,7 +211,9 @@ function JourneySearch({ onSearch }) {
           {timeType !== 'now' && (
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
-                <label className="text-xs text-gray-400 font-medium">Date</label>
+                <label className="text-xs text-gray-400 font-medium">
+                  Date
+                </label>
                 <input
                   type="date"
                   value={date}
@@ -200,7 +223,9 @@ function JourneySearch({ onSearch }) {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-xs text-gray-400 font-medium">Time</label>
+                <label className="text-xs text-gray.400 font-medium">
+                  Time
+                </label>
                 <input
                   type="time"
                   value={time}

@@ -1632,7 +1632,396 @@
         "side": "right"
       },
       "reason": "Front of train - go up escalators and follow signs"
+    },
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    {
+      "id": "ealingbroadway-distend",
+      "line": "district",
+      "previousStop": "Ealing Common",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Very front of train - for any exit or interchange"
+    },
+    {
+      "id": "richmond-distend",
+      "line": "district",
+      "previousStop": "Kew Gardens",
+      "alightAt": "Richmond",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "platform-dependent"
+      },
+      "reason": "Very front of train - for any exit or interchange"
+    },
+
+    {
+      "id": "ham-dist-wb1",
+      "line": "district",
+      "previousStop": "Barons Court",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Up stairs for main Hammersmith Broadway exit, upper bus station or interchange to Circle or Hammersmith & City lines"
+    },
+
+
+    {
+      "id": "olympia",
+      "line": "district",
+      "previousStop": "Earl's Court",
+      "alightAt": "Kensington (Olympia)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      
+      "reason": "Very front of train - for street exit or any Mildmay Overground service"
+    },
+
+    {
+      "id": "westbrom-nb",
+      "line": "district",
+      "previousStop": "Fulham Broadway",
+      "alightAt": "West Brompton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards front of train - up stairs for Mildmay Overground connections or street exit"
+    },
+
+    {
+      "id": "fulhamb-sb",
+      "line": "district",
+      "previousStop": "West Brompton",
+      "alightAt": "Fulham Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Middle of train - for exit"
+    },
+
+    {
+      "id": "putbr-sb",
+      "line": "district",
+      "previousStop": "Fulham Broadway",
+      "alightAt": "Putney Bridge",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Middle of train - for exit"
+    },
+
+    {
+      "id": "eastput-sb",
+      "line": "district",
+      "previousStop": "Putney Bridge",
+      "alightAt": "East Putney",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Middle of train - go down stairs for street exit"
+    },
+
+    {
+      "id": "wimpark-nb",
+      "line": "district",
+      "previousStop": "Wimbledon",
+      "alightAt": "Wimbledon Park",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Towards front of train - go up stairs for street exit"
+    },
+    {
+      "id": "wimpark-sb",
+      "line": "district",
+      "previousStop": "Southfields",
+      "alightAt": "Wimbledon Park",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Towards back of train - go up stairs for street exit"
+    },
+
+    {
+      "id": "wim-sb",
+      "line": "district",
+      "previousStop": "Wimbledon Park",
+      "alightAt": "Wimbledon",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Very front of train - go up stairs for any interchange or exit. Tap the pink reader for a cheaper fare if changing trains here."
+    },
+
+
+
+    
+
+    {
+      "id": "westbrom-nb",
+      "line": "mildmay",
+      "previousStop": "Imperial Wharf",
+      "alightAt": "West Brompton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train - go up stairs for District line interchange or street exit"
+    },
+    {
+      "id": "westbrom-sb",
+      "line": "mildmay",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "West Brompton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very back of train"
+    },
+
+  
+
+
+
+
+
+
+
+
+
+    {
+      "id": "wcy-arr",
+      "line": "windrush",
+      "previousStop": "Norwood Junction",
+      "alightAt": "West Croydon",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+
+
+
+
+
+
+
+
+
+
+     {
+      "id": "cheshunt-arr",
+      "line": "weaver",
+      "previousStop": "Theobalds Grove",
+      "alightAt": "Cheshunt",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": "right"
+      },
+      "reason": "Very front of train"
+    },
+    
+    {
+      "id": "lst-arr",
+      "line": "weaver",
+      "previousStop": "Bethnal Green",
+      "alightAt": "London Liverpool Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    {
+      "id": "tower-arr",
+      "line": "dlr",
+      "previousStop": "Shadwell",
+      "alightAt": "Tower Gateway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 2,
+        "side": "right"
+      },
+      "reason": "Very front of train - for street exit, Tower of London and Tower Hill station."
+    },
+    {
+      "id": "bank-arr1",
+      "line": "dlr",
+      "previousStop": "Shadwell",
+      "alightAt": "Bank",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 4,
+        "totalCarriages": 2,
+        "side": "right"
+      },
+      "reason": "Back of train - go through the passageway and turn right for escalators up towards Monument station"
     }
+
+
+
+
+
+
 
 
   ]

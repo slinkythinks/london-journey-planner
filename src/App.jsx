@@ -16,8 +16,22 @@ import elizabethFrontImg from './assets/345_front.png'
 import elizabethMiddleImg from './assets/345_middle.png'
 import elizabethEndImg from './assets/345_back.png'
 
+import sStockFrontImg from './assets/sstock_front.png'
+import sStockMiddleImg from './assets/sstock_middle.png'
+import sStockEndImg from './assets/sstock_back.png'
+
+import oldOverFrontImg from './assets/378_front.png'
+import oldOverMiddleImg from './assets/378_middle.png'
+import oldOverEndImg from './assets/378_end.png'
+
+import newOverFrontImg from './assets/710_front.png'
+import newOverMiddleImg from './assets/710_middle.png'
+import newOverEndImg from './assets/710_end.png'
+
 import busImg from './assets/bus.png'
 import superloopImg from './assets/superloop.png'
+
+import dlrImg from './assets/dlr.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -198,13 +212,62 @@ const LINE_STOCK_IMAGES = {
     front:  elizabethFrontImg,
     middle: elizabethMiddleImg,
     end:    elizabethEndImg,
-  }
-  // Add more lines here as you get the images:
-  // 'central': {
-  //   front:  centralFrontImg,
-  //   middle: centralMiddleImg,
-  //   end:    centralEndImg,
-  // },
+  },
+  'circle': {
+    front:  sStockFrontImg,
+    middle: sStockMiddleImg,
+    end:    sStockEndImg,
+  },
+  'district': {
+    front:  sStockFrontImg,
+    middle: sStockMiddleImg,
+    end:    sStockEndImg,
+  },
+  'metropolitan': {
+    front:  sStockFrontImg,
+    middle: sStockMiddleImg,
+    end:    sStockEndImg,
+  },
+  'hammersmith-city': {
+    front:  sStockFrontImg,
+    middle: sStockMiddleImg,
+    end:    sStockEndImg,
+  },
+  'mildmay': {
+    front:  oldOverFrontImg,
+    middle: oldOverMiddleImg,
+    end:    oldOverEndImg,
+  },
+  'windrush': {
+    front:  oldOverFrontImg,
+    middle: oldOverMiddleImg,
+    end:    oldOverEndImg,
+  },
+  'lioness': {
+    front:  newOverFrontImg,
+    middle: newOverMiddleImg,
+    end:    newOverEndImg,
+  },
+  'suffragette': {
+    front:  newOverFrontImg,
+    middle: newOverMiddleImg,
+    end:    newOverEndImg,
+  },
+  'liberty': {
+    front:  newOverFrontImg,
+    middle: newOverMiddleImg,
+    end:    newOverEndImg,
+  },
+  'weaver': {
+    front:  newOverFrontImg,
+    middle: newOverMiddleImg,
+    end:    newOverEndImg,
+  },
+  'dlr': {
+    front:  dlrImg,
+    middle: dlrImg,
+    end:    dlrImg,
+  },
 }
 
 // ─────────────────────────────────────────────
@@ -245,7 +308,16 @@ function findPlatformTip(leg, nextLeg) {
 
   // Filter to all matching tips first
   const matchingTips = tips.filter(tip => {
-    const lineMatch = tip.line.toLowerCase() === lineId
+    const lineMatch = (() => {
+      const tipLine = tip.line
+      // Array of lines
+      if (Array.isArray(tipLine)) {
+        return tipLine.map(l => l.toLowerCase()).includes(lineId)
+      }
+      // Single line string
+      return tipLine.toLowerCase() === lineId
+    })()
+
     const alightMatch = tip.alightAt.toLowerCase() === alightAt
     const prevStopMatch = tip.previousStop.toLowerCase() === previousStop
 
@@ -317,9 +389,20 @@ function PlatformTip({ tip }) {
 
   // Get image — always middle for multiple or any
   const firstPos = positions[0]
+
+  // Get the line ID for image lookup
+  // If array, use the first matching line that has images
+  const tipLineId = (() => {
+  if (Array.isArray(tip.line)) {
+    // Find first line in array that has stock images defined
+    return tip.line.find(l => LINE_STOCK_IMAGES[l.toLowerCase()]) || tip.line[0]
+  }
+  return tip.line
+  })()
+
   const trainImage = (isMultiple || isAny)
-    ? getTrainImage(2, firstPos.totalCarriages, tip.line)
-    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, tip.line)
+    ? getTrainImage(2, firstPos.totalCarriages, tipLineId)
+    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, tipLineId)
 
   // Human readable carriage label for single position
   function carriageLabel(pos) {
