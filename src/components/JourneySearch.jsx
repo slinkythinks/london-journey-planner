@@ -138,7 +138,7 @@ function JourneySearch({ onSearch }) {
         </div>
 
         {/* SWAP button */}
-        <div className="flex justify-center -my-1">
+        <div className="flex justify-center -my-1 relative z-0">
           <button
             type="button"
             onClick={() => {
@@ -151,7 +151,8 @@ function JourneySearch({ onSearch }) {
               setFromSuggestions([])
               setToSuggestions([])
             }}
-            className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors z-10"
+            
+            className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors"
             title="Swap stations"
           >
             ⇅

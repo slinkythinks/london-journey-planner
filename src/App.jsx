@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
-import { planJourney } from './api/tfl'
+import { planJourney, getFaresBetweenStops } from './api/tfl'
+import osiData from './data/osiPairs.json'
 
 import platformTipsData from './data/platformTips.json'
 import frontImg from './assets/1995_stock_front.png'
@@ -28,10 +29,18 @@ import newOverFrontImg from './assets/710_front.png'
 import newOverMiddleImg from './assets/710_middle.png'
 import newOverEndImg from './assets/710_end.png'
 
+import piccFrontImg from './assets/picc_front.jpeg'
+import piccMiddleImg from './assets/picc_middle.jpeg'
+import piccEndImg from './assets/picc_end.jpeg'
+
 import busImg from './assets/bus.png'
 import superloopImg from './assets/superloop.png'
 
 import dlrImg from './assets/dlr.png'
+
+import southernElectroFront from './assets/southern377_front.png'
+import southernElectroMiddle from './assets/southern377_middle.png'
+import southernElectroEnd from './assets/southern377_end.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -72,20 +81,527 @@ function formatFare(pence) {
 // HELPER — Extract fare info from a journey
 // ─────────────────────────────────────────────
 function getFareInfo(journey) {
-  // Use totalCost for accuracy across multi-mode journeys
   const totalCost = journey.fare?.totalCost
   if (!totalCost) return null
 
-  // Still grab zones from first fare entry if available
   const firstFare = journey.fare?.fares?.[0]
+  const crossedOutFare = journey.fare?.crossedOutFare || null
 
   return {
     cost: formatFare(totalCost),
     rawCost: totalCost,
+    crossedOutCost: crossedOutFare ? formatFare(crossedOutFare) : null,
+    hasMismatch: !!crossedOutFare,
     lowZone: firstFare?.lowZone || null,
     highZone: firstFare?.highZone || null,
   }
 }
+
+// ─────────────────────────────────────────────
+// HELPER — Check if a leg is a flat fare mode
+// (bus or tram)
+// ─────────────────────────────────────────────
+function isFlatFareMode(leg) {
+  const mode = leg.mode?.name?.toLowerCase() || ''
+  const id = leg.mode?.id?.toLowerCase() || ''
+  console.log('isFlatFareMode:', { mode, id })
+  return (
+    mode === 'bus' ||
+    mode === 'tram' ||
+    mode.includes('tram') ||
+    id === 'bus' ||
+    id === 'tram' ||
+    id.includes('tram')
+  )
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Check if a leg is a through fare mode
+// (tube, rail, DLR, overground, elizabeth)
+// ─────────────────────────────────────────────
+function isThroughFareMode(leg) {
+  const mode = leg.mode?.name
+  return [
+    'tube',
+    'national-rail',
+    'dlr',
+    'overground',
+    'elizabeth-line',
+    'elizabeth',
+  ].includes(mode)
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Get off peak PAYG fare from fares data
+// ─────────────────────────────────────────────
+// ─────────────────────────────────────────────
+// HELPER — Zone 1 interchange stations
+// that trigger higher fares
+// ─────────────────────────────────────────────
+const ZONE1_INTERCHANGE_STATIONS = [
+  'blackfriars',
+  'cannon street',
+  'charing cross',
+  'london bridge',
+  'victoria',
+  'waterloo',
+  'waterloo east',
+  'city thameslink',
+  'farringdon',
+  'city',
+  'bank',
+  'moorgate',
+  'liverpool street',
+  'paddington',
+  'kings cross',
+  "king's cross",
+  'euston',
+  'st pancras',
+]
+
+// ─────────────────────────────────────────────
+// HELPER — Get correct PAYG fare based on
+// interchange stations used in the journey
+// ─────────────────────────────────────────────
+function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = [], legs = []) {
+  const normalisedStations = interchangeStations.map(s =>
+    cleanStationName(s).toLowerCase()
+  )
+
+  console.log('Checking fare for interchanges:', normalisedStations)
+
+  const fareRows = []
+
+  faresData.forEach(section => {
+    section.rows?.forEach(row => {
+      const offPeakTicket = row.ticketsAvailable?.find(t =>
+        t.ticketType?.type === 'Pay as you go' &&
+        t.ticketTime?.type === 'Off Peak'
+      )
+      if (!offPeakTicket) return
+
+      fareRows.push({
+        routeDescription: row.routeDescription || '',
+        cost: Math.round(parseFloat(offPeakTicket.cost) * 100),
+        isDefault: row.routeDescription?.toLowerCase().includes('default'),
+      })
+    })
+  })
+
+  console.log('All fare rows:', fareRows)
+
+  const defaultCost = fareRows.find(r => r.isDefault)?.cost || null
+
+  // Check Zone 1 interchange — but only if there's a modal change
+  for (const row of fareRows) {
+    if (row.isDefault) continue
+    const desc = row.routeDescription.toLowerCase()
+
+    const triggersThisFare = normalisedStations.some(station => {
+      if (!desc.includes(station)) return false
+      // Must be a modal change at this station
+      return hasModalChangeAt(station, legs)
+    })
+
+    if (triggersThisFare && row.cost > (defaultCost || 0)) {
+      console.log('Higher fare triggered by modal change:',
+        row.routeDescription, formatFare(row.cost)
+      )
+      return row.cost
+    }
+  }
+
+  // Check validator station cheaper fare
+  const validatorMatch = matchFareFromExtracted(allExtractedFares, interchangeStations)
+  if (validatorMatch && defaultCost && validatorMatch < defaultCost) {
+    console.log('Cheaper validator fare:', formatFare(validatorMatch))
+    return validatorMatch
+  }
+
+  if (defaultCost) {
+    console.log('Using default fare:', formatFare(defaultCost))
+    return defaultCost
+  }
+
+  const sorted = fareRows.sort((a, b) => a.cost - b.cost)
+  return sorted[0]?.cost || null
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Check if a walking leg is an OSI
+// (Out of Station Interchange)
+// Uses a predefined list of known OSI pairs
+// ─────────────────────────────────────────────
+function isOSIWalk(leg) {
+  if (leg.mode?.name !== 'walking') return false
+
+  const fromName = cleanStationName(
+    leg.departurePoint?.commonName || ''
+  ).toLowerCase()
+  const toName = cleanStationName(
+    leg.arrivalPoint?.commonName || ''
+  ).toLowerCase()
+
+  console.log('Checking OSI walk:', fromName, '→', toName)
+
+  const isOSI = osiData.osiPairs.some(pair => {
+    const s1 = pair.station1.toLowerCase()
+    const s2 = pair.station2.toLowerCase()
+
+    return (
+      (fromName.includes(s1) && toName.includes(s2)) ||
+      (fromName.includes(s2) && toName.includes(s1))
+    )
+  })
+
+  if (isOSI) {
+    console.log('OSI detected:', fromName, '→', toName)
+  }
+
+  return isOSI
+}
+// ─────────────────────────────────────────────
+// HELPER — Find the best fare from allExtractedFares
+// by checking if the journey passes through any
+// validator stations listed in the fare data
+// ─────────────────────────────────────────────
+function matchFareFromExtracted(allExtractedFares, interchangeStations) {
+  if (!allExtractedFares || allExtractedFares.length === 0) return null
+
+  const normalisedStations = interchangeStations.map(s =>
+    cleanStationName(s).toLowerCase()
+  )
+
+  console.log('Matching fare for stations:', normalisedStations)
+
+  // Find off peak fares only
+  const offPeakFares = allExtractedFares.filter(f =>
+    f.ticketTime === 'Off Peak'
+  )
+
+  // Check each fare's validatorInformation against journey stations
+  // A fare applies if the journey passes through its validator station
+  const matchedFares = offPeakFares.filter(fare => {
+    if (!fare.validatorInformation) return false
+
+    // validatorInformation can list multiple stations e.g.
+    // "Canada Water" or "Surrey Quays" or "Canada Water or Shadwell"
+    const validators = fare.validatorInformation
+      .toLowerCase()
+      .split(/\s+or\s+|,\s*/)
+      .map(v => v.trim())
+
+    return validators.some(validator =>
+      normalisedStations.some(station =>
+        station.includes(validator) || validator.includes(station)
+      )
+    )
+  })
+
+  console.log('Matched fares:', matchedFares)
+
+  if (matchedFares.length === 0) return null
+
+  // Return the cheapest matched fare
+  return matchedFares.sort((a, b) => a.cost - b.cost)[0].cost
+}
+// ─────────────────────────────────────────────
+// HELPER — Check if journey starts from
+// Woolwich Arsenal DLR specifically
+// ─────────────────────────────────────────────
+function startsFromWoolwichArsenalDLR(journey) {
+  const firstLeg = journey.legs.find(l => l.mode?.name !== 'walking')
+  if (!firstLeg) return false
+  const mode = firstLeg.mode?.name?.toLowerCase()
+  const station = cleanStationName(
+    firstLeg.departurePoint?.commonName || ''
+  ).toLowerCase()
+  return mode === 'dlr' && station.includes('woolwich arsenal')
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Check if journey changes mode
+// at a specific station
+// Only returns true if changing between
+// National Rail and Tube/DLR/Underground
+// ─────────────────────────────────────────────
+function hasModalChangeAt(stationName, legs) {
+  const stationLower = stationName.toLowerCase()
+
+  // Find which legs arrive/depart at this station
+  const arrivingLegs = legs.filter(leg =>
+    cleanStationName(
+      leg.arrivalPoint?.commonName || ''
+    ).toLowerCase().includes(stationLower)
+  )
+
+  const departingLegs = legs.filter(leg =>
+    cleanStationName(
+      leg.departurePoint?.commonName || ''
+    ).toLowerCase().includes(stationLower)
+  )
+
+  if (arrivingLegs.length === 0 || departingLegs.length === 0) return false
+
+  const nationalRailModes = [
+    'national-rail', 'thameslink', 'southeastern',
+    'southern', 'c2c', 'great northern',
+    'south western railway', 'chiltern railways',
+    'great western railway',
+  ]
+
+  const tubeModes = [
+    'tube', 'dlr', 'overground', 'elizabeth-line',
+    'elizabeth', 'windrush', 'lioness', 'mildmay',
+    'weaver', 'suffragette', 'liberty',
+  ]
+
+  const arrivingModes = arrivingLegs.map(l => l.mode?.name?.toLowerCase() || '')
+  const departingModes = departingLegs.map(l => l.mode?.name?.toLowerCase() || '')
+  const allModesAtStation = [...arrivingModes, ...departingModes]
+
+  const hasNationalRail = allModesAtStation.some(m =>
+    nationalRailModes.includes(m)
+  )
+  const hasTube = allModesAtStation.some(m =>
+    tubeModes.includes(m)
+  )
+
+  console.log('Modal change check at', stationName, ':', {
+    arrivingModes,
+    departingModes,
+    hasNationalRail,
+    hasTube,
+    isModalChange: hasNationalRail && hasTube,
+  })
+
+  // Only a modal change if switching between national rail and tube
+  return hasNationalRail && hasTube
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Calculate total fare for a journey
+// by grouping legs into fare segments
+// ─────────────────────────────────────────────
+async function calculateJourneyFare(journey, allExtractedFares = []) {
+  const BUS_TRAM_FARE = 175
+  const HOPPER_WINDOW_MS = 60 * 60 * 1000
+
+  const relevantLegs = journey.legs.filter(
+    l => l.mode?.name !== 'walking' || isOSIWalk(l)
+  )
+
+  // ── Pure through fare journey (no bus/tram legs) ──
+  // Use allExtractedFares directly as it uses correct hub NaPTANs
+  // This avoids wrong fares from DLR/specific mode NaPTANs
+  const hasFlatFareLegs = relevantLegs.some(l => isFlatFareMode(l))
+
+  if (!hasFlatFareLegs && allExtractedFares.length > 0) {
+    console.log('Pure through fare journey — using allExtractedFares')
+
+    // Collect all stations in the journey for validator matching
+    const allStations = relevantLegs.flatMap(l => [
+      l.departurePoint?.commonName || '',
+      l.arrivalPoint?.commonName || '',
+      ...(l.path?.stopPoints?.map(s => s.name) || []),
+    ]).filter(Boolean)
+
+    console.log('All journey stations:', allStations)
+
+    // Check for Zone 1 higher fare first
+    // Only if there's a mode change at the trigger station
+    const nonWalkingLegs = relevantLegs.filter(l => l.mode?.name !== 'walking')
+    
+    const zone1Fare = allExtractedFares.find(f => {
+      if (f.ticketTime !== 'Off Peak') return false
+      if (!f.routeDescription.toLowerCase().includes('zone 1') &&
+          !f.routeDescription.toLowerCase().includes('national rail and london underground')) {
+        return false
+      }
+
+      // Check if this fare's trigger stations appear in journey
+      // AND there is a mode change at that station
+      const desc = f.routeDescription.toLowerCase()
+      const triggerStations = [
+        'blackfriars', 'cannon street', 'charing cross',
+        'london bridge', 'victoria', 'waterloo', 'waterloo east',
+      ]
+
+      return triggerStations.some(station => {
+        if (!desc.includes(station)) return false
+
+        // Check if journey passes through this station
+        const journeyPassesThrough = allStations.some(s =>
+          cleanStationName(s).toLowerCase().includes(station)
+        )
+        if (!journeyPassesThrough) return false
+
+        // Check if there's a mode change at this station
+        return hasModalChangeAt(station, nonWalkingLegs)
+      })
+    })
+
+    if (zone1Fare) {
+      console.log('Zone 1 modal change fare:', formatFare(zone1Fare.cost))
+      return zone1Fare.cost
+    }
+
+    // Check for cheaper validator station fare
+    const validatorFare = matchFareFromExtracted(allExtractedFares, allStations)
+    if (validatorFare) {
+      console.log('Validator matched fare:', formatFare(validatorFare))
+      return validatorFare
+    }
+
+    // Use default off peak fare
+    const defaultFare = allExtractedFares.find(f =>
+      f.routeDescription?.toLowerCase().includes('default') &&
+      f.ticketTime === 'Off Peak'
+    )
+    if (defaultFare) {
+      console.log('Using default fare:', formatFare(defaultFare.cost))
+      return defaultFare.cost
+    }
+  }
+
+  let totalFare = 0
+  let i = 0
+  let lastFlatFareTime = null
+
+  while (i < relevantLegs.length) {
+    const leg = relevantLegs[i]
+
+    // ── OSI walking leg — skip, treated as part of through fare ──
+    if (leg.mode?.name === 'walking' && isOSIWalk(leg)) {
+      console.log('OSI walk — skipping for fare purposes')
+      i++
+      continue
+    }
+
+    // ── Flat fare leg (bus or tram) ──
+    if (isFlatFareMode(leg)) {
+      const legDepartureTime = new Date(leg.departureTime).getTime()
+
+      if (
+        lastFlatFareTime &&
+        legDepartureTime - lastFlatFareTime < HOPPER_WINDOW_MS
+      ) {
+        console.log('Hopper fare applied — free bus/tram leg')
+      } else {
+        totalFare += BUS_TRAM_FARE
+        lastFlatFareTime = legDepartureTime
+        console.log('Bus/tram fare: £1.75')
+      }
+      i++
+      continue
+    }
+
+    // ── Through fare group (consecutive tube/rail/DLR legs) ──
+    // Also continues across OSI walking legs
+    if (isThroughFareMode(leg)) {
+      const groupStart = i
+
+      while (i < relevantLegs.length) {
+        const currentLeg = relevantLegs[i]
+
+        // Continue if it's a through fare mode
+        if (isThroughFareMode(currentLeg)) {
+          i++
+          continue
+        }
+
+        // Continue if it's an OSI walk followed by another through fare leg
+        if (
+          currentLeg.mode?.name === 'walking' &&
+          isOSIWalk(currentLeg) &&
+          i + 1 < relevantLegs.length &&
+          isThroughFareMode(relevantLegs[i + 1])
+        ) {
+          console.log('OSI walk included in through fare group')
+          i++ // skip the OSI walk
+          continue
+        }
+
+        // Stop the group
+        break
+      }
+
+      const groupEnd = i - 1
+
+      // Find first and last non-walking legs in the group
+      const groupLegs = relevantLegs.slice(groupStart, groupEnd + 1)
+      const nonWalkingGroupLegs = groupLegs.filter(
+        l => l.mode?.name !== 'walking'
+      )
+
+      const firstLeg = nonWalkingGroupLegs[0]
+      const lastLeg = nonWalkingGroupLegs[nonWalkingGroupLegs.length - 1]
+
+      const fromNaptan = firstLeg?.departurePoint?.naptanId
+      const toNaptan = lastLeg?.arrivalPoint?.naptanId
+
+      // Collect all station names for Zone 1 fare matching
+      const interchangeStations = groupLegs.flatMap(l => [
+        l.departurePoint?.commonName || '',
+        l.arrivalPoint?.commonName || '',
+        ...(l.path?.stopPoints?.map(s => s.name) || []),
+      ]).filter(Boolean)
+
+      console.log(
+        `Through fare group: ${firstLeg?.departurePoint?.commonName} → ${lastLeg?.arrivalPoint?.commonName}`,
+        { fromNaptan, toNaptan }
+      )
+      console.log('Interchange stations:', interchangeStations)
+
+      if (fromNaptan && toNaptan) {
+        try {
+          const faresData = await getFaresBetweenStops(
+            fromNaptan,
+            toNaptan,
+            firstLeg?.mode?.name,
+            lastLeg?.mode?.name
+          )
+
+          faresData.forEach(section => {
+            section.rows?.forEach(row => {
+              console.log('Fare row:', {
+                routeDescription: row.routeDescription,
+                tickets: row.ticketsAvailable?.map(t => ({
+                  type: t.ticketTime?.type,
+                  cost: t.cost,
+                }))
+              })
+            })
+          })
+
+          const fare = getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares, groupLegs)
+
+          if (fare) {
+            console.log(`Through fare found: ${formatFare(fare)}`)
+            totalFare += fare
+          } else {
+            console.log('No through fare found for this group')
+            return null
+          }
+        } catch (err) {
+          console.log('Fares API error:', err)
+          return null
+        }
+      } else {
+        console.log('Missing NaPTAN IDs for through fare group')
+        return null
+      }
+      continue
+    }
+
+    // Unknown mode — skip
+    i++
+  }
+
+  console.log('Total calculated fare:', formatFare(totalFare))
+  return totalFare
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Detect if two journeys are same route
 // ─────────────────────────────────────────────
@@ -115,6 +631,138 @@ function groupJourneys(journeys) {
     }
   })
   return groups
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Check if time is near peak boundary
+// ─────────────────────────────────────────────
+function isNearPeakBoundary(timeOptions) {
+  // Only check if departing at a specific time
+  if (!timeOptions?.time) return false
+
+  const time = timeOptions.time
+  const hours = parseInt(time.substring(0, 2))
+  const mins = parseInt(time.substring(2, 4))
+  const totalMins = hours * 60 + mins
+
+  // Morning peak boundary: 09:00-09:30 (540-570 mins)
+  const morningBoundary = totalMins >= 540 && totalMins <= 570
+  // Evening peak boundary: 18:30-19:00 (1110-1140 mins)
+  const eveningBoundary = totalMins >= 1110 && totalMins <= 1140
+
+  return morningBoundary || eveningBoundary
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Add 30 mins to time options
+// ─────────────────────────────────────────────
+function addThirtyMins(timeOptions) {
+  if (!timeOptions?.time || !timeOptions?.date) return null
+
+  const time = timeOptions.time
+  const hours = parseInt(time.substring(0, 2))
+  const mins = parseInt(time.substring(2, 4))
+
+  const date = new Date()
+  date.setHours(hours)
+  date.setMinutes(mins + 30)
+
+  const newHours = String(date.getHours()).padStart(2, '0')
+  const newMins = String(date.getMinutes()).padStart(2, '0')
+
+  return {
+    ...timeOptions,
+    time: `${newHours}${newMins}`,
+  }
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Check if journey is bus only
+// ─────────────────────────────────────────────
+function isBusOnlyJourney(journey) {
+  const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
+  return nonWalkingLegs.every(l => l.mode?.name === 'bus')
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Find cheapest journey from a list
+// ─────────────────────────────────────────────
+function findCheapestJourney(allJourneys, fastestDuration) {
+  return allJourneys
+    .filter(journey => {
+      // Must have fare data
+      if (!journey.fare?.totalCost) return false
+
+      // Filter out bus-only journeys that are 60+ mins slower
+      if (
+        isBusOnlyJourney(journey) &&
+        journey.duration > fastestDuration + 60
+      ) return false
+
+      return true
+    })
+    .sort((a, b) => a.fare.totalCost - b.fare.totalCost)[0] || null
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Find cheapest fare from fares API
+// ─────────────────────────────────────────────
+function extractAllFares(faresData) {
+  if (!faresData || !Array.isArray(faresData) || faresData.length === 0) return []
+
+  const allFares = []
+
+  faresData.forEach(section => {
+    const rows = section.rows || []
+    rows.forEach(row => {
+      const tickets = row.ticketsAvailable || []
+      tickets.forEach(ticket => {
+        // Only PAYG tickets
+        if (ticket.ticketType?.type !== 'Pay as you go') return
+
+        const costInPence = Math.round(parseFloat(ticket.cost) * 100)
+        if (isNaN(costInPence) || costInPence <= 0) return
+
+        allFares.push({
+          cost: costInPence,
+          routeDescription: row.routeDescription || row.displayName || '',
+          validatorInformation: row.validatorInformation || null,
+          ticketTime: ticket.ticketTime?.type || '',
+          ticketTimeDescription: ticket.ticketTime?.description || '',
+          messages: section.messages?.map(m => m.messageText) || [],
+        })
+      })
+    })
+  })
+
+  // Remove duplicates — same cost + same route description
+  const seen = new Set()
+  const deduplicated = allFares.filter(fare => {
+    const key = `${fare.cost}-${fare.routeDescription}-${fare.ticketTime}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+
+  // Sort by cost ascending
+  return deduplicated.sort((a, b) => a.cost - b.cost)
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Deduplicate journeys by route signature
+// ─────────────────────────────────────────────
+function deduplicateJourneys(journeys) {
+  const seen = new Set()
+  return journeys.filter(journey => {
+    const signature = journey.legs
+      .map(leg =>
+        `${leg.routeOptions?.[0]?.name || leg.mode?.name}-${leg.arrivalPoint?.commonName}`
+      )
+      .join('|')
+    if (seen.has(signature)) return false
+    seen.add(signature)
+    return true
+  })
 }
 
 // ─────────────────────────────────────────────
@@ -268,6 +916,16 @@ const LINE_STOCK_IMAGES = {
     middle: dlrImg,
     end:    dlrImg,
   },
+  'piccadilly': {
+    front:  piccFrontImg,
+    middle: piccMiddleImg,
+    end:    piccEndImg,
+  },
+  'southern': {
+    front:  southernElectroFront,
+    middle: southernElectroMiddle,
+    end:    southernElectroEnd,
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -495,7 +1153,7 @@ function PlatformTip({ tip }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg, tip, showBusImage, isSuperloop }) {
+function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
@@ -591,7 +1249,7 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop }) {
 <div className="flex border-t border-gray-100">
 
   {/* LEFT — Departure, intermediate stops, arrival */}
-  <div className="flex flex-col w-1/4">
+  <div className={`flex flex-col ${showTip ? 'w-1/4' : 'w-full'}`}>
 
     {/* Departure station */}
     <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
@@ -645,8 +1303,8 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop }) {
 
     </div>
 
-    {/* RIGHT — Platform tip, bus or superloop image */}
-        {(tip || showBusImage) && (
+        {/* RIGHT — Platform tip or bus image (expanded view only) */}
+        {showTip && (tip || showBusImage) && (
           <div className="w-3/4 shrink-0 bg-gray-50 border-l border-gray-100 px-3 py-3 flex items-center justify-center">
             {showBusImage ? (
               <img
@@ -722,47 +1380,59 @@ function ExpandedJourney({ journey, index, onClose }) {
         </button>
 
         {/* Fare info */}
-        {fareInfo && (
-          <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 flex items-center justify-between">
-            <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-              💳 Oyster PAYG
-            </span>
-            <div className="flex items-center gap-2">
-              {fareInfo.lowZone && fareInfo.highZone && (
-                <span className="text-xs text-gray-400">
-                  Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
-                </span>
-              )}
-              <span className="bg-blue-50 text-blue-700 text-base font-bold px-3 py-1.5 rounded-full border border-blue-100">
-                {fareInfo.cost}
+        <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 flex items-center justify-between">
+          <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
+            💳 Oyster PAYG
+          </span>
+          {fareInfo ? (
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {fareInfo.lowZone && fareInfo.highZone && (
+              <span className="text-xs text-gray-400">
+                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
               </span>
-            </div>
+            )}
+            {/* Main fare */}
+            <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
+              {fareInfo.cost}
+            </span>
+            {/* Crossed out fare if mismatch */}
+            {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
+              <span
+                title="Alternative fare calculation"
+                className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
+              >
+                {fareInfo.crossedOutCost}
+              </span>
+            )}
           </div>
+        ) : (
+          <span className="text-xs text-gray-400 italic">
+            Fare not available
+          </span>
         )}
+        </div>
 
         {/* All legs with platform tips */}
         <div className="flex flex-col gap-3">
-                    {journey.legs.map((leg, i) => {
+          {journey.legs.map((leg, i) => {
             const nextLeg = journey.legs[i + 1] || null
             const isBusLeg = leg.mode?.name === 'bus'
-
-            // Check if this is a Superloop service (SL1, SL2, SL3 etc)
             const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
             const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
-
             const tip = leg.mode?.name !== 'walking' && !isBusLeg
               ? findPlatformTip(leg, nextLeg)
               : null
 
             return (
-              <JourneyLeg
-                key={i}
-                leg={leg}
-                tip={tip}
-                showBusImage={isBusLeg}
-                isSuperloop={isSuperloopLeg}
-              />
-            )
+            <JourneyLeg
+              key={i}
+              leg={leg}
+              tip={tip}
+              showBusImage={isBusLeg}
+              isSuperloop={isSuperloopLeg}
+              showTip={true}
+            />
+          )
           })}
         </div>
 
@@ -782,7 +1452,7 @@ function ExpandedJourney({ journey, index, onClose }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Grouped journey card
 // ─────────────────────────────────────────────
-function JourneyGroup({ journeys, groupIndex, onSelect }) {
+function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAlsoCheapest = false}) {
   const first = journeys[0]
   const totalDuration = first.duration
   const departureTime = formatTime(first.startDateTime)
@@ -795,13 +1465,26 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
   return (
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
 
-      {/* Blue header — clickable */}
+      {/* Header — clickable */}
       <button
         onClick={() => onSelect(first, groupIndex)}
-        className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white px-4 py-3 flex items-center justify-between transition-colors cursor-pointer"
+        className={`w-full text-white px-4 py-3 flex items-center justify-between transition-colors cursor-pointer ${
+        isCheapest
+          ? 'bg-pink-400 hover:bg-pink-500 active:bg-pink-600'
+          : isAlsoCheapest
+          ? 'bg-green-500 hover:bg-green-600 active:bg-green-700'
+          : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
+          }`}
       >
         <div className="text-left">
-          <p className="font-bold text-lg">Option {groupIndex + 1}</p>
+          <p className="font-bold text-lg">
+            {isCheapest
+              ? '💰 Cheapest'
+              : isAlsoCheapest
+              ? `✅ Option ${groupIndex + 1} — Cheapest`
+              : `Option ${groupIndex + 1}`
+            }
+          </p>
           <div className="flex items-center gap-2 mt-0.5">
             {departureTime && arrivalTime && (
               <p className="text-blue-100 text-sm">
@@ -823,31 +1506,46 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
         </div>
       </button>
 
+
+      {/* Fare section */}
+      <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 flex items-center justify-between">
+        <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
+          💳 Oyster PAYG
+        </span>
+        {fareInfo ? (
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {fareInfo.lowZone && fareInfo.highZone && (
+            <span className="text-xs text-gray-400">
+              Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+            </span>
+          )}
+          {/* Main fare */}
+          <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
+            {fareInfo.cost}
+          </span>
+          {/* Crossed out fare if mismatch */}
+          {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
+            <span
+              title="Alternative fare calculation"
+              className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
+            >
+              {fareInfo.crossedOutCost}
+            </span>
+          )}
+        </div>
+      ) : (
+        <span className="text-xs text-gray-400 italic">
+          Fare not available
+        </span>
+      )}
+      </div>
+
       {/* Journey legs */}
       <div className="p-4 flex flex-col gap-3">
         {first.legs.map((leg, i) => (
           <JourneyLeg key={i} leg={leg} />
         ))}
       </div>
-
-      {/* Fare section */}
-      {fareInfo && (
-        <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 flex items-center justify-between">
-          <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-            💳 Oyster PAYG
-          </span>
-          <div className="flex items-center gap-2">
-            {fareInfo.lowZone && fareInfo.highZone && (
-              <span className="text-xs text-gray-400">
-                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
-              </span>
-            )}
-            <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
-              {fareInfo.cost}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Later departures on same route */}
       {journeys.length > 1 && (
@@ -891,6 +1589,171 @@ function JourneyGroup({ journeys, groupIndex, onSelect }) {
 }
 
 // ─────────────────────────────────────────────
+// COMPONENT — Cheapest fare info card
+// shown when we found a cheaper fare but
+// couldn't find a matching journey itinerary
+// ─────────────────────────────────────────────
+function CheapestFareCard({ fares }) {
+  if (!fares || fares.length === 0) return null
+
+  // Separate cheapest fares from secondary cheaper fares
+  const lowestCost = fares[0].cost
+  const cheapestFares = fares.filter(f => f.cost === lowestCost)
+  const secondaryFares = fares.filter(f => f.cost > lowestCost)
+
+  return (
+    <div className="bg-white rounded-xl shadow-md overflow-hidden">
+
+      {/* Pink header */}
+      <div className="w-full bg-pink-400 text-white px-4 py-3 flex items-center justify-between">
+        <div className="text-left">
+          <p className="font-bold text-lg">💰 Other Fares Available</p>
+          <p className="text-pink-100 text-sm">
+            No itinerary — plan your own route
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-bold text-2xl">
+            {formatFare(lowestCost)}
+          </p>
+          <p className="text-pink-100 text-sm">from</p>
+        </div>
+      </div>
+
+      <div className="p-4 flex flex-col gap-4">
+
+        {/* ── Cheapest fares (full size) ── */}
+        {cheapestFares.map((fare, i) => (
+          <div key={i} className="flex flex-col gap-2">
+
+            {/* Cost + time */}
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-gray-800 text-base">
+                {formatFare(fare.cost)}
+              </span>
+              <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                {fare.ticketTime}
+              </span>
+            </div>
+
+            {/* Route description */}
+            {fare.routeDescription && (
+              <div className="flex items-start gap-2">
+                <span className="text-sm shrink-0">🗺️</span>
+                <p className="text-sm text-gray-600">
+                  {fare.routeDescription}
+                </p>
+              </div>
+            )}
+
+            {/* Pink reader info */}
+            {fare.validatorInformation && (
+              <div className="flex items-start gap-2 bg-pink-50 rounded-lg p-2.5 border border-pink-100">
+                <span className="text-sm shrink-0">🩷</span>
+                <div>
+                  <p className="text-sm font-semibold text-pink-700">
+                    Touch pink reader at:
+                  </p>
+                  <p className="text-sm text-pink-600">
+                    {fare.validatorInformation}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Time restriction */}
+            {fare.ticketTimeDescription && (
+              <div className="flex items-start gap-2 bg-gray-50 rounded-lg p-2.5 border border-gray-100">
+                <span className="text-sm shrink-0">🕐</span>
+                <p className="text-sm text-gray-600">
+                  {fare.ticketTimeDescription}
+                </p>
+              </div>
+            )}
+
+            {/* Divider between multiple cheapest fares */}
+            {i < cheapestFares.length - 1 && (
+              <div className="border-t border-pink-100 mt-1" />
+            )}
+
+          </div>
+        ))}
+
+        {/* ── Secondary cheaper fares (smaller) ── */}
+        {secondaryFares.length > 0 && (
+          <div className="border-t border-gray-100 pt-3 flex flex-col gap-3">
+            <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
+              Other cheaper options
+            </p>
+            {secondaryFares.map((fare, i) => (
+              <div key={i} className="flex flex-col gap-1.5">
+
+                {/* Cost + time */}
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-gray-700 text-sm">
+                    {formatFare(fare.cost)}
+                  </span>
+                  <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                    {fare.ticketTime}
+                  </span>
+                </div>
+
+                {/* Route description */}
+                {fare.routeDescription && (
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-xs shrink-0">🗺️</span>
+                    <p className="text-xs text-gray-500">
+                      {fare.routeDescription}
+                    </p>
+                  </div>
+                )}
+
+                {/* Pink reader info */}
+                {fare.validatorInformation && (
+                  <div className="flex items-start gap-1.5 bg-pink-50 rounded-lg p-2 border border-pink-100">
+                    <span className="text-xs shrink-0">🩷</span>
+                    <div>
+                      <p className="text-xs font-semibold text-pink-700">
+                        Touch pink reader at:
+                      </p>
+                      <p className="text-xs text-pink-600">
+                        {fare.validatorInformation}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Time restriction */}
+                {fare.ticketTimeDescription && (
+                  <div className="flex items-start gap-1.5 bg-gray-50 rounded-lg p-2 border border-gray-100">
+                    <span className="text-xs shrink-0">🕐</span>
+                    <p className="text-xs text-gray-500">
+                      {fare.ticketTimeDescription}
+                    </p>
+                  </div>
+                )}
+
+                {/* Divider */}
+                {i < secondaryFares.length - 1 && (
+                  <div className="border-t border-gray-100 mt-1" />
+                )}
+
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Footer note */}
+        <p className="text-xs text-gray-400 leading-tight border-t border-gray-100 pt-2">
+          Plan your own route using these fares — no itinerary could be found automatically
+        </p>
+
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
 // MAIN APP
 // ─────────────────────────────────────────────
 function App() {
@@ -898,20 +1761,198 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [selectedJourney, setSelectedJourney] = useState(null)
+  const [cheapestJourney, setCheapestJourney] = useState(null)
+  const [cheapestJourneyId, setCheapestJourneyId] = useState(null)
+  const [cheapestFareInfo, setCheapestFareInfo] = useState(null)
 
-  async function handleSearch(from, to, timeOptions) {
+  // ─────────────────────────────────────────────
+// HELPER — Get departure and arrival modes
+// from the journey legs for fare resolution
+// ─────────────────────────────────────────────
+function getJourneyModes(journeys) {
+  // Use the first available journey to determine modes
+  const journey = journeys[0]
+  if (!journey) return { fromMode: null, toMode: null }
+
+  const nonWalkingLegs = journey.legs.filter(
+    l => l.mode?.name !== 'walking'
+  )
+
+  if (nonWalkingLegs.length === 0) return { fromMode: null, toMode: null }
+
+  // First leg mode = departure mode
+  const fromMode = nonWalkingLegs[0]?.mode?.name || null
+
+  // Last leg mode = arrival mode
+  const toMode = nonWalkingLegs[nonWalkingLegs.length - 1]?.mode?.name || null
+
+  console.log('Journey modes — from:', fromMode, 'to:', toMode)
+
+  return { fromMode, toMode }
+}
+
+    async function handleSearch(from, to, timeOptions) {
     setLoading(true)
     setError(null)
     setJourneys([])
+    setCheapestJourney(null)
+    setCheapestFareInfo(null)
     setSelectedJourney(null)
+    setCheapestJourneyId(null)
+
     try {
+      // Step 1 — get main journeys
       const data = await planJourney(from, to, timeOptions)
+
       if (data.ambiguous) {
         setError('Location was ambiguous — please select from the dropdown!')
-      } else {
-        const grouped = groupJourneys(data.journeys)
-        setJourneys(grouped)
+        return
       }
+
+      if (!data.journeys || data.journeys.length === 0) {
+        setError('No journeys found. Please try again!')
+        return
+      }
+
+      // Step 2 — if near peak boundary, also fetch 30 mins later
+      let allJourneys = [...data.journeys]
+
+      if (isNearPeakBoundary(timeOptions)) {
+        const laterTimeOptions = addThirtyMins(timeOptions)
+        if (laterTimeOptions) {
+          const laterData = await planJourney(from, to, laterTimeOptions)
+          if (laterData.journeys?.length > 0) {
+            allJourneys = deduplicateJourneys([
+              ...allJourneys,
+              ...laterData.journeys,
+            ])
+          }
+        }
+      }
+
+      // Step 3 — find fastest duration
+      const fastestDuration = Math.min(...allJourneys.map(j => j.duration))
+
+      // Step 4 — get all fares from fares API FIRST
+      // so we can use them in calculateJourneyFare
+      let allExtractedFares = []
+      try {
+        const { fromMode, toMode } = getJourneyModes(allJourneys)
+        const faresData = await getFaresBetweenStops(from, to, fromMode, toMode)
+        allExtractedFares = extractAllFares(faresData)
+        console.log('All extracted fares:', allExtractedFares)
+      } catch (err) {
+        console.log('Fares API unavailable:', err)
+      }
+
+      // Step 5 — calculate fares and group journeys
+      const fastestJourneys = allJourneys.filter(j =>
+        j.duration <= fastestDuration + 15
+      )
+
+      const journeysWithFares = await Promise.all(
+      fastestJourneys.map(async journey => {
+        const calculatedFare = await calculateJourneyFare(journey, allExtractedFares)
+        const tflFare = journey.fare?.totalCost || null
+
+        if (calculatedFare) {
+          const faresMatch = tflFare && tflFare === calculatedFare
+          const faresMismatch = tflFare && tflFare !== calculatedFare
+          const isWoolwichDLR = startsFromWoolwichArsenalDLR(journey)
+
+          // Woolwich Arsenal DLR carveout — calculated fare is more reliable
+          // For all other journeys — TfL fare takes priority on mismatch
+          const displayFare = faresMismatch && !isWoolwichDLR
+            ? tflFare        // TfL fare wins
+            : calculatedFare // Calculated fare wins (or they match)
+
+          const crossedOutFare = faresMismatch && !isWoolwichDLR
+            ? calculatedFare // Cross out calculated
+            : faresMismatch && isWoolwichDLR
+            ? tflFare        // Cross out TfL for Woolwich DLR
+            : null           // No mismatch — nothing to cross out
+
+          return {
+            ...journey,
+            fare: {
+              ...journey.fare,
+              totalCost: displayFare,
+              crossedOutFare: crossedOutFare,
+              tflFare: tflFare,
+              faresMatch: faresMatch,
+              fares: journey.fare?.fares || [],
+              calculated: true,
+            }
+          }
+        }
+        return journey
+      })
+    )
+
+      // ── THIS WAS MISSING ──
+      const grouped = groupJourneys(journeysWithFares)
+      setJourneys(grouped)
+
+      // Step 6 — get reference cost from default fare
+      const defaultFare = allExtractedFares.find(f =>
+        f.routeDescription?.toLowerCase().includes('default')
+      )
+      const journeyFare = allJourneys
+        .find(j => j.fare?.totalCost)
+        ?.fare?.totalCost || null
+      const referenceCost = defaultFare?.cost || journeyFare || null
+
+      console.log('referenceCost:', referenceCost)
+
+      if (!referenceCost) {
+        console.log('No fare reference available')
+        return
+      }
+
+      // Step 7 — find cheaper fares
+      const actualJourneyCost = journeysWithFares
+        .filter(j => j.fare?.totalCost)
+        .reduce((min, j) =>
+          j.fare.totalCost < min ? j.fare.totalCost : min,
+          Infinity
+        )
+
+      const comparisonCost = actualJourneyCost === Infinity
+        ? referenceCost
+        : Math.max(referenceCost, actualJourneyCost)
+
+      console.log('actualJourneyCost:', actualJourneyCost)
+      console.log('comparisonCost:', comparisonCost)
+
+      const cheaperFares = allExtractedFares.filter(f =>
+        f.cost < comparisonCost
+      )
+
+      // Step 8 — find cheapest journey itinerary
+      const cheapest = findCheapestJourney(allJourneys, fastestDuration)
+
+      // Step 9 — check if cheapest journey is already shown
+      // in the fast route cards
+      const cheapestAlreadyShown = cheapest && journeysWithFares.some(j =>
+        isSameRoute(j, cheapest)
+      )
+
+      console.log('cheapestAlreadyShown:', cheapestAlreadyShown)
+
+      if (cheapest?.fare?.totalCost && cheapest.fare.totalCost < referenceCost) {
+        if (cheapestAlreadyShown) {
+          // Mark the existing journey as cheapest instead of adding a new card
+          setCheapestJourneyId(cheapest.startDateTime)
+        } else {
+          setCheapestJourney(cheapest)
+        }
+      }
+
+      // Step 10 — set cheaper fares if found
+      if (cheaperFares.length > 0) {
+        setCheapestFareInfo(cheaperFares)
+      }
+
     } catch (err) {
       setError('Could not find journeys. Please try again!')
       console.error(err)
@@ -972,18 +2013,48 @@ function App() {
               <div className="flex flex-col gap-4">
                 <p className="text-gray-500 text-sm text-center">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
+                  {cheapestJourney || cheapestFareInfo ? ' · 💰 cheapest option included' : ''}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {journeys.map((group, i) => (
+
+                  {/* Regular journey options */}
+                  {journeys.map((group, i) => {
+                  // Check if any journey in this group matches the cheapest journey
+                  const groupIsCheapest = cheapestJourneyId &&
+                    group.some(j => j.startDateTime === cheapestJourneyId)
+
+                  return (
                     <JourneyGroup
                       key={i}
                       journeys={group}
                       groupIndex={i}
+                      isCheapest={false}
+                      isAlsoCheapest={groupIsCheapest}
                       onSelect={(journey, index) =>
                         setSelectedJourney({ journey, index })
                       }
                     />
-                  ))}
+                  )
+                })}
+
+                  {/* Cheapest journey card — full itinerary */}
+                  {cheapestJourney && !cheapestJourneyId && (
+                    <JourneyGroup
+                      key="cheapest"
+                      journeys={[cheapestJourney]}
+                      groupIndex={journeys.length}
+                      isCheapest={true}
+                      onSelect={(journey, index) =>
+                        setSelectedJourney({ journey, index })
+                      }
+                    />
+                  )}
+
+                  {/* Cheapest fare card — no itinerary available */}
+                  { cheapestFareInfo && cheapestFareInfo.length > 0 && (
+                    <CheapestFareCard fares={cheapestFareInfo} />
+                  )}
+
                 </div>
               </div>
             )}

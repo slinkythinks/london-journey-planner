@@ -1,0 +1,24 @@
+{
+  "osiPairs": [
+    { "station1": "Shadwell", "station2": "Shadwell", "note": "Overground to DLR" },
+    { "station1": "Highbury & Islington", "station2": "Highbury & Islington", "note": "Overground to Victoria line" },
+    { "station1": "Cannon Street", "station2": "Mansion House", "note": "National Rail to District/Circle" },
+    { "station1": "City Thameslink", "station2": "Farringdon", "note": "National Rail to Tube" },
+    { "station1": "City Thameslink", "station2": "Blackfriars", "note": "National Rail to District/Circle" },
+    { "station1": "Elephant & Castle", "station2": "Elephant & Castle", "note": "National Rail to Bakerloo/Northern" },
+    { "station1": "Kentish Town", "station2": "Kentish Town West", "note": "Northern to Overground" },
+    { "station1": "Shepherd's Bush", "station2": "Shepherd's Bush Market", "note": "Central to H&C" },
+    { "station1": "Shepherd's Bush", "station2": "Wood Lane", "note": "Central to H&C" },
+    { "station1": "Whitechapel", "station2": "Whitechapel", "note": "Overground to District/Hammersmith" },
+    { "station1": "Dalston Junction", "station2": "Dalston Kingsland", "note": "Overground to Overground" },
+    { "station1": "Imperial Wharf", "station2": "Wandsworth Road", "note": "Overground to Overground" },
+    { "station1": "Clapham High Street", "station2": "Clapham North", "note": "Overground to Northern" },
+    { "station1": "New Cross", "station2": "New Cross Gate", "note": "National Rail to Overground" },
+    { "station1": "Surrey Quays", "station2": "Queens Road Peckham", "note": "Overground to Overground" },
+    { "station1": "Crystal Palace", "station2": "Crystal Palace", "note": "National Rail to Overground" },
+    { "station1": "Norwood Junction", "station2": "Norwood Junction", "note": "National Rail to Overground" },
+    { "station1": "Loughborough Junction", "station2": "Brixton", "note": "National Rail to Victoria" },
+    { "station1": "Haggerston", "station2": "Hoxton", "note": "Overground to Overground" },
+    { "station1": "Brondesbury", "station2": "Brondesbury Park", "note": "Overground to Overground" }
+  ]
+}

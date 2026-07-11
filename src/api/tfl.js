@@ -47,50 +47,42 @@ export async function planJourney(from, to, timeOptions = {}) {
   const resolvedFrom = await resolveStationId(from)
   const resolvedTo = await resolveStationId(to)
 
-  console.log('Resolved IDs — From:', resolvedFrom, '| To:', resolvedTo)
-
-  // Build query string
-  let query = `app_key=${API_KEY}`
-
-  // Add time parameters if not "leave now"
-  if (timeOptions.date && timeOptions.time) {
-    query += `&date=${timeOptions.date}`
-    query += `&time=${timeOptions.time}`
-    query += `&timeIs=${timeOptions.timeIs}`
-  }
-
-  const url = `${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}?${query}`
-
-  console.log('Calling URL:', url)
-
-  const response = await fetch(url)
-  console.log('Response status:', response.status)
-
-  const data = await response.json()
-  console.log('Full response:', data)
-
-  // TEMPORARY — log fare data
-data.journeys?.forEach((journey, i) => {
-  console.log(`Journey ${i + 1} fares:`, journey.fare)
-  console.log(`Journey ${i + 1} fare breakdown:`, journey.fare?.fares)
-})
-
-  if (response.status === 300) {
-    return {
-      ambiguous: true,
-      fromOptions: data.fromLocationDisambiguation?.disambiguationOptions || [],
-      toOptions: data.toLocationDisambiguation?.disambiguationOptions || []
+  async function fetchWithPreference(preference, opts = timeOptions) {
+    let query = `app_key=${API_KEY}&includeFare=true`
+    if (preference) query += `&journeyPreference=${preference}`
+    if (opts.date && opts.time) {
+      query += `&date=${opts.date}`
+      query += `&time=${opts.time}`
+      query += `&timeIs=${opts.timeIs}`
     }
+    const url = `${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}?${query}`
+    const response = await fetch(url)
+    if (!response.ok) return []
+    const data = await response.json()
+    if (response.status === 300) return []
+    return data.journeys || []
   }
 
-  if (!response.ok) throw new Error('Journey planning failed')
+  // Make 2 parallel calls — fastest and least interchanges
+  const [fastestJourneys, leastInterchangeJourneys] = await Promise.all([
+    fetchWithPreference(null),
+    fetchWithPreference('leastinterchange'),
+  ])
 
-  if (!data.journeys || data.journeys.length === 0) {
-    throw new Error('No journeys found')
+  // Combine and deduplicate by route signature
+  const allJourneys = deduplicateJourneys([
+    ...fastestJourneys,
+    ...leastInterchangeJourneys,
+  ])
+
+  if (allJourneys.length === 0) {
+    return { ambiguous: false, journeys: [] }
   }
 
-  return { ambiguous: false, journeys: data.journeys }
+  return { ambiguous: false, journeys: allJourneys }
 }
+
+
 
 // ─────────────────────────────────────────────
 // LINE ROUTE SEQUENCE — Used for realistic maps and stop lists
@@ -224,4 +216,223 @@ export async function getVehicleStops(vehicleId, lineId) {
     : data
 
   return filtered.sort((a, b) => a.timeToStation - b.timeToStation)
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Resolve station ID based on journey mode
+// Picks the correct NaPTAN ID when a HUB has
+// multiple options (e.g. Canary Wharf DLR vs Tube)
+// ─────────────────────────────────────────────
+async function resolveToTfLNaptanForMode(id, mode) {
+  // Already a specific stop ID — return as is
+  if (!id.startsWith('HUB')) return id
+
+  const response = await fetch(
+    `${BASE_URL}/StopPoint/${id}?app_key=${API_KEY}`
+  )
+  if (!response.ok) throw new Error('Could not resolve station ID')
+  const data = await response.json()
+
+  const children = data.children || []
+
+  console.log('Resolving', id, 'for mode', mode, '— children:',
+    children.map(c => ({ id: c.id, name: c.commonName, modes: c.modes }))
+  )
+
+  const modeLower = (mode || '').toLowerCase()
+
+  // ── National Rail ──
+  if (
+    modeLower === 'national-rail' ||
+    modeLower === 'thameslink' ||
+    modeLower === 'southeastern' ||
+    modeLower === 'southern' ||
+    modeLower === 'great northern' ||
+    modeLower === 'c2c' ||
+    modeLower === 'south western railway' ||
+    modeLower === 'chiltern railways' ||
+    modeLower === 'great western railway'
+  ) {
+    const railChild = children.find(c =>
+      c.id.startsWith('910G') &&
+      c.modes?.includes('national-rail')
+    )
+    if (railChild) return railChild.id
+  }
+
+  // ── DLR ──
+  if (modeLower === 'dlr') {
+    const dlrChild = children.find(c =>
+      c.id.startsWith('940GZZLC') ||
+      (c.id.startsWith('940G') && c.modes?.includes('dlr'))
+    )
+    if (dlrChild) return dlrChild.id
+  }
+
+  // ── Elizabeth line ──
+  if (modeLower === 'elizabeth' || modeLower === 'elizabeth-line') {
+    const elizabethChild = children.find(c =>
+      c.id.startsWith('910G') &&
+      c.modes?.includes('elizabeth-line')
+    )
+    if (elizabethChild) return elizabethChild.id
+    // Fall back to any 910G
+    const railChild = children.find(c => c.id.startsWith('910G'))
+    if (railChild) return railChild.id
+  }
+
+  // ── Tube / Overground ──
+  if (
+    modeLower === 'tube' ||
+    modeLower === 'overground' ||
+    modeLower === 'london-overground' ||
+    modeLower === 'windrush' ||
+    modeLower === 'lioness' ||
+    modeLower === 'mildmay' ||
+    modeLower === 'weaver' ||
+    modeLower === 'suffragette' ||
+    modeLower === 'liberty'
+  ) {
+    const tubeChild = children.find(c =>
+      c.id.startsWith('940GZZLU') &&
+      !c.id.startsWith('940GZZCR')
+    )
+    if (tubeChild) return tubeChild.id
+  }
+
+  // ── Fallback priority order ──
+  // 1. Underground
+  const underground = children.find(c => c.id.startsWith('940GZZLU'))
+  if (underground) return underground.id
+
+  // 2. National Rail
+  const rail = children.find(c => c.id.startsWith('910G'))
+  if (rail) return rail.id
+
+  // 3. Any 940G except tram
+  const anyTfL = children.find(c =>
+    c.id.startsWith('940G') && !c.id.startsWith('940GZZCR')
+  )
+  if (anyTfL) return anyTfL.id
+
+  // 4. naptanId on the stop itself
+  if (data.naptanId && !data.naptanId.startsWith('HUB')) return data.naptanId
+
+  // 5. Last resort
+  return await resolveStationId(id)
+}
+
+// ─────────────────────────────────────────────
+// FARES — Get all possible fares between two stops
+// ─────────────────────────────────────────────
+export async function getFaresBetweenStops(fromId, toId, fromMode, toMode) {
+  const resolvedFrom = await resolveToTfLNaptanForMode(fromId, fromMode)
+  const resolvedTo = await resolveToTfLNaptanForMode(toId, toMode)
+
+  console.log('Fares API — from:', fromId, '(', fromMode, ') →', resolvedFrom)
+  console.log('Fares API — to:', toId, '(', toMode, ') →', resolvedTo)
+
+  const response = await fetch(
+    `${BASE_URL}/StopPoint/${resolvedFrom}/FareTo/${resolvedTo}?app_key=${API_KEY}`
+  )
+
+  // If 404, the NaPTAN ID isn't recognised by fares API
+  // Try looking up the hub and resolving differently
+  if (response.status === 404) {
+    console.log('Fares API 404 — trying hub resolution fallback')
+
+    // Try to find hub code for these stations
+    const hubFrom = await resolveToHubCode(resolvedFrom)
+    const hubTo = await resolveToHubCode(resolvedTo)
+
+    console.log('Hub fallback:', hubFrom, hubTo)
+
+    const retryResponse = await fetch(
+      `${BASE_URL}/StopPoint/${hubFrom}/FareTo/${hubTo}?app_key=${API_KEY}`
+    )
+    if (!retryResponse.ok) return []
+    return retryResponse.json()
+  }
+
+  if (!response.ok) return []
+  const data = await response.json()
+  console.log('Fares API raw response length:', data.length)
+  return data
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Find hub code for a NaPTAN ID
+// by looking up the stop and getting hubNaptanCode
+// ─────────────────────────────────────────────
+async function resolveToHubCode(naptanId) {
+  try {
+    const response = await fetch(
+      `${BASE_URL}/StopPoint/${naptanId}?app_key=${API_KEY}`
+    )
+    if (!response.ok) return naptanId
+    const data = await response.json()
+    // Return hub code if available, otherwise return original
+    return data.hubNaptanCode || data.stationNaptan || naptanId
+  } catch {
+    return naptanId
+  }
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Resolve to TfL NaPTAN ID (940G preferred)
+// ─────────────────────────────────────────────
+async function resolveToTfLNaptan(id) {
+  // Already a proper underground NaPTAN ID
+  if (id.startsWith('940GZZLU')) return id
+
+  const response = await fetch(
+    `${BASE_URL}/StopPoint/${id}?app_key=${API_KEY}`
+  )
+  if (!response.ok) throw new Error('Could not resolve station ID')
+  const data = await response.json()
+
+  console.log('Resolving', id, '— all children:',
+    data.children?.map(c => ({ id: c.id, name: c.commonName }))
+  )
+
+  // Priority 1 — Underground child (940GZZLU)
+  const undergroundChild = data.children?.find(c =>
+    c.id.startsWith('940GZZLU')
+  )
+  if (undergroundChild) return undergroundChild.id
+
+  // Priority 2 — Any 940G child (DLR, Overground etc)
+  const anyTfLChild = data.children?.find(c =>
+    c.id.startsWith('940G') && !c.id.startsWith('940GZZCR')
+  )
+  if (anyTfLChild) return anyTfLChild.id
+
+  // Priority 3 — naptanId on the stop itself
+  if (data.naptanId?.startsWith('940GZZLU')) return data.naptanId
+  if (data.naptanId?.startsWith('940G') && !data.naptanId.startsWith('940GZZCR')) {
+    return data.naptanId
+  }
+
+  // Priority 4 — check stationNaptan field
+  if (data.stationNaptan?.startsWith('940G')) return data.stationNaptan
+
+  // Priority 5 — fall back to resolveStationId
+  return await resolveStationId(id)
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Deduplicate journeys by route signature
+// ─────────────────────────────────────────────
+function deduplicateJourneys(journeys) {
+  const seen = new Set()
+  return journeys.filter(journey => {
+    const signature = journey.legs
+      .map(leg =>
+        `${leg.routeOptions?.[0]?.name || leg.mode?.name}-${leg.arrivalPoint?.commonName}`
+      )
+      .join('|')
+    if (seen.has(signature)) return false
+    seen.add(signature)
+    return true
+  })
 }
