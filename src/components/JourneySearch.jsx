@@ -1,53 +1,75 @@
 import { useState } from 'react'
-import { searchStations } from '../api/tfl'
+import { searchStations, reverseGeocode } from '../api/tfl'
+import MapSelector from './MapSelector'
 
-// ─────────────────────────────────────────────
-// HELPER — Clean up station names from TfL data
-// ─────────────────────────────────────────────
 function cleanStationName(name) {
   if (!name) return ''
-  return name
+
+  // These are explicitly transport-related suffixes — always remove
+  let cleaned = name
     .replace(/ Underground Station$/i, '')
     .replace(/ Rail Station$/i, '')
     .replace(/ DLR Station$/i, '')
     .replace(/ Overground Station$/i, '')
     .replace(/ Elizabeth Line Station$/i, '')
     .replace(/ Tram Stop$/i, '')
-    .replace(/ Bus Station$/i, '')
     .replace(/ Ferry Terminal$/i, '')
-    .replace(/ Station$/i, '')
-    .trim()
+    .replace(/ Bus Station$/i, '')
+
+  // Only remove bare " Station" at the end if the word before it
+  // is NOT a known non-transport word
+  const nonTransportWords = [
+    'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
+    'tv', 'radio', 'space', 'weather', 'coast', 'lifeboat',
+    'ambulance', 'army', 'naval', 'air', 'military', 'research',
+    'service', 'filling', 'charging', 'base', 'work', 'works',
+  ]
+
+  const stationSuffix = / Station$/i
+  if (stationSuffix.test(cleaned)) {
+    // Get the word immediately before "Station"
+    const wordBeforeStation = cleaned
+      .replace(/ Station$/i, '')
+      .split(' ')
+      .pop()
+      ?.toLowerCase() || ''
+
+    const isNonTransport = nonTransportWords.some(w =>
+      wordBeforeStation.includes(w)
+    )
+
+    if (!isNonTransport) {
+      cleaned = cleaned.replace(/ Station$/i, '')
+    }
+  }
+
+  return cleaned.trim()
 }
 
-// ─────────────────────────────────────────────
-// HELPER — Get today's date in YYYY-MM-DD format
-// ─────────────────────────────────────────────
 function getTodayDate() {
   return new Date().toISOString().split('T')[0]
 }
 
-// ─────────────────────────────────────────────
-// HELPER — Get current time in HH:MM format
-// ─────────────────────────────────────────────
 function getCurrentTime() {
   const now = new Date()
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-function JourneySearch({ onSearch }) {
+function JourneySearch({ onSearch, isExpanded = false }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [fromId, setFromId] = useState('')
   const [toId, setToId] = useState('')
   const [fromSuggestions, setFromSuggestions] = useState([])
   const [toSuggestions, setToSuggestions] = useState([])
-
-  // Time options — default to "Leave now"
-  const [timeType, setTimeType] = useState('now') // 'now' | 'departing' | 'arriving'
+  const [timeType, setTimeType] = useState('now')
   const [date, setDate] = useState(getTodayDate())
   const [time, setTime] = useState(getCurrentTime())
+  const [showMap, setShowMap] = useState(false)
+  const [selectingMode, setSelectingMode] = useState('from')
+  const [fromCoords, setFromCoords] = useState(null)
+  const [toCoords, setToCoords] = useState(null)
 
-  // ── Station search handlers ──
   async function handleFromChange(e) {
     const value = e.target.value
     setFrom(value)
@@ -73,35 +95,64 @@ function JourneySearch({ onSearch }) {
   }
 
   function selectFrom(station) {
-    setFrom(cleanStationName(station.name))
+    setFrom(station.isAddress ? station.name : cleanStationName(station.name))
     setFromId(station.id)
     setFromSuggestions([])
+    if (station.isAddress) {
+      const [lat, lng] = station.id.split(',').map(Number)
+      setFromCoords([lat, lng])
+    } else {
+      setFromCoords(null)
+    }
   }
 
   function selectTo(station) {
-    setTo(cleanStationName(station.name))
+    setTo(station.isAddress ? station.name : cleanStationName(station.name))
     setToId(station.id)
     setToSuggestions([])
+    if (station.isAddress) {
+      const [lat, lng] = station.id.split(',').map(Number)
+      setToCoords([lat, lng])
+    } else {
+      setToCoords(null)
+    }
   }
 
-  // ── Form submit ──
+  // Map click handlers
+async function handleMapClick(lat, lng, mode) {
+  const result = await reverseGeocode(lat, lng)
+
+  if (mode === 'from') {
+    setFrom(result.name)
+    setFromId(result.id)
+    setFromCoords([lat, lng])
+    // Auto switch to destination after setting origin
+    setSelectingMode('to')
+  } else {
+    setTo(result.name)
+    setToId(result.id)
+    setToCoords([lat, lng])
+  }
+}
+
+function handleSetMode(mode) {
+  setSelectingMode(mode)
+}
+
   function handleSubmit(e) {
     e.preventDefault()
     if (!fromId || !toId) {
-      alert('Please select stations from the dropdown list!')
+      alert('Please select stations or locations from the dropdown or map!')
       return
     }
-
-    // Build time options to pass to the API
     const timeOptions =
       timeType === 'now'
         ? { timeIs: 'Departing', date: null, time: null }
         : {
             timeIs: timeType === 'departing' ? 'Departing' : 'Arriving',
-            date: date.replace(/-/g, ''),   // TfL wants YYYYMMDD
-            time: time.replace(':', ''),     // TfL wants HHMM
+            date: date.replace(/-/g, ''),
+            time: time.replace(':', ''),
           }
-
     onSearch(fromId, toId, timeOptions)
   }
 
@@ -117,7 +168,7 @@ function JourneySearch({ onSearch }) {
         <div className="relative">
           <input
             type="text"
-            placeholder="From..."
+            placeholder="From — station, address or postcode..."
             value={from}
             onChange={handleFromChange}
             className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -128,9 +179,10 @@ function JourneySearch({ onSearch }) {
                 <li
                   key={station.id}
                   onClick={() => selectFrom(station)}
-                  className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm"
+                  className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                  {cleanStationName(station.name)}
+                  <span>{station.isAddress ? '📍' : '🚉'}</span>
+                  <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
               ))}
             </ul>
@@ -148,10 +200,12 @@ function JourneySearch({ onSearch }) {
               const tempId = fromId
               setFromId(toId)
               setToId(tempId)
+              const tempCoords = fromCoords
+              setFromCoords(toCoords)
+              setToCoords(tempCoords)
               setFromSuggestions([])
               setToSuggestions([])
             }}
-            
             className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors"
             title="Swap stations"
           >
@@ -163,7 +217,7 @@ function JourneySearch({ onSearch }) {
         <div className="relative">
           <input
             type="text"
-            placeholder="To..."
+            placeholder="To — station, address or postcode..."
             value={to}
             onChange={handleToChange}
             className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -174,19 +228,40 @@ function JourneySearch({ onSearch }) {
                 <li
                   key={station.id}
                   onClick={() => selectTo(station)}
-                  className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm"
+                  className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                  {cleanStationName(station.name)}
+                  <span>{station.isAddress ? '📍' : '🚉'}</span>
+                  <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        {/* ── Time selector ── */}
-        <div className="flex flex-col gap-2">
+        {/* Map toggle button — hidden when expanded view is open */}
+        {!isExpanded && (
+          <button
+            type="button"
+            onClick={() => setShowMap(!showMap)}
+            className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
+          >
+            🗺️ {showMap ? 'Hide map' : 'Use map to select locations'}
+          </button>
+        )}
 
-          {/* Leave now / Departing / Arriving toggle */}
+        {/* Map selector — hidden when expanded view is open */}
+        {showMap && !isExpanded && (
+          <MapSelector
+            fromCoords={fromCoords}
+            toCoords={toCoords}
+            onMapClick={handleMapClick}
+            onSetMode={handleSetMode}
+            selectingMode={selectingMode}
+          />
+        )}
+
+        {/* Time selector */}
+        <div className="flex flex-col gap-2">
           <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
             {[
               { value: 'now', label: '🕐 Leave now' },
@@ -208,13 +283,10 @@ function JourneySearch({ onSearch }) {
             ))}
           </div>
 
-          {/* Date and time pickers — only show if not "Leave now" */}
           {timeType !== 'now' && (
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
-                <label className="text-xs text-gray-400 font-medium">
-                  Date
-                </label>
+                <label className="text-xs text-gray-400 font-medium">Date</label>
                 <input
                   type="date"
                   value={date}
@@ -224,9 +296,7 @@ function JourneySearch({ onSearch }) {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-xs text-gray.400 font-medium">
-                  Time
-                </label>
+                <label className="text-xs text-gray-400 font-medium">Time</label>
                 <input
                   type="time"
                   value={time}
@@ -236,10 +306,8 @@ function JourneySearch({ onSearch }) {
               </div>
             </div>
           )}
-
         </div>
 
-        {/* Submit button */}
         <button
           type="submit"
           className="bg-blue-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-blue-700 transition-colors"

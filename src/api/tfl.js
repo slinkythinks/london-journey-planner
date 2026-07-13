@@ -5,38 +5,32 @@ const BASE_URL = 'https://api.tfl.gov.uk';
 // INTERNAL HELPER — Resolves HUB codes to real NaPTAN IDs
 // ─────────────────────────────────────────────
 async function resolveStationId(id) {
-  // Already a valid NaPTAN ID — return as is
+  // Lat/lng coordinate — return as is
+  if (/^-?\d+\.?\d*,-?\d+\.?\d*$/.test(id)) {
+    return id
+  }
+
+  // Already a valid NaPTAN ID
   if (!id.startsWith('HUB')) {
     return id
   }
 
-  // It's a HUB code — look up the real NaPTAN ID underneath it
+  // Existing HUB resolution code...
   console.log('Resolving HUB code:', id)
-
   const response = await fetch(
     `${BASE_URL}/StopPoint/${id}?app_key=${API_KEY}`
   )
   if (!response.ok) throw new Error('Could not resolve station ID')
-
   const data = await response.json()
-  console.log('Hub resolution data:', data)
 
-  // Find the first child stop with a valid NaPTAN ID
   const validChild = data.children?.find(child =>
     child.id.startsWith('940G') || child.id.startsWith('910G')
   )
-
   if (validChild) {
     console.log('Resolved to:', validChild.id)
     return validChild.id
   }
-
-  // Fallback — try the naptanId field directly on the stop
-  if (data.naptanId) {
-    console.log('Resolved via naptanId:', data.naptanId)
-    return data.naptanId
-  }
-
+  if (data.naptanId) return data.naptanId
   throw new Error(`Could not resolve hub code: ${id}`)
 }
 
@@ -134,24 +128,57 @@ export async function getLineRouteSequence(lineId) {
 // STATION SEARCH — Used for the dropdown autocomplete
 // ─────────────────────────────────────────────
 export async function searchStations(query) {
-  const response = await fetch(
-    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr&app_key=${API_KEY}`
+  // Search TfL stops including National Rail
+  const stopsResponse = await fetch(
+    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail&app_key=${API_KEY}`
   )
-  if (!response.ok) throw new Error('Station search failed')
+  const stopsData = await stopsResponse.json()
 
-  const data = await response.json()
+  // Search addresses via Nominatim
+  // Bounded to Greater London area
+  const addressResponse = await fetch(
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}, London&format=json&countrycodes=gb&limit=3&viewbox=-0.5103,51.2868,0.3340,51.6919&bounded=1`,
+    { headers: { 'Accept-Language': 'en' } }
+  )
+  const addressData = await addressResponse.json()
 
-  // Remove duplicate station names
-  // Keep all ID formats — HUB codes get resolved later in planJourney
+  // Format address results
+  const addressResults = addressData.map(place => ({
+    id: `${place.lat},${place.lon}`,
+    name: place.display_name
+      .split(',')
+      .slice(0, 2)
+      .join(', ')
+      .trim(),
+    isAddress: true,
+  }))
+
+  // Deduplicate and filter TfL stops
   const seen = new Set()
-  const filtered = (data.matches || []).filter(station => {
+  const stops = (stopsData.matches || []).filter(station => {
     if (seen.has(station.name)) return false
     seen.add(station.name)
     return true
   })
 
-  console.log('Station search results:', filtered)
-  return filtered
+  return [...stops, ...addressResults]
+}
+
+// ─────────────────────────────────────────────
+// Reverse geocode lat/lng to a place name
+// ─────────────────────────────────────────────
+export async function reverseGeocode(lat, lng) {
+  const response = await fetch(
+    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+    { headers: { 'Accept-Language': 'en' } }
+  )
+  const data = await response.json()
+  const name = data.display_name
+    ?.split(',')
+    .slice(0, 2)
+    .join(', ')
+    .trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+  return { name, id: `${lat},${lng}` }
 }
 
 // ─────────────────────────────────────────────
@@ -426,11 +453,13 @@ async function resolveToTfLNaptan(id) {
 function deduplicateJourneys(journeys) {
   const seen = new Set()
   return journeys.filter(journey => {
+    // Include departure time so later departures on same route
+    // are NOT removed — only truly identical journeys are deduped
     const signature = journey.legs
       .map(leg =>
         `${leg.routeOptions?.[0]?.name || leg.mode?.name}-${leg.arrivalPoint?.commonName}`
       )
-      .join('|')
+      .join('|') + `|${journey.startDateTime}`
     if (seen.has(signature)) return false
     seen.add(signature)
     return true
