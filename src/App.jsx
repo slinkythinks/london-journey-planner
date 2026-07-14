@@ -862,7 +862,7 @@ function isBusOnlyJourney(journey) {
 
 // ─────────────────────────────────────────────
 // HELPER — Find cheapest fare from fares API
-// ─────────────────────────────────────────────
+// ─────────────────────────────────────��───────
 function extractAllFares(faresData) {
   if (!faresData || !Array.isArray(faresData) || faresData.length === 0) return []
 
@@ -1102,7 +1102,7 @@ const LINE_STOCK_IMAGES = {
   }
 }
 
-// ─────────────────────────────────────────────
+// ───────────────────────────────────���─────────
 // HELPER — Get previous stop from leg data
 // ─────────────────────────────────────────────
 function getPreviousStop(leg) {
