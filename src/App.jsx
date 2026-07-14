@@ -1429,11 +1429,13 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
         </div>
       </div>
 
-      {/* Two column layout — stations left, tip right */}
-<div className="flex border-t border-gray-100">
 
-  {/* LEFT — Departure, intermediate stops, arrival */}
-  <div className={`flex flex-col ${showTip ? 'w-1/4' : 'w-full'}`}>
+      {/* Two column layout — stations left, tip right */}
+      {/* On small screens: stacked vertically. On wider screens: side by side */}
+      <div className={`border-t border-gray-100 ${showTip ? 'flex flex-col sm:flex-row' : 'flex'}`}>
+
+        {/* LEFT — Departure, intermediate stops, arrival */}
+        <div className={`flex flex-col ${showTip ? 'w-full sm:w-1/4' : 'w-full'}`}>
 
     {/* Departure station */}
     <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
@@ -1489,7 +1491,7 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
 
         {/* RIGHT — Platform tip or bus image (expanded view only) */}
         {showTip && (tip || showBusImage) && (
-          <div className="w-3/4 shrink-0 bg-gray-50 border-l border-gray-100 px-3 py-3 flex items-center justify-center">
+          <div className="w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center">
             {showBusImage ? (
               <img
                 src={isSuperloop ? superloopImg : busImg}
@@ -2154,14 +2156,38 @@ function App() {
       setJourneys(grouped)
 
       // Step 6 — get reference cost from default fare
+      // Reference cost should be the DEFAULT route fare
+      // NOT the cheapest fare — we need this to detect when
+      // a journey is cheaper than the standard route
       const defaultFare = allExtractedFares.find(f =>
-        f.routeDescription?.toLowerCase().includes('default')
+        f.routeDescription?.toLowerCase().includes('default') &&
+        f.ticketTime === 'Off Peak'
       )
+
+      // Fall back to the most expensive displayed journey fare
+      // if no default fare found — this ensures we always have
+      // a meaningful reference to compare against
+      const maxJourneyFare = journeysWithFares
+        .filter(j => j.fare?.totalCost)
+        .reduce((max, j) =>
+          j.fare.totalCost > max ? j.fare.totalCost : max,
+          0
+        ) || null
+
       const journeyFare = allJourneys
         .find(j => j.fare?.totalCost)
         ?.fare?.totalCost || null
-      const referenceCost = defaultFare?.cost || journeyFare || null
 
+      // If the default fare equals the minimum displayed fare,
+      // use the max journey fare as reference instead
+      // This catches cases where the "default" route IS the cheap route
+      // but some journeys are more expensive due to Zone 1
+      const referenceCost = (defaultFare?.cost && maxJourneyFare && defaultFare.cost < maxJourneyFare)
+        ? maxJourneyFare   // Use max fare — some journeys are more expensive
+        : defaultFare?.cost || maxJourneyFare || journeyFare || null
+
+      console.log('defaultFare:', defaultFare)
+      console.log('maxJourneyFare:', maxJourneyFare)
       console.log('referenceCost:', referenceCost)
 
       if (!referenceCost) {
@@ -2184,6 +2210,7 @@ function App() {
       console.log('actualJourneyCost:', actualJourneyCost)
       console.log('comparisonCost:', comparisonCost)
 
+
       const cheaperFares = allExtractedFares.filter(f =>
         f.cost < comparisonCost
       )
@@ -2199,8 +2226,6 @@ function App() {
         }
       })
 
-      console.log('Grouped fares:', groupedFares.map(g => g.displayedCost))
-
       // Find minimum displayed fare
       const minDisplayedFare = groupedFares
         .filter(g => g.displayedCost !== null)
@@ -2209,8 +2234,11 @@ function App() {
           Infinity
         )
 
+
+      //temp
       console.log('Min displayed fare:', minDisplayedFare)
       console.log('referenceCost:', referenceCost)
+      console.log('Grouped fares:', groupedFares.map(g => g.displayedCost))
 
       // Only mark green if cheaper than reference cost
       // If referenceCost is already the cheapest, no green card
@@ -2356,6 +2384,7 @@ function App() {
           </div>
         </div>
       </div>
+      <Analytics />
     </div>
   )
 }
