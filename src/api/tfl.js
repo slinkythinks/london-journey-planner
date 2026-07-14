@@ -168,17 +168,53 @@ export async function searchStations(query) {
 // Reverse geocode lat/lng to a place name
 // ─────────────────────────────────────────────
 export async function reverseGeocode(lat, lng) {
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-    { headers: { 'Accept-Language': 'en' } }
-  )
-  const data = await response.json()
-  const name = data.display_name
-    ?.split(',')
-    .slice(0, 2)
-    .join(', ')
-    .trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
-  return { name, id: `${lat},${lng}` }
+  // Try multiple CORS-friendly geocoding services
+  
+  // Option 1 — Use TfL's StopPoint search to find nearest stop
+  try {
+    const response = await fetch(
+      `${BASE_URL}/StopPoint/?lat=${lat}&lon=${lng}&stopTypes=NaptanMetroStation,NaptanRailStation,NaptanPublicBusCoachTram&radius=300&useStopPointHierarchy=true&modes=tube,dlr,overground,national-rail,elizabeth-line&app_key=${API_KEY}`
+    )
+    if (response.ok) {
+      const data = await response.json()
+      const nearest = data.stopPoints?.[0]
+      if (nearest) {
+        console.log('Nearest stop found:', nearest.commonName)
+        return {
+          name: nearest.commonName
+            .replace(/ Underground Station$/i, '')
+            .replace(/ Rail Station$/i, '')
+            .replace(/ DLR Station$/i, '')
+            .replace(/ Station$/i, '')
+            .trim(),
+          id: `${lat},${lng}`,
+          naptanId: nearest.naptanId,
+        }
+      }
+    }
+  } catch (err) {
+    console.log('TfL nearest stop lookup failed:', err)
+  }
+
+  // Option 2 — Use BigDataCloud free reverse geocoding (CORS friendly)
+  try {
+    const response = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+    )
+    if (response.ok) {
+      const data = await response.json()
+      const name = data.locality || data.city || data.principalSubdivision || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+      return { name, id: `${lat},${lng}` }
+    }
+  } catch (err) {
+    console.log('BigDataCloud geocoding failed:', err)
+  }
+
+  // Fallback — just use coordinates as name
+  return {
+    name: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+    id: `${lat},${lng}`
+  }
 }
 
 // ─────────────────────────────────────────────

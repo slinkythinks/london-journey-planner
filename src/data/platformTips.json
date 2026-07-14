@@ -290,7 +290,7 @@
         "carriage": 4,
         "door": 2,
         "totalCarriages": 6,
-        "side": "platform-dependent"
+        "side": null
       },
       "reason": "Take stairs up to main exit and bus interchange"
     },
@@ -313,7 +313,7 @@
         "carriage": 7,
         "door": 1,
         "totalCarriages": 9,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Near middle/back of train - for any interchange or exit."
     },
@@ -330,7 +330,7 @@
         "carriage": 7,
         "door": 1,
         "totalCarriages": 9,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Near middle/back of train - for any interchange or exit."
     },
@@ -347,7 +347,7 @@
         "carriage": 7,
         "door": 1,
         "totalCarriages": 9,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Near middle/back of train - for any interchange or exit."
     },
@@ -616,9 +616,9 @@
         "carriage": 3,
         "door": 2,
         "totalCarriages": 8,
-        "side": "right"
+        "side": null
       },
-      "reason": "Middle of train - for escalators up to exit"
+      "reason": "Middle of train - for escalators up to exit or Brixton train station."
     },
     {
       "id": "stockwell-sb1",
@@ -1206,7 +1206,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 8,
-        "side": "right"
+        "side": null
       },
       "reason": "Very front of train - for any exit or interchange"
     },
@@ -1796,7 +1796,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Very front of train - for any exit or interchange"
     },
@@ -1813,7 +1813,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 7,
-        "side": "platform-dependent"
+        "side": null
       },
       "reason": "Very front of train - for any exit or interchange"
     },
@@ -1857,7 +1857,67 @@
     },
 
     {
-      "id": "earlscourt-eb",
+      "id": "earlscourt-eb-ol1",
+      "line": "district",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": 6,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Take stairs down for Piccadilly line"
+    },
+    {
+      "id": "earlscourt-eb-ol2",
+      "line": "district",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "district"
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Best for connecting bridge for any westbound train. There is direct cross-platform interchange for any eastbound District line train towards Edgware Road or via South Kensington and beyond."
+    },
+    {
+      "id": "earlscourtexit-eb-ol3",
+      "line": "district",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": [{
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": null,
+        "label": "For main eastern exit (Earl's Court Road)"
+      },
+       {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": null,
+        "label": "For south exit (Warwick Road)"
+      }],
+      "reason": "Choose exit based on your onward direction"
+    },
+
+    {
+      "id": "earlscourt-eb-wk1",
       "line": "district",
       "previousStop": "West Kensington",
       "alightAt": "Earl's Court",
@@ -1869,12 +1929,12 @@
         "carriage": 6,
         "door": 3,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Take stairs down for Piccadilly line"
     },
     {
-      "id": "earlscourt-eb",
+      "id": "earlscourt-eb-wk2",
       "line": "district",
       "previousStop": "West Kensington",
       "alightAt": "Earl's Court",
@@ -1886,12 +1946,12 @@
         "carriage": 7,
         "door": 2,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Best for connecting bridge for any westbound train. There is direct cross-platform interchange for any eastbound District line train towards Edgware Road or via South Kensington and beyond."
     },
     {
-      "id": "earlscourtexit-eb",
+      "id": "earlscourtexit-eb-wk3",
       "line": "district",
       "previousStop": "West Kensington",
       "alightAt": "Earl's Court",
@@ -1903,18 +1963,79 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For main eastern exit (Earl's Court Road)"
       },
        {
         "carriage": 7,
         "door": 2,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For south exit (Warwick Road)"
       }],
       "reason": "Choose exit based on your onward direction"
     },
+
+    {
+      "id": "earlscourt-eb-wb1",
+      "line": "district",
+      "previousStop": "West Brompton",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": 6,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Take stairs down for Piccadilly line"
+    },
+    {
+      "id": "earlscourt-eb-wb2",
+      "line": "district",
+      "previousStop": "West Brompton",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "district"
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Best for connecting bridge for any westbound train. There is direct cross-platform interchange for any eastbound District line train towards Edgware Road or via South Kensington and beyond."
+    },
+    {
+      "id": "earlscourtexit-eb-wb3",
+      "line": "district",
+      "previousStop": "West Brompton",
+      "alightAt": "Earl's Court",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": [{
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": null,
+        "label": "For main eastern exit (Earl's Court Road)"
+      },
+       {
+        "carriage": 7,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": null,
+        "label": "For south exit (Warwick Road)"
+      }],
+      "reason": "Choose exit based on your onward direction"
+    },
+    
     {
       "id": "earlscourtexit-wb",
       "line": "district",
@@ -2154,9 +2275,9 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
-      "reason": "Very front of train - go up stairs for any interchange or exit. Tap the pink reader for a cheaper fare if changing trains here."
+      "reason": "Very front of train - go up stairs for any interchange or exit. Tap the pink reader just past the end of the platforms for a cheaper fare if changing trains here."
     },
 
 
@@ -2864,7 +2985,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 5,
-        "side": "left"
+        "side": null
       },
       "reason": "Very front of train"
     },
@@ -2939,7 +3060,7 @@
 
 
     {
-      "id": "test",
+      "id": "uxb-picc-arr",
       "line": "piccadilly",
       "previousStop": "Hillingdon",
       "alightAt": "Uxbridge",
@@ -2951,7 +3072,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 6,
-        "side": "left"
+        "side": null
       },
       "reason": "Very front of train for exit"
     },
@@ -3167,7 +3288,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 5,
-        "side": "right"
+        "side": null
       },
       "reason": "Very back of train - go up stairs for any interchange or exit"
     }

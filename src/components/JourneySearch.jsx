@@ -122,15 +122,18 @@ function JourneySearch({ onSearch, isExpanded = false }) {
 async function handleMapClick(lat, lng, mode) {
   const result = await reverseGeocode(lat, lng)
 
+  // If TfL found a nearby station with a NaPTAN ID, use that
+  // Otherwise use the lat/lng coordinate as the journey point
+  const locationId = result.naptanId || result.id
+
   if (mode === 'from') {
     setFrom(result.name)
-    setFromId(result.id)
+    setFromId(locationId)
     setFromCoords([lat, lng])
-    // Auto switch to destination after setting origin
     setSelectingMode('to')
   } else {
     setTo(result.name)
-    setToId(result.id)
+    setToId(locationId)
     setToCoords([lat, lng])
   }
 }

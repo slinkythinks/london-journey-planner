@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Analytics } from "@vercel/analytics/react"
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import { planJourney, getFaresBetweenStops, reverseGeocode } from './api/tfl'
@@ -253,7 +254,7 @@ const ZONE1_INTERCHANGE_STATIONS = [
 // HELPER — Get correct PAYG fare based on
 // interchange stations used in the journey
 // ─────────────────────────────────────────────
-function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = [], legs = []) {
+function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = [], legs = [], isPeak = false) {
   const normalisedStations = interchangeStations.map(s =>
     cleanStationName(s).toLowerCase()
   )
@@ -264,15 +265,25 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
 
   faresData.forEach(section => {
     section.rows?.forEach(row => {
-      const offPeakTicket = row.ticketsAvailable?.find(t =>
-        t.ticketType?.type === 'Pay as you go' &&
-        t.ticketTime?.type === 'Off Peak'
-      )
-      if (!offPeakTicket) return
+      // Pick peak or off peak ticket based on departure time
+      const ticket = isPeak
+        ? row.ticketsAvailable?.find(t =>
+            t.ticketType?.type === 'Pay as you go' &&
+            t.ticketTime?.type === 'Peak'
+          ) || row.ticketsAvailable?.find(t =>
+            t.ticketType?.type === 'Pay as you go' &&
+            t.ticketTime?.type === 'Off Peak'
+          )
+        : row.ticketsAvailable?.find(t =>
+            t.ticketType?.type === 'Pay as you go' &&
+            t.ticketTime?.type === 'Off Peak'
+          )
+
+      if (!ticket) return
 
       fareRows.push({
         routeDescription: row.routeDescription || '',
-        cost: Math.round(parseFloat(offPeakTicket.cost) * 100),
+        cost: Math.round(parseFloat(ticket.cost) * 100),
         isDefault: row.routeDescription?.toLowerCase().includes('default'),
       })
     })
@@ -355,20 +366,21 @@ function isOSIWalk(leg) {
 // by checking if the journey passes through any
 // validator stations listed in the fare data
 // ─────────────────────────────────────────────
-function matchFareFromExtracted(allExtractedFares, interchangeStations) {
+function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak = false) {
   if (!allExtractedFares || allExtractedFares.length === 0) return null
 
   const normalisedStations = interchangeStations.map(s =>
     cleanStationName(s).toLowerCase()
   )
 
-  console.log('Matching fare for stations:', normalisedStations)
+  console.log('Matching fare for stations:', normalisedStations, 'isPeak:', isPeak)
 
-  const offPeakFares = allExtractedFares.filter(f =>
-    f.ticketTime === 'Off Peak'
+  // Use peak or off peak fares based on departure time
+  const relevantFares = allExtractedFares.filter(f =>
+    f.ticketTime === (isPeak ? 'Peak' : 'Off Peak')
   )
 
-  const matchedFares = offPeakFares.filter(fare => {
+  const matchedFares = relevantFares.filter(fare => {
     if (!fare.validatorInformation) return false
 
     // Split on "or", "and", "/" and commas
@@ -486,6 +498,29 @@ function hasModalChangeAt(stationName, legs) {
 }
 
 // ─────────────────────────────────────────────
+// HELPER — Check if a departure time is peak
+// Peak: Mon-Fri 06:30-09:30 and 16:00-19:00
+// ─────────────────────────────────────────────
+function isPeakTime(isoString) {
+  if (!isoString) return false
+  const date = new Date(isoString)
+  const day = date.getDay() // 0 = Sunday, 6 = Saturday
+  const hours = date.getHours()
+  const mins = date.getMinutes()
+  const totalMins = hours * 60 + mins
+
+  // Weekends are never peak
+  if (day === 0 || day === 6) return false
+
+  // Morning peak: 06:30 - 09:30
+  const morningPeak = totalMins >= 390 && totalMins < 570
+  // Evening peak: 16:00 - 19:00
+  const eveningPeak = totalMins >= 960 && totalMins < 1140
+
+  return morningPeak || eveningPeak
+}
+
+// ─────────────────────────────────────────────
 // HELPER — Calculate total fare for a journey
 // by grouping legs into fare segments
 // ─────────────────────────────────────────────
@@ -496,6 +531,14 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
   const relevantLegs = journey.legs.filter(
     l => l.mode?.name !== 'walking' || isOSIWalk(l)
   )
+
+  // Find the departure time of the first non-bus/tram transit leg
+  // This determines whether peak or off peak fares apply
+  const firstTransitLeg = relevantLegs.find(l =>
+    isThroughFareMode(l)
+  )
+  const peak = isPeakTime(firstTransitLeg?.departureTime)
+  console.log('Journey is peak:', peak, 'departure:', firstTransitLeg?.departureTime)
 
   // ── Pure through fare journey (no bus/tram legs) ──
   // Use allExtractedFares directly as it uses correct hub NaPTANs
@@ -537,7 +580,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     const nonWalkingLegs = relevantLegs.filter(l => l.mode?.name !== 'walking')
     
     const zone1Fare = allExtractedFares.find(f => {
-      if (f.ticketTime !== 'Off Peak') return false
+      if (f.ticketTime !== (peak ? 'Peak' : 'Off Peak')) return false
       if (!f.routeDescription.toLowerCase().includes('zone 1') &&
           !f.routeDescription.toLowerCase().includes('national rail and london underground')) {
         return false
@@ -571,7 +614,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     }
 
     // Check for cheaper validator station fare
-    const validatorFare = matchFareFromExtracted(allExtractedFares, cleanedInterchanges)
+    const validatorFare = matchFareFromExtracted(allExtractedFares, cleanedInterchanges, peak)
     
     //temp
     console.log('Validator fare found:', validatorFare)
@@ -585,8 +628,9 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     // Use default off peak fare
     const defaultFare = allExtractedFares.find(f =>
       f.routeDescription?.toLowerCase().includes('default') &&
-      f.ticketTime === 'Off Peak'
+      f.ticketTime === (peak ? 'Peak' : 'Off Peak')
     )
+
     if (defaultFare) {
       console.log('Using default fare:', formatFare(defaultFare.cost))
       return defaultFare.cost
@@ -703,7 +747,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
             })
           })
 
-          const fare = getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares, groupLegs)
+          const fare = getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares, groupLegs, peak)
 
           if (fare) {
             console.log(`Through fare found: ${formatFare(fare)}`)
@@ -1212,6 +1256,7 @@ function PlatformTip({ tip }) {
   // Human readable side label
   function sideLabel(pos) {
     if (!pos.side || pos.side === 'any') return null
+    if (pos.side === 'either') return 'Either side'
     return pos.side === 'left' ? 'Left side' : 'Right side'
   }
 
