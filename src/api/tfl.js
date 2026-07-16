@@ -134,25 +134,6 @@ export async function searchStations(query) {
   )
   const stopsData = await stopsResponse.json()
 
-  // Search addresses via Nominatim
-  // Bounded to Greater London area
-  const addressResponse = await fetch(
-    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}, London&format=json&countrycodes=gb&limit=3&viewbox=-0.5103,51.2868,0.3340,51.6919&bounded=1`,
-    { headers: { 'Accept-Language': 'en' } }
-  )
-  const addressData = await addressResponse.json()
-
-  // Format address results
-  const addressResults = addressData.map(place => ({
-    id: `${place.lat},${place.lon}`,
-    name: place.display_name
-      .split(',')
-      .slice(0, 2)
-      .join(', ')
-      .trim(),
-    isAddress: true,
-  }))
-
   // Deduplicate and filter TfL stops
   const seen = new Set()
   const stops = (stopsData.matches || []).filter(station => {
@@ -160,6 +141,35 @@ export async function searchStations(query) {
     seen.add(station.name)
     return true
   })
+
+  // Address search via BigDataCloud — CORS friendly, no rate limiting issues
+  let addressResults = []
+  try {
+    const addressResponse = await fetch(
+      `https://api.bigdatacloud.net/data/forward-geocode?query=${encodeURIComponent(query)}&countryCode=GB&localityLanguage=en`
+    )
+    if (addressResponse.ok) {
+      const addressData = await addressResponse.json()
+      addressResults = (addressData.results || [])
+        .filter(place =>
+          place.latitude &&
+          place.longitude &&
+          place.latitude > 51.2 &&
+          place.latitude < 51.8 &&
+          place.longitude > -0.6 &&
+          place.longitude < 0.4
+        )
+        .slice(0, 3)
+        .map(place => ({
+          id: `${place.latitude},${place.longitude}`,
+          name: place.locality || place.city || place.addressLine1 || query,
+          isAddress: true,
+        }))
+    }
+  } catch (err) {
+    // Silently fail — TfL station results still work fine
+    console.log('Address search unavailable:', err)
+  }
 
   return [...stops, ...addressResults]
 }

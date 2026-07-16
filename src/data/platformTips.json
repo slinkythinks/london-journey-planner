@@ -2996,6 +2996,47 @@
 
 
 
+    {
+      "id": "wfj-arr",
+      "line": "lioness",
+      "previousStop": "Watford High Street",
+      "alightAt": "Watford Junction",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": null
+      },
+      "reason": "Very front of train"
+    },
+    {
+      "id": "eus-arr",
+      "line": "lioness",
+      "previousStop": "South Hampstead",
+      "alightAt": "London Euston",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": null
+      },
+      "reason": "Very front of train"
+    },
+
+
+
+
+
+
+
 
 
 

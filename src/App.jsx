@@ -113,6 +113,11 @@ function formatFare(pence) {
 // qualifies for a cheaper fare via pink reader
 // ─────────────────────────────────────────────
 function findPinkReaderStation(journey, allExtractedFares) {
+  // ── Woolwich DLR carveout — validator already stored on journey ──
+  if (journey.fare?.validatorStation) {
+    return journey.fare.validatorStation
+  }
+
   if (!allExtractedFares || allExtractedFares.length === 0) return null
   if (!journey.fare?.totalCost) return null
 
@@ -333,8 +338,12 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
 // (Out of Station Interchange)
 // Uses a predefined list of known OSI pairs
 // ─────────────────────────────────────────────
-function isOSIWalk(leg) {
+function isOSIWalk(leg, index = -1, legs = []) {
   if (leg.mode?.name !== 'walking') return false
+  if (!Array.isArray(legs) || index < 0 || index >= legs.length) return false
+
+  // OSI only valid in the middle of a journey
+  if (index === 0 || index === legs.length - 1) return false
 
   const fromName = cleanStationName(
     leg.departurePoint?.commonName || ''
@@ -361,6 +370,7 @@ function isOSIWalk(leg) {
 
   return isOSI
 }
+
 // ─────────────────────────────────────────────
 // HELPER — Find the best fare from allExtractedFares
 // by checking if the journey passes through any
@@ -375,32 +385,54 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
 
   console.log('Matching fare for stations:', normalisedStations, 'isPeak:', isPeak)
 
-  // Use peak or off peak fares based on departure time
   const relevantFares = allExtractedFares.filter(f =>
     f.ticketTime === (isPeak ? 'Peak' : 'Off Peak')
   )
 
   const matchedFares = relevantFares.filter(fare => {
-    if (!fare.validatorInformation) return false
+    // ── Check validatorInformation field first ──
+    if (fare.validatorInformation) {
+      const validators = fare.validatorInformation
+        .toLowerCase()
+        .split(/\s+or\s+|\s+and\s+|\/|,\s*/)
+        .map(v => v.trim())
+        .filter(Boolean)
 
-    // Split on "or", "and", "/" and commas
-    // handles "Canada Water or Whitechapel"
-    // and "Surrey Quays and New Cross"
-    // and "Canada Water or Shadwell or Whitechapel"
-    const validators = fare.validatorInformation
-      .toLowerCase()
-      .split(/\s+or\s+|\s+and\s+|\/|,\s*/)
-      .map(v => v.trim())
-      .filter(Boolean)
-
-    console.log('Validators for fare:', fare.cost, validators)
-
-    return validators.some(validator =>
-      normalisedStations.some(station =>
-        cleanStationName(station).includes(validator) ||
-        validator.includes(cleanStationName(station))
+      const validatorMatch = validators.some(validator =>
+        normalisedStations.some(station =>
+          station.includes(validator) || validator.includes(station)
+        )
       )
-    )
+
+      if (validatorMatch) return true
+    }
+
+    // ── Also check routeDescription ──
+    // Some cheaper fares are triggered by passing through stations
+    // listed in the route description rather than a validator tap
+    // e.g. "Avoiding Zone 1 via New Cross Gate/New Cross (or Canada Water or Shadwell)"
+    // A journey changing at Shadwell qualifies even though validatorInformation
+    // only says "Canada Water"
+    if (fare.routeDescription) {
+      const desc = fare.routeDescription.toLowerCase()
+
+      // Extract station names from route description
+      // Split on common separators used in TfL fare descriptions
+      const descStations = desc
+        .split(/\bvia\b|\bor\b|\band\b|\/|\(|\)|,/)
+        .map(s => s.trim())
+        .filter(s => s.length > 2) // ignore short tokens like "1"
+
+      const descMatch = descStations.some(descStation =>
+        normalisedStations.some(station =>
+          station.includes(descStation) || descStation.includes(station)
+        )
+      )
+
+      if (descMatch) return true
+    }
+
+    return false
   })
 
   console.log('Matched fares:', matchedFares)
@@ -528,8 +560,8 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
   const BUS_TRAM_FARE = 175
   const HOPPER_WINDOW_MS = 60 * 60 * 1000
 
-  const relevantLegs = journey.legs.filter(
-    l => l.mode?.name !== 'walking' || isOSIWalk(l)
+  const relevantLegs = journey.legs.filter((l, idx) =>
+    l.mode?.name !== 'walking' || isOSIWalk(l, idx, journey.legs)
   )
 
   // Find the departure time of the first non-bus/tram transit leg
@@ -547,23 +579,36 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
   if (!hasFlatFareLegs && allExtractedFares.length > 0) {
     console.log('Pure through fare journey — using allExtractedFares')
+      // ── TEMP DEBUG — remove after fixing ──
+    console.log('All fares for matching:', allExtractedFares.map(f => ({
+      cost: f.cost,
+      routeDescription: f.routeDescription,
+      validatorInformation: f.validatorInformation,
+      ticketTime: f.ticketTime,
+    })))
 
-    // Only use interchange stations for validator matching
-    // NOT all calling points — passenger only taps pink reader
-    // at stations where they change trains
     const interchangeStations = []
 
-    // Add departure and arrival of each leg
-    // These are the actual boarding/alighting points
     relevantLegs.forEach((leg, idx) => {
       if (leg.mode?.name === 'walking') return
-      // Departure of first leg = origin (no tap needed)
-      // Arrival of last leg = destination (no tap needed)
-      // Everything in between = potential interchange
-      if (idx > 0) {
+
+      // Include departure if this leg follows an OSI walk
+      // or is not the first leg
+      const prevLeg = relevantLegs[idx - 1]
+      const isAfterOSI = prevLeg?.mode?.name === 'walking' &&
+        isOSIWalk(prevLeg, idx - 1, relevantLegs)
+
+      if (idx > 0 || isAfterOSI) {
         interchangeStations.push(leg.departurePoint?.commonName || '')
       }
-      if (idx < relevantLegs.length - 1) {
+
+      // Include arrival if this leg precedes an OSI walk
+      // or is not the last leg
+      const nextLeg = relevantLegs[idx + 1]
+      const isBeforeOSI = nextLeg?.mode?.name === 'walking' &&
+        isOSIWalk(nextLeg, idx + 1, relevantLegs)
+
+      if (idx < relevantLegs.length - 1 || isBeforeOSI) {
         interchangeStations.push(leg.arrivalPoint?.commonName || '')
       }
     })
@@ -574,11 +619,9 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
     console.log('Interchange stations for validator matching:', cleanedInterchanges)
 
-
     // Check for Zone 1 higher fare first
-    // Only if there's a mode change at the trigger station
     const nonWalkingLegs = relevantLegs.filter(l => l.mode?.name !== 'walking')
-    
+
     const zone1Fare = allExtractedFares.find(f => {
       if (f.ticketTime !== (peak ? 'Peak' : 'Off Peak')) return false
       if (!f.routeDescription.toLowerCase().includes('zone 1') &&
@@ -586,8 +629,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
         return false
       }
 
-      // Check if this fare's trigger stations appear in journey
-      // AND there is a mode change at that station
       const desc = f.routeDescription.toLowerCase()
       const triggerStations = [
         'blackfriars', 'cannon street', 'charing cross',
@@ -596,14 +637,10 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
       return triggerStations.some(station => {
         if (!desc.includes(station)) return false
-
-        // Check if journey passes through this station
         const journeyPassesThrough = interchangeStations.some(s =>
           cleanStationName(s).toLowerCase().includes(station)
         )
         if (!journeyPassesThrough) return false
-
-        // Check if there's a mode change at this station
         return hasModalChangeAt(station, nonWalkingLegs)
       })
     })
@@ -615,10 +652,8 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
     // Check for cheaper validator station fare
     const validatorFare = matchFareFromExtracted(allExtractedFares, cleanedInterchanges, peak)
-    
-    //temp
-    console.log('Validator fare found:', validatorFare)
 
+    console.log('Validator fare found:', validatorFare)
 
     if (validatorFare) {
       console.log('Validator matched fare:', formatFare(validatorFare))
@@ -645,7 +680,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     const leg = relevantLegs[i]
 
     // ── OSI walking leg — skip, treated as part of through fare ──
-    if (leg.mode?.name === 'walking' && isOSIWalk(leg)) {
+    if (leg.mode?.name === 'walking' && isOSIWalk(leg, i, relevantLegs)) {
       console.log('OSI walk — skipping for fare purposes')
       i++
       continue
@@ -686,7 +721,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
         // Continue if it's an OSI walk followed by another through fare leg
         if (
           currentLeg.mode?.name === 'walking' &&
-          isOSIWalk(currentLeg) &&
+          isOSIWalk(currentLeg, i, relevantLegs) &&
           i + 1 < relevantLegs.length &&
           isThroughFareMode(relevantLegs[i + 1])
         ) {
@@ -710,8 +745,14 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       const firstLeg = nonWalkingGroupLegs[0]
       const lastLeg = nonWalkingGroupLegs[nonWalkingGroupLegs.length - 1]
 
-      const fromNaptan = firstLeg?.departurePoint?.naptanId
-      const toNaptan = lastLeg?.arrivalPoint?.naptanId
+      const fromNaptan = resolveNaptanFromName(
+        firstLeg?.departurePoint?.naptanId,
+        firstLeg?.departurePoint?.commonName
+      )
+      const toNaptan = resolveNaptanFromName(
+        lastLeg?.arrivalPoint?.naptanId,
+        lastLeg?.arrivalPoint?.commonName
+      )
 
       // Collect all station names for Zone 1 fare matching
       const interchangeStations = groupLegs.flatMap(l => [
@@ -720,11 +761,14 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
         ...(l.path?.stopPoints?.map(s => s.name) || []),
       ]).filter(Boolean)
 
-      console.log(
-        `Through fare group: ${firstLeg?.departurePoint?.commonName} → ${lastLeg?.arrivalPoint?.commonName}`,
-        { fromNaptan, toNaptan }
-      )
-      console.log('Interchange stations:', interchangeStations)
+      console.log('Through fare group NaPTANs:', {
+        fromNaptan,
+        toNaptan,
+        fromStation: firstLeg?.departurePoint?.commonName,
+        toStation: lastLeg?.arrivalPoint?.commonName,
+        fromMode: firstLeg?.mode?.name,
+        toMode: lastLeg?.mode?.name,
+      })
 
       if (fromNaptan && toNaptan) {
         try {
@@ -866,7 +910,6 @@ function isBusOnlyJourney(journey) {
 function extractAllFares(faresData) {
   if (!faresData || !Array.isArray(faresData) || faresData.length === 0) return []
 
-  // First collect all individual fares
   const allFares = []
 
   faresData.forEach(section => {
@@ -887,37 +930,52 @@ function extractAllFares(faresData) {
         ? Math.round(parseFloat(peak.cost) * 100)
         : null
 
-      if (!offPeakCost && !peakCost) return
+      // ── Store off peak entry ──
+      if (offPeakCost) {
+        allFares.push({
+          cost: offPeakCost,
+          offPeakCost,
+          peakCost,
+          routeDescription: row.routeDescription || row.displayName || '',
+          validatorInformation: row.validatorInformation || null,
+          ticketTime: 'Off Peak',
+          ticketTimeDescription: offPeak?.ticketTime?.description || '',
+          peakTimeDescription: peak?.ticketTime?.description || null,
+          messages: section.messages?.map(m => m.messageText) || [],
+        })
+      }
 
-      allFares.push({
-        // Use off peak cost as primary, fall back to peak
-        cost: offPeakCost || peakCost,
-        offPeakCost,
-        peakCost,
-        routeDescription: row.routeDescription || row.displayName || '',
-        validatorInformation: row.validatorInformation || null,
-        ticketTime: offPeak ? 'Off Peak' : 'Peak',
-        ticketTimeDescription: offPeak
-          ? offPeak.ticketTime?.description || ''
-          : peak?.ticketTime?.description || '',
-        peakTimeDescription: peak?.ticketTime?.description || null,
-        messages: section.messages?.map(m => m.messageText) || [],
-      })
+      // ── Store peak entry separately ──
+      // This ensures isPeak=true lookups find the correct peak fare
+      // rather than falling through to the off peak entry
+      if (peakCost) {
+        allFares.push({
+          cost: peakCost,
+          offPeakCost,
+          peakCost,
+          routeDescription: row.routeDescription || row.displayName || '',
+          validatorInformation: row.validatorInformation || null,
+          ticketTime: 'Peak',
+          ticketTimeDescription: offPeak?.ticketTime?.description || '',
+          peakTimeDescription: peak?.ticketTime?.description || null,
+          messages: section.messages?.map(m => m.messageText) || [],
+        })
+      }
     })
   })
 
-  // Deduplicate by routeDescription
-  // (same route shouldn't appear twice even from different sections)
+  // Deduplicate by routeDescription + ticketTime
+  // (same route/time combo shouldn't appear twice from different sections)
   const seen = new Set()
   const deduplicated = allFares.filter(fare => {
-    const key = fare.routeDescription
+    const key = `${fare.routeDescription}|${fare.ticketTime}`
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
 
-  // Sort by off peak cost ascending
-  return deduplicated.sort((a, b) => (a.offPeakCost || a.cost) - (b.offPeakCost || b.cost))
+  // Sort by cost ascending
+  return deduplicated.sort((a, b) => a.cost - b.cost)
 }
 
 // ─────────────────────────────────────────────
@@ -1948,6 +2006,129 @@ function CheapestFareCard({ fares }) {
 }
 
 // ─────────────────────────────────────────────
+// HELPER — Known station name to NaPTAN mappings
+// for stations where TfL doesn't return a NaPTAN
+// ─────────────────────────────────────────────
+const KNOWN_STATION_NAPTANS = {
+  'london st pancras international': '910GSTPX',
+  'st pancras international': '910GSTPX',
+  'london blackfriars': '910GBLKFR',
+  'city thameslink': '910GCTYTML',
+  'london bridge': '910GLNDNBDC',
+  'london cannon street': '910GCNNSTRT',
+  'london charing cross': '910GCHX',
+  'london fenchurch street': '910GFNCHSTS',
+  'london liverpool street': '910GLIVST',
+  'london marylebone': '910GMARYLBN',
+  'london paddington': '910GPADTON',
+  'london victoria': '910GVICTRIA',
+  'london waterloo': '910GWATRLMN',
+  'london waterloo east': '910GWATRLOE',
+  "london king's cross": '910GKNGX',
+  'london kings cross': '910GKNGX',
+  'london euston': '910GEUSTON',
+}
+
+function resolveNaptanFromName(naptanId, stationName, mode = null) {
+  if (naptanId && !naptanId.startsWith('HUB')) return naptanId
+  if (!stationName) return null
+
+  const normalizedName = stationName
+    .toLowerCase()
+    .replace(/ rail station$/i, '')
+    .replace(/ underground station$/i, '')
+    .replace(/ dlr station$/i, '')
+    .replace(/ overground station$/i, '')
+    .replace(/ elizabeth line station$/i, '')
+    .replace(/ tram stop$/i, '')
+    .replace(/ ferry terminal$/i, '')
+    .replace(/ bus station$/i, '')
+    .replace(/ station$/i, '')
+    .trim()
+
+  // ── St Pancras — resolve based on mode ──
+  // National Rail → 910GSTPX (St Pancras International NR)
+  // Tube/other    → let it fall through to KNOWN_STATION_NAPTANS
+  //                 which returns null, keeping the tube NaPTAN as-is
+  if (normalizedName.includes('st pancras') || normalizedName.includes("king's cross st")) {
+    if (mode === 'national-rail') return '910GSTPX'
+    // For tube mode, return null — caller keeps the original naptanId
+    return null
+  }
+
+  if (mode === 'national-rail') {
+    if (
+      normalizedName.includes("king's cross") &&
+      !normalizedName.includes('underground')
+    ) {
+      return '910GKNGX'
+    }
+  }
+
+  const cleaned = cleanStationName(stationName).toLowerCase()
+  return KNOWN_STATION_NAPTANS[cleaned] || null
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Resolve the correct from/to NaPTANs
+// for a single journey's fare lookup
+// Each journey may end at a different station
+// (e.g. tube vs NR at St Pancras)
+// ─────────────────────────────────────────────
+function resolveJourneyFareNaptans(journey, fromInput, toInput) {
+  const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
+  if (nonWalkingLegs.length === 0) return { fromId: fromInput, toId: toInput }
+
+  const firstTransitLeg = nonWalkingLegs[0]
+  const lastTransitLeg = nonWalkingLegs[nonWalkingLegs.length - 1]
+
+  const isFromAddress = /^-?\d+\.?\d*,-?\d+\.?\d*$/.test(fromInput)
+  const isToAddress = /^-?\d+\.?\d*,-?\d+\.?\d*$/.test(toInput)
+
+  // ── FROM ──
+  let fromId = isFromAddress
+    ? firstTransitLeg?.departurePoint?.naptanId || fromInput
+    : fromInput
+
+  if (!isFromAddress) {
+    const resolved = resolveNaptanFromName(
+      firstTransitLeg?.departurePoint?.naptanId,
+      firstTransitLeg?.departurePoint?.commonName,
+      firstTransitLeg?.mode?.name
+    )
+    if (resolved && !resolved.startsWith('HUB')) {
+      fromId = resolved
+    }
+  }
+
+  // ── TO — use this journey's actual last leg arrival ──
+  let toId = isToAddress
+    ? lastTransitLeg?.arrivalPoint?.naptanId || toInput
+    : toInput
+
+  if (!isToAddress) {
+    const resolved = resolveNaptanFromName(
+      lastTransitLeg?.arrivalPoint?.naptanId,
+      lastTransitLeg?.arrivalPoint?.commonName,
+      lastTransitLeg?.mode?.name
+    )
+    if (resolved && !resolved.startsWith('HUB')) {
+      toId = resolved
+    }
+  }
+
+  console.log('Per-journey NaPTANs:', {
+    fromId,
+    toId,
+    fromStation: firstTransitLeg?.departurePoint?.commonName,
+    toStation: lastTransitLeg?.arrivalPoint?.commonName,
+    toMode: lastTransitLeg?.mode?.name,
+  })
+
+  return { fromId, toId, fromMode: firstTransitLeg?.mode?.name, toMode: lastTransitLeg?.mode?.name }
+}
+
+// ─────────────────────────────────────────────
 // MAIN APP
 // ─────────────────────────────────────────────
 function App() {
@@ -2037,11 +2218,15 @@ function App() {
       const fastestDuration = Math.min(...allJourneys.map(j => j.duration))
 
       // Step 4 — get all fares from fares API
+      // ── Declare fare lookup IDs at handleSearch scope ──
+      // so journeysWithFares map can reference them for comparison
+      let faresFromId = from
+      let faresToId = to
       let allExtractedFares = []
+
       try {
         const { fromMode, toMode } = getJourneyModes(allJourneys)
 
-        // Get actual first/last transit leg NaPTANs
         const firstJourney = allJourneys[0]
         const nonWalkingLegs = firstJourney?.legs.filter(
           l => l.mode?.name !== 'walking'
@@ -2052,30 +2237,36 @@ function App() {
         const isFromAddress = /^-?\d+\.?\d*,-?\d+\.?\d*$/.test(from)
         const isToAddress = /^-?\d+\.?\d*,-?\d+\.?\d*$/.test(to)
 
-        // For address searches use transit leg NaPTANs
-        let faresFromId = isFromAddress
-          ? firstTransitLeg?.departurePoint?.naptanId || from
-          : from
-
-        // For station searches, use actual arrival NaPTAN
-        // to correctly distinguish Woolwich vs Woolwich Arsenal etc
-        let faresToId = isToAddress
-          ? lastTransitLeg?.arrivalPoint?.naptanId || to
-          : to
-
-        if (!isToAddress && lastTransitLeg?.arrivalPoint?.naptanId) {
-          const arrivalNaptan = lastTransitLeg.arrivalPoint.naptanId
-          if (!arrivalNaptan.startsWith('HUB')) {
-            faresToId = arrivalNaptan
-            console.log('Using actual arrival NaPTAN:', arrivalNaptan)
+        // Resolve fromId
+        if (isFromAddress) {
+          faresFromId = firstTransitLeg?.departurePoint?.naptanId || from
+        } else {
+          const resolved = resolveNaptanFromName(
+            firstTransitLeg?.departurePoint?.naptanId,
+            firstTransitLeg?.departurePoint?.commonName,
+            firstTransitLeg?.mode?.name
+          )
+          if (resolved && !resolved.startsWith('HUB')) {
+            faresFromId = resolved
+            console.log('Using resolved departure NaPTAN:', faresFromId,
+              'for', firstTransitLeg?.departurePoint?.commonName)
           }
         }
 
-        if (!isFromAddress && firstTransitLeg?.departurePoint?.naptanId) {
-          const departureNaptan = firstTransitLeg.departurePoint.naptanId
-          if (!departureNaptan.startsWith('HUB')) {
-            faresFromId = departureNaptan
-            console.log('Using actual departure NaPTAN:', departureNaptan)
+        // Resolve toId — for global fares, use first journey's last leg
+        // Per-journey resolution happens inside journeysWithFares map
+        if (isToAddress) {
+          faresToId = lastTransitLeg?.arrivalPoint?.naptanId || to
+        } else {
+          const resolved = resolveNaptanFromName(
+            lastTransitLeg?.arrivalPoint?.naptanId,
+            lastTransitLeg?.arrivalPoint?.commonName,
+            lastTransitLeg?.mode?.name
+          )
+          if (resolved && !resolved.startsWith('HUB')) {
+            faresToId = resolved
+            console.log('Using resolved arrival NaPTAN:', faresToId,
+              'for', lastTransitLeg?.arrivalPoint?.commonName)
           }
         }
 
@@ -2088,8 +2279,9 @@ function App() {
           toMode
         )
         allExtractedFares = extractAllFares(faresData)
-        setExtractedFares(allExtractedFares)  // ← add this line
+        setExtractedFares(allExtractedFares)
         console.log('All extracted fares:', allExtractedFares)
+
       } catch (err) {
         console.log('Fares API unavailable:', err)
       }
@@ -2105,43 +2297,157 @@ function App() {
       console.log('fastestJourneys durations:', fastestJourneys.map(j => j.duration))
 
       const journeysWithFares = await Promise.all(
-      fastestJourneys.map(async journey => {
-        const calculatedFare = await calculateJourneyFare(journey, allExtractedFares)
-        const tflFare = journey.fare?.totalCost || null
+        fastestJourneys.map(async journey => {
 
-        if (calculatedFare) {
-          const faresMatch = tflFare && tflFare === calculatedFare
-          const faresMismatch = tflFare && tflFare !== calculatedFare
-          const isWoolwichDLR = isWoolwichDLRJourney(journey)
+          // ── Resolve correct NaPTANs for THIS journey ──
+          const { fromId, toId, fromMode, toMode } =
+            resolveJourneyFareNaptans(journey, from, to)
 
-          // Woolwich Arsenal DLR carveout — calculated fare is more reliable
-          // For all other journeys — TfL fare takes priority on mismatch
-          const displayFare = faresMismatch && !isWoolwichDLR
-            ? tflFare        // TfL fare wins
-            : calculatedFare // Calculated fare wins (or they match)
+          // ── Fetch fares specific to this journey's endpoints ──
+          // Only re-fetch if the toId differs from the global fares toId
+          // This avoids redundant API calls for journeys ending at the same station
+          let journeyExtractedFares = allExtractedFares
 
-          const crossedOutFare = faresMismatch && !isWoolwichDLR
-            ? calculatedFare // Cross out calculated
-            : faresMismatch && isWoolwichDLR
-            ? tflFare        // Cross out TfL for Woolwich DLR
-            : null           // No mismatch — nothing to cross out
-
-          return {
-            ...journey,
-            fare: {
-              ...journey.fare,
-              totalCost: displayFare,
-              crossedOutFare: crossedOutFare,
-              tflFare: tflFare,
-              faresMatch: faresMatch,
-              fares: journey.fare?.fares || [],
-              calculated: true,
+          if (toId !== faresToId || fromId !== faresFromId) {
+            try {
+              console.log('Re-fetching fares for journey-specific NaPTANs:', { fromId, toId })
+              const journeyFaresData = await getFaresBetweenStops(
+                fromId,
+                toId,
+                fromMode,
+                toMode
+              )
+              journeyExtractedFares = extractAllFares(journeyFaresData)
+              console.log('Journey-specific fares:', journeyExtractedFares)
+            } catch (err) {
+              console.log('Journey-specific fares fetch failed, falling back to global:', err)
+              journeyExtractedFares = allExtractedFares
             }
           }
-        }
-        return journey
-      })
-    )
+
+          // ── Calculate fare using journey-specific fares ──
+          const calculatedFare = await calculateJourneyFare(journey, journeyExtractedFares)
+          const tflFare = journey.fare?.totalCost || null
+
+          if (calculatedFare) {
+            const faresMatch = tflFare && tflFare === calculatedFare
+            const faresMismatch = tflFare && tflFare !== calculatedFare
+            const isWoolwichDLR = isWoolwichDLRJourney(journey)
+
+            // ── Check for missed hopper fare ──
+            const flatFareLegs = journey.legs
+              .filter(l => isFlatFareMode(l))
+              .sort((a, b) =>
+                new Date(a.departureTime) - new Date(b.departureTime)
+              )
+
+            const isMissedHopperCase = (() => {
+              if (flatFareLegs.length < 2) return false
+              if (!tflFare || !calculatedFare) return false
+              if (calculatedFare - tflFare !== 175) return false
+              const firstBusTime = new Date(flatFareLegs[0].departureTime).getTime()
+              const HOPPER_WINDOW_MS = 60 * 60 * 1000
+              return flatFareLegs.slice(1).some(leg =>
+                new Date(leg.departureTime).getTime() - firstBusTime >= HOPPER_WINDOW_MS
+              )
+            })()
+
+            const calculatedFareWins = isWoolwichDLR || isMissedHopperCase
+
+            const displayFare = faresMismatch && !calculatedFareWins
+              ? tflFare
+              : calculatedFare
+
+            const crossedOutFare = (() => {
+              if (!faresMismatch) return null
+              if (isMissedHopperCase) return null
+              if (isWoolwichDLR) return tflFare
+              return calculatedFare
+            })()
+
+            // ── Find validator station for this journey ──
+            // For Woolwich DLR journeys the calculated fare already IS
+            // the validator fare, so findPinkReaderStation won't find it
+            // (it looks for fares cheaper than displayed — there are none)
+            // Attach it explicitly here instead, using interchange stations
+            // only — NOT all stop points
+            const validatorStation = (() => {
+              if (!calculatedFareWins) return null
+
+              // Get interchange stations only — same logic as findPinkReaderStation
+              // Do NOT use all stop points — only where the passenger changes trains
+              const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
+              const interchangeStations = []
+              nonWalkingLegs.forEach((leg, idx) => {
+                if (idx > 0) {
+                  interchangeStations.push(
+                    cleanStationName(leg.departurePoint?.commonName || '').toLowerCase()
+                  )
+                }
+                if (idx < nonWalkingLegs.length - 1) {
+                  interchangeStations.push(
+                    cleanStationName(leg.arrivalPoint?.commonName || '').toLowerCase()
+                  )
+                }
+              })
+
+              console.log('Validator station check — interchanges:', interchangeStations)
+
+              // Find fares with validator info at the correct price
+              const validatorFares = journeyExtractedFares.filter(f =>
+                f.cost === calculatedFare && f.validatorInformation
+              )
+
+              for (const fare of validatorFares) {
+                const validators = fare.validatorInformation
+                  .toLowerCase()
+                  .split(/\s+or\s+|\s+and\s+|\/|,\s*/)
+                  .map(v => v.trim())
+                  .filter(Boolean)
+
+                const matchedValidator = validators.find(validator =>
+                  interchangeStations.some(station =>
+                    station.includes(validator) || validator.includes(station)
+                  )
+                )
+
+                if (matchedValidator) {
+                  // Return the original casing version
+                  const originalValidators = fare.validatorInformation
+                    .split(/\s+or\s+|\s+and\s+|\/|,\s*/i)
+                    .map(v => v.trim())
+                  const idx = validators.indexOf(matchedValidator)
+                  return originalValidators[idx] || matchedValidator
+                }
+              }
+
+              return null
+            })()
+
+            console.log('isMissedHopperCase:', isMissedHopperCase)
+            console.log('calculatedFareWins:', calculatedFareWins)
+            console.log('displayFare:', displayFare)
+            console.log('crossedOutFare:', crossedOutFare)
+            console.log('validatorStation:', validatorStation)
+
+            return {
+              ...journey,
+              fare: {
+                ...journey.fare,
+                totalCost: displayFare,
+                crossedOutFare,
+                tflFare,
+                faresMatch,
+                fares: journey.fare?.fares || [],
+                calculated: true,
+                validatorStation,
+              }
+            }
+          }
+
+          return journey
+        })
+      )
 
       const grouped = groupJourneys(journeysWithFares)
 
@@ -2238,7 +2544,12 @@ function App() {
       //temp
       console.log('Min displayed fare:', minDisplayedFare)
       console.log('referenceCost:', referenceCost)
-      console.log('Grouped fares:', groupedFares.map(g => g.displayedCost))
+      console.log('groupedFares details:', groupedFares.map(g => ({
+        displayedCost: g.displayedCost,
+        totalCost: g.group[0].fare?.totalCost,
+        crossedOut: g.group[0].fare?.crossedOutFare,
+        tflFare: g.group[0].fare?.tflFare,
+      })))
 
       // Only mark green if cheaper than reference cost
       // If referenceCost is already the cheapest, no green card
@@ -2248,12 +2559,27 @@ function App() {
         minDisplayedFare < referenceCost
       ) {
         // Find which group has the cheapest fare
-        const cheapestGroup = groupedFares.find(
+        // Find ALL groups with the minimum fare
+        const cheapestGroups = groupedFares.filter(
           g => g.displayedCost === minDisplayedFare
         )
-        if (cheapestGroup) {
-          setCheapestJourneyId(journeySignature(cheapestGroup.group[0]))
-          console.log('Cheapest group found:', minDisplayedFare)
+
+        // Among ties, pick the fastest (shortest duration)
+        const fastestCheapestGroup = cheapestGroups.reduce((fastest, current) => {
+          const fastestDur = fastest.group[0].duration
+          const currentDur = current.group[0].duration
+          return currentDur < fastestDur ? current : fastest
+        }, cheapestGroups[0])
+
+        if (fastestCheapestGroup) {
+          setCheapestJourneyId(journeySignature(fastestCheapestGroup.group[0]))
+          console.log(
+            'Cheapest group found:',
+            minDisplayedFare,
+            '— duration:',
+            fastestCheapestGroup.group[0].duration,
+            'mins'
+          )
         }
       } else {
         console.log('No group cheaper than reference — no green card')
