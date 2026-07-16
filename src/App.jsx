@@ -274,16 +274,16 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
       const ticket = isPeak
         ? row.ticketsAvailable?.find(t =>
             t.ticketType?.type === 'Pay as you go' &&
-            t.ticketTime?.type === 'Peak'
+            t.ticketTime?.type?.trim() === 'Peak'
           ) || row.ticketsAvailable?.find(t =>
             t.ticketType?.type === 'Pay as you go' &&
-            t.ticketTime?.type === 'Off Peak'
+            t.ticketTime?.type?.trim() === 'Off Peak'
           )
         : row.ticketsAvailable?.find(t =>
             t.ticketType?.type === 'Pay as you go' &&
-            t.ticketTime?.type === 'Off Peak'
+            t.ticketTime?.type?.trim() === 'Off Peak'
           )
-
+          
       if (!ticket) return
 
       fareRows.push({
@@ -570,7 +570,19 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     isThroughFareMode(l)
   )
   const peak = isPeakTime(firstTransitLeg?.departureTime)
-  console.log('Journey is peak:', peak, 'departure:', firstTransitLeg?.departureTime)
+
+    // ── TEMP DEBUG ──
+  console.log('calculateJourneyFare debug:', {
+    firstTransitLegDeparture: firstTransitLeg?.departureTime,
+    peak,
+    allExtractedFaresCount: allExtractedFares.length,
+    fareTicketTimes: allExtractedFares.map(f => ({
+      routeDescription: f.routeDescription,
+      ticketTime: f.ticketTime,
+      cost: f.cost,
+    }))
+  })
+  // ── END TEMP DEBUG ──
 
   // ── Pure through fare journey (no bus/tram legs) ──
   // Use allExtractedFares directly as it uses correct hub NaPTANs
@@ -661,13 +673,24 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     }
 
     // Use default off peak fare
-    const defaultFare = allExtractedFares.find(f =>
-      f.routeDescription?.toLowerCase().includes('default') &&
-      f.ticketTime === (peak ? 'Peak' : 'Off Peak')
-    )
+    // Use default fare — prefer peak, fall back to off peak
+    // if the API didn't return peak PAYG tickets for this route
+    const defaultFare =
+      allExtractedFares.find(f =>
+        f.routeDescription?.toLowerCase().includes('default') &&
+        f.ticketTime === (peak ? 'Peak' : 'Off Peak')
+      ) ||
+      (peak && allExtractedFares.find(f =>
+        f.routeDescription?.toLowerCase().includes('default') &&
+        f.ticketTime === 'Off Peak'
+      ))
 
     if (defaultFare) {
-      console.log('Using default fare:', formatFare(defaultFare.cost))
+      console.log(
+        'Using default fare:',
+        formatFare(defaultFare.cost),
+        peak && defaultFare.ticketTime === 'Off Peak' ? '(no peak fare available, using off peak)' : ''
+      )
       return defaultFare.cost
     }
   }
@@ -910,6 +933,22 @@ function isBusOnlyJourney(journey) {
 function extractAllFares(faresData) {
   if (!faresData || !Array.isArray(faresData) || faresData.length === 0) return []
 
+    // ── TEMP DEBUG ──
+    faresData.forEach((section, si) => {
+      section.rows?.forEach((row, ri) => {
+        console.log(`Raw fare row [${si}][${ri}]:`, {
+          routeDescription: row.routeDescription,
+          tickets: row.ticketsAvailable?.map(t => ({
+            type: t.ticketType?.type,
+            timeType: t.ticketTime?.type,
+            timeDescription: t.ticketTime?.description,
+            cost: t.cost,
+          }))
+        })
+      })
+    })
+    // ── END TEMP DEBUG ──
+
   const allFares = []
 
   faresData.forEach(section => {
@@ -918,8 +957,8 @@ function extractAllFares(faresData) {
       const tickets = row.ticketsAvailable || []
       const payg = tickets.filter(t => t.ticketType?.type === 'Pay as you go')
 
-      const offPeak = payg.find(t => t.ticketTime?.type === 'Off Peak')
-      const peak = payg.find(t => t.ticketTime?.type === 'Peak')
+      const offPeak = payg.find(t => t.ticketTime?.type?.trim() === 'Off Peak')
+      const peak = payg.find(t => t.ticketTime?.type?.trim() === 'Peak')
 
       if (!offPeak && !peak) return
 
