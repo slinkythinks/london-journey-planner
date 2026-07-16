@@ -128,21 +128,38 @@ export async function getLineRouteSequence(lineId) {
 // STATION SEARCH — Used for the dropdown autocomplete
 // ─────────────────────────────────────────────
 export async function searchStations(query) {
-  // Search TfL stops including National Rail
+  // Search TfL stops including National Rail and bus
   const stopsResponse = await fetch(
-    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail&app_key=${API_KEY}`
+    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail,bus&app_key=${API_KEY}`
   )
   const stopsData = await stopsResponse.json()
 
-  // Deduplicate and filter TfL stops
-  const seen = new Set()
+  // Deduplicate TfL stops
+  // Bus stops can share names with rail stations so deduplicate by id, not name
+  // Rail/tube stations are deduplicated by name as before
+  const seenNames = new Set()
+  const seenIds = new Set()
+
   const stops = (stopsData.matches || []).filter(station => {
-    if (seen.has(station.name)) return false
-    seen.add(station.name)
+    // Always deduplicate by id first
+    if (seenIds.has(station.id)) return false
+    seenIds.add(station.id)
+
+    // For bus stops — allow multiple stops with same name
+    // (e.g. "Oxford Street" has many bus stops)
+    // but limit to avoid flooding the list
+    const isBusStop = station.modes?.includes('bus') &&
+      !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+
+    if (isBusStop) return true
+
+    // For rail/tube — deduplicate by name
+    if (seenNames.has(station.name)) return false
+    seenNames.add(station.name)
     return true
   })
 
-  // Address search via BigDataCloud — CORS friendly, no rate limiting issues
+  // Address search via BigDataCloud
   let addressResults = []
   try {
     const addressResponse = await fetch(
@@ -167,7 +184,6 @@ export async function searchStations(query) {
         }))
     }
   } catch (err) {
-    // Silently fail — TfL station results still work fine
     console.log('Address search unavailable:', err)
   }
 

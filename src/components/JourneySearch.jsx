@@ -76,7 +76,17 @@ function JourneySearch({ onSearch, isExpanded = false }) {
     setFromId('')
     if (value.length > 2) {
       const results = await searchStations(value)
-      setFromSuggestions(results)
+      // Deduplicate by cleaned display name — keep first occurrence
+      const seen = new Set()
+      const deduplicated = results.filter(station => {
+        const key = station.isAddress
+          ? station.name
+          : cleanStationName(station.name).toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      setFromSuggestions(deduplicated)
     } else {
       setFromSuggestions([])
     }
@@ -88,7 +98,17 @@ function JourneySearch({ onSearch, isExpanded = false }) {
     setToId('')
     if (value.length > 2) {
       const results = await searchStations(value)
-      setToSuggestions(results)
+      // Deduplicate by cleaned display name — keep first occurrence
+      const seen = new Set()
+      const deduplicated = results.filter(station => {
+        const key = station.isAddress
+          ? station.name
+          : cleanStationName(station.name).toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      setToSuggestions(deduplicated)
     } else {
       setToSuggestions([])
     }
@@ -184,7 +204,15 @@ function handleSetMode(mode) {
                   onClick={() => selectFrom(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                  <span>{station.isAddress ? '📍' : '🚉'}</span>
+                    <span>
+                      {station.isAddress
+                        ? '📍'
+                        : station.modes?.includes('bus') &&
+                          !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+                        ? '🚌'
+                        : '🚉'
+                      }
+                  </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
               ))}
@@ -233,7 +261,15 @@ function handleSetMode(mode) {
                   onClick={() => selectTo(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                  <span>{station.isAddress ? '📍' : '🚉'}</span>
+                    <span>
+                      {station.isAddress
+                        ? '📍'
+                        : station.modes?.includes('bus') &&
+                          !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+                        ? '🚌'
+                        : '🚉'
+                      }
+                  </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
               ))}
