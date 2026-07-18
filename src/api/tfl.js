@@ -34,20 +34,21 @@ async function resolveStationId(id) {
   throw new Error(`Could not resolve hub code: ${id}`)
 }
 
-// ─────────────────────────────────────────────
-// JOURNEY PLANNING
-// ─────────────────────────────────────────────
-export async function planJourney(from, to, timeOptions = {}) {
-  const resolvedFrom = await resolveStationId(from)
-  const resolvedTo = await resolveStationId(to)
+// ── INTERNAL HELPER — fetch journeys for a single from/to/preference ──
+async function fetchJourneys(resolvedFrom, resolvedTo, preference, timeOptions = {}) {
+  // ── Guard against invalid IDs causing ERR_NAME_NOT_RESOLVED ──
+  if (!resolvedFrom || !resolvedTo) {
+    console.log('fetchJourneys — missing from/to ID, skipping')
+    return []
+  }
 
-  async function fetchWithPreference(preference, opts = timeOptions) {
+  try {
     let query = `app_key=${API_KEY}&includeFare=true`
     if (preference) query += `&journeyPreference=${preference}`
-    if (opts.date && opts.time) {
-      query += `&date=${opts.date}`
-      query += `&time=${opts.time}`
-      query += `&timeIs=${opts.timeIs}`
+    if (timeOptions.date && timeOptions.time) {
+      query += `&date=${timeOptions.date}`
+      query += `&time=${timeOptions.time}`
+      query += `&timeIs=${timeOptions.timeIs}`
     }
     const url = `${BASE_URL}/Journey/JourneyResults/${encodeURIComponent(resolvedFrom)}/to/${encodeURIComponent(resolvedTo)}?${query}`
     const response = await fetch(url)
@@ -55,28 +56,104 @@ export async function planJourney(from, to, timeOptions = {}) {
     const data = await response.json()
     if (response.status === 300) return []
     return data.journeys || []
+  } catch {
+    return []
+  }
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Elizabeth line hub NaPTANs for fares API
+// The fares API uses hub NaPTANs for Elizabeth line stations
+// not the 940GZZLU tube NaPTANs
+// ─────────────────────────────────────────────
+const ELIZABETH_LINE_FARE_NAPTANS = {
+  'liverpool street':     'HUBLIS',
+  'whitechapel':          'HUBWHC',
+  'stratford':            'HUBSRA',
+  'abbey wood':           'HUBABW',
+  'woolwich':             'HUBWLW',
+  'custom house':         'HUBCUH',
+  'canary wharf':         'HUBCYF',
+  'shadwell':             'HUBSHD',
+  'farringdon':           'HUBZFD',
+  'city thameslink':      'HUBCTY',
+  'tottenham court road': 'HUBTCR',
+  'bond street':          'HUBBDS',
+  'paddington':           'HUBPAD',
+  'hayes & harlington':   'HUBHYH',
+  'west drayton':         'HUBWDT',
+  'iver':                 'HUBIVR',
+  'langley':              'HUBLNG',
+  'slough':               'HUBSLG',
+  'burnham':              'HUBBNH',
+  'taplow':               'HUBTPW',
+  'maidenhead':           'HUBMHD',
+  'twyford':              'HUBTWF',
+  'reading':              'HUBRDG',
+  'maryland':             'HUBMYD',
+  'forest gate':          'HUBFGT',
+  'manor park':           'HUBMNP',
+  'ilford':               'HUBIFD',
+  'seven kings':          'HUBSKN',
+  'goodmayes':            'HUBGMD',
+  'chadwell heath':       'HUBCWH',
+  'romford':              'HUBRMD',
+  'gidea park':           'HUBGDP',
+  'harold wood':          'HUBHWD',
+  'brentwood':            'HUBBWD',
+  'shenfield':            'HUBSFD',
+}
+
+// ─────────────────────────────────────────────
+// JOURNEY PLANNING
+// ─────────────────────────────────────────────
+export async function planJourney(from, to, timeOptions = {}) {
+  const resolvedFrom = await resolveStationId(from)
+
+  // ── Heathrow dual-destination carveout ──
+  // Search to both tube and NR NaPTANs in parallel
+  // so Elizabeth line, Heathrow Express AND Piccadilly are all found
+  const HEATHROW_HUB_BOTH_NAPTANS = {
+    'HUBHX4': ['940GZZLUHR4', '910GHTRWTE4'],
+    'HUBHX5': ['940GZZLUHR5', '910GHTRWTM5'],
+    'HUBHXC': ['940GZZLUHRC', '910GHTRWAPT'],
   }
 
-  // Make 2 parallel calls — fastest and least interchanges
+  const heathrowTargets = HEATHROW_HUB_BOTH_NAPTANS[to]
+
+  if (heathrowTargets) {
+    console.log('Heathrow dual search — targets:', heathrowTargets)
+
+    // Fire all searches in parallel — 2 destinations × 2 preferences = 4 calls
+    const allResults = await Promise.all(
+      heathrowTargets.flatMap(naptanId =>
+        [null, 'leastinterchange'].map(preference =>
+          fetchJourneys(resolvedFrom, naptanId, preference, timeOptions)
+        )
+      )
+    )
+
+    const merged = deduplicateJourneys(allResults.flat())
+    if (merged.length === 0) return { ambiguous: false, journeys: [] }
+    return { ambiguous: false, journeys: merged }
+  }
+
+  // ── Normal search ──
+  const resolvedTo = await resolveStationId(to)
+
   const [fastestJourneys, leastInterchangeJourneys] = await Promise.all([
-    fetchWithPreference(null),
-    fetchWithPreference('leastinterchange'),
+    fetchJourneys(resolvedFrom, resolvedTo, null, timeOptions),
+    fetchJourneys(resolvedFrom, resolvedTo, 'leastinterchange', timeOptions),
   ])
 
-  // Combine and deduplicate by route signature
   const allJourneys = deduplicateJourneys([
     ...fastestJourneys,
     ...leastInterchangeJourneys,
   ])
 
-  if (allJourneys.length === 0) {
-    return { ambiguous: false, journeys: [] }
-  }
-
+  if (allJourneys.length === 0) return { ambiguous: false, journeys: [] }
   return { ambiguous: false, journeys: allJourneys }
 }
-
-
 
 // ─────────────────────────────────────────────
 // LINE ROUTE SEQUENCE — Used for realistic maps and stop lists
@@ -140,7 +217,19 @@ export async function searchStations(query) {
   const seenNames = new Set()
   const seenIds = new Set()
 
+  // ── Heathrow entries to explicitly exclude ──
+  // These NaPTANs return no journey results and are duplicates
+  const EXCLUDED_STOP_NAMES = [
+    'heathrow airport terminal 4',
+    'heathrow airport terminal 5',
+    'heathrow airport terminals 1-3',
+    'heathrow airport terminal 1',
+  ]
+
   const stops = (stopsData.matches || []).filter(station => {
+    // Exclude specific unwanted Heathrow entries
+    if (EXCLUDED_STOP_NAMES.includes(station.name?.toLowerCase())) return false
+
     // Always deduplicate by id first
     if (seenIds.has(station.id)) return false
     seenIds.add(station.id)
@@ -159,29 +248,46 @@ export async function searchStations(query) {
     return true
   })
 
-  // Address search via BigDataCloud
+  // Address search via Photon (OpenStreetMap/Komoot) — free, no API key, CORS friendly
   let addressResults = []
   try {
     const addressResponse = await fetch(
-      `https://api.bigdatacloud.net/data/forward-geocode?query=${encodeURIComponent(query)}&countryCode=GB&localityLanguage=en`
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=3&bbox=-0.6,51.2,0.4,51.8&lang=en`
     )
     if (addressResponse.ok) {
       const addressData = await addressResponse.json()
-      addressResults = (addressData.results || [])
-        .filter(place =>
-          place.latitude &&
-          place.longitude &&
-          place.latitude > 51.2 &&
-          place.latitude < 51.8 &&
-          place.longitude > -0.6 &&
-          place.longitude < 0.4
-        )
-        .slice(0, 3)
-        .map(place => ({
-          id: `${place.latitude},${place.longitude}`,
-          name: place.locality || place.city || place.addressLine1 || query,
-          isAddress: true,
-        }))
+      addressResults = (addressData.features || [])
+        .filter(place => {
+          const [lon, lat] = place.geometry?.coordinates || []
+          return (
+            lat && lon &&
+            lat > 51.2 && lat < 51.8 &&
+            lon > -0.6 && lon < 0.4
+          )
+        })
+        .map(place => {
+          const [lon, lat] = place.geometry.coordinates
+          const props = place.properties
+          // Build a clean display name from available fields
+          const nameParts = [
+            props.name,
+            props.street && props.housenumber
+              ? `${props.housenumber} ${props.street}`
+              : props.street,
+            props.district || props.suburb || props.city,
+            props.postcode,
+          ].filter(Boolean)
+
+          const name = nameParts.length > 0
+            ? [...new Set(nameParts)].join(', ')
+            : query
+
+          return {
+            id: `${lat.toFixed(6)},${lon.toFixed(6)}`,
+            name,
+            isAddress: true,
+          }
+        })
     }
   } catch (err) {
     console.log('Address search unavailable:', err)
@@ -222,18 +328,28 @@ export async function reverseGeocode(lat, lng) {
     console.log('TfL nearest stop lookup failed:', err)
   }
 
-  // Option 2 — Use BigDataCloud free reverse geocoding (CORS friendly)
+  // Option 2 — Nominatim reverse geocoding (free, no API key)
   try {
     const response = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+      {
+        headers: {
+          'Accept-Language': 'en',
+          'User-Agent': 'LondonJourneyPlanner/1.0',
+        }
+      }
     )
     if (response.ok) {
       const data = await response.json()
-      const name = data.locality || data.city || data.principalSubdivision || `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+      const name = data.address?.suburb ||
+        data.address?.town ||
+        data.address?.city ||
+        data.address?.county ||
+        `${lat.toFixed(4)}, ${lng.toFixed(4)}`
       return { name, id: `${lat},${lng}` }
     }
   } catch (err) {
-    console.log('BigDataCloud geocoding failed:', err)
+    console.log('Nominatim geocoding failed:', err)
   }
 
   // Fallback — just use coordinates as name
@@ -360,12 +476,22 @@ async function resolveToTfLNaptanForMode(id, mode) {
 
   // ── Elizabeth line ──
   if (modeLower === 'elizabeth' || modeLower === 'elizabeth-line') {
+    // If already a hub code — resolve to 910G Elizabeth line child
+    if (id.startsWith('HUB')) {
+      const elizabethChild = children.find(c =>
+        c.id.startsWith('910G') &&
+        (c.modes?.includes('elizabeth-line') || c.modes?.includes('national-rail'))
+      )
+      if (elizabethChild) return elizabethChild.id
+      const railChild = children.find(c => c.id.startsWith('910G'))
+      if (railChild) return railChild.id
+    }
+
     const elizabethChild = children.find(c =>
       c.id.startsWith('910G') &&
       c.modes?.includes('elizabeth-line')
     )
     if (elizabethChild) return elizabethChild.id
-    // Fall back to any 910G
     const railChild = children.find(c => c.id.startsWith('910G'))
     if (railChild) return railChild.id
   }
@@ -454,13 +580,19 @@ export async function getFaresBetweenStops(fromId, toId, fromMode, toMode) {
 // by looking up the stop and getting hubNaptanCode
 // ─────────────────────────────────────────────
 async function resolveToHubCode(naptanId) {
+  // ── Don't try to look up 940GZZLU NaPTANs — they 404 on the fares API ──
+  // These should have been resolved to hub codes before reaching here
+  if (naptanId.startsWith('940GZZLU')) {
+    console.log('Skipping hub lookup for tube NaPTAN:', naptanId)
+    return naptanId
+  }
+
   try {
     const response = await fetch(
       `${BASE_URL}/StopPoint/${naptanId}?app_key=${API_KEY}`
     )
     if (!response.ok) return naptanId
     const data = await response.json()
-    // Return hub code if available, otherwise return original
     return data.hubNaptanCode || data.stationNaptan || naptanId
   } catch {
     return naptanId

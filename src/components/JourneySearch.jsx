@@ -1,11 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { searchStations, reverseGeocode } from '../api/tfl'
 import MapSelector from './MapSelector'
 
 function cleanStationName(name) {
   if (!name) return ''
-
-  // These are explicitly transport-related suffixes — always remove
   let cleaned = name
     .replace(/ Underground Station$/i, '')
     .replace(/ Rail Station$/i, '')
@@ -16,8 +14,6 @@ function cleanStationName(name) {
     .replace(/ Ferry Terminal$/i, '')
     .replace(/ Bus Station$/i, '')
 
-  // Only remove bare " Station" at the end if the word before it
-  // is NOT a known non-transport word
   const nonTransportWords = [
     'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
     'tv', 'radio', 'space', 'weather', 'coast', 'lifeboat',
@@ -27,7 +23,6 @@ function cleanStationName(name) {
 
   const stationSuffix = / Station$/i
   if (stationSuffix.test(cleaned)) {
-    // Get the word immediately before "Station"
     const wordBeforeStation = cleaned
       .replace(/ Station$/i, '')
       .split(' ')
@@ -55,6 +50,25 @@ function getCurrentTime() {
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
+// ─────────────────────────────────────────────
+// HOOK — Debounced value
+// Delays updating the value until the user
+// stops typing for the specified delay (ms)
+// ─────────────────────────────────────────────
+function useDebounce(value, delay) {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedValue(value)
+    }, delay)
+
+    return () => clearTimeout(timer)
+  }, [value, delay])
+
+  return debouncedValue
+}
+
 function JourneySearch({ onSearch, isExpanded = false }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -70,54 +84,77 @@ function JourneySearch({ onSearch, isExpanded = false }) {
   const [fromCoords, setFromCoords] = useState(null)
   const [toCoords, setToCoords] = useState(null)
 
-  async function handleFromChange(e) {
-    const value = e.target.value
-    setFrom(value)
-    setFromId('')
-    if (value.length > 2) {
-      const results = await searchStations(value)
-      // Deduplicate by cleaned display name — keep first occurrence
-      const seen = new Set()
-      const deduplicated = results.filter(station => {
-        const key = station.isAddress
-          ? station.name
-          : cleanStationName(station.name).toLowerCase()
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
+  // ── Raw input values for debouncing ──
+  const [fromQuery, setFromQuery] = useState('')
+  const [toQuery, setToQuery] = useState('')
+
+  // ── Debounced versions — only update 30ms after typing stops ──
+  const debouncedFromQuery = useDebounce(fromQuery, 30)
+  const debouncedToQuery = useDebounce(toQuery, 30)
+
+  // ── Fetch from suggestions when debounced query changes ──
+  useEffect(() => {
+    if (debouncedFromQuery.length > 2) {
+      searchStations(debouncedFromQuery).then(results => {
+        const seen = new Set()
+        const deduplicated = results.filter(station => {
+          const key = station.isAddress
+            ? station.name
+            : cleanStationName(station.name).toLowerCase()
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        setFromSuggestions(deduplicated)
+      }).catch(() => {
+        setFromSuggestions([])
       })
-      setFromSuggestions(deduplicated)
     } else {
       setFromSuggestions([])
     }
-  }
+  }, [debouncedFromQuery])
 
-  async function handleToChange(e) {
-    const value = e.target.value
-    setTo(value)
-    setToId('')
-    if (value.length > 2) {
-      const results = await searchStations(value)
-      // Deduplicate by cleaned display name — keep first occurrence
-      const seen = new Set()
-      const deduplicated = results.filter(station => {
-        const key = station.isAddress
-          ? station.name
-          : cleanStationName(station.name).toLowerCase()
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
+  // ── Fetch to suggestions when debounced query changes ──
+  useEffect(() => {
+    if (debouncedToQuery.length > 2) {
+      searchStations(debouncedToQuery).then(results => {
+        const seen = new Set()
+        const deduplicated = results.filter(station => {
+          const key = station.isAddress
+            ? station.name
+            : cleanStationName(station.name).toLowerCase()
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        setToSuggestions(deduplicated)
+      }).catch(() => {
+        setToSuggestions([])
       })
-      setToSuggestions(deduplicated)
     } else {
       setToSuggestions([])
     }
+  }, [debouncedToQuery])
+
+  function handleFromChange(e) {
+    const value = e.target.value
+    setFrom(value)
+    setFromId('')
+    setFromQuery(value)
+  }
+
+  function handleToChange(e) {
+    const value = e.target.value
+    setTo(value)
+    setToId('')
+    setToQuery(value)
   }
 
   function selectFrom(station) {
     setFrom(station.isAddress ? station.name : cleanStationName(station.name))
     setFromId(station.id)
     setFromSuggestions([])
+    setFromQuery('')
     if (station.isAddress) {
       const [lat, lng] = station.id.split(',').map(Number)
       setFromCoords([lat, lng])
@@ -130,6 +167,7 @@ function JourneySearch({ onSearch, isExpanded = false }) {
     setTo(station.isAddress ? station.name : cleanStationName(station.name))
     setToId(station.id)
     setToSuggestions([])
+    setToQuery('')
     if (station.isAddress) {
       const [lat, lng] = station.id.split(',').map(Number)
       setToCoords([lat, lng])
@@ -138,29 +176,25 @@ function JourneySearch({ onSearch, isExpanded = false }) {
     }
   }
 
-  // Map click handlers
-async function handleMapClick(lat, lng, mode) {
-  const result = await reverseGeocode(lat, lng)
+  async function handleMapClick(lat, lng, mode) {
+    const result = await reverseGeocode(lat, lng)
+    const locationId = result.naptanId || result.id
 
-  // If TfL found a nearby station with a NaPTAN ID, use that
-  // Otherwise use the lat/lng coordinate as the journey point
-  const locationId = result.naptanId || result.id
-
-  if (mode === 'from') {
-    setFrom(result.name)
-    setFromId(locationId)
-    setFromCoords([lat, lng])
-    setSelectingMode('to')
-  } else {
-    setTo(result.name)
-    setToId(locationId)
-    setToCoords([lat, lng])
+    if (mode === 'from') {
+      setFrom(result.name)
+      setFromId(locationId)
+      setFromCoords([lat, lng])
+      setSelectingMode('to')
+    } else {
+      setTo(result.name)
+      setToId(locationId)
+      setToCoords([lat, lng])
+    }
   }
-}
 
-function handleSetMode(mode) {
-  setSelectingMode(mode)
-}
+  function handleSetMode(mode) {
+    setSelectingMode(mode)
+  }
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -204,14 +238,14 @@ function handleSetMode(mode) {
                   onClick={() => selectFrom(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                    <span>
-                      {station.isAddress
-                        ? '📍'
-                        : station.modes?.includes('bus') &&
-                          !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                        ? '🚌'
-                        : '🚉'
-                      }
+                  <span>
+                    {station.isAddress
+                      ? '📍'
+                      : station.modes?.includes('bus') &&
+                        !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+                      ? '🚌'
+                      : '🚉'
+                    }
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -236,6 +270,8 @@ function handleSetMode(mode) {
               setToCoords(tempCoords)
               setFromSuggestions([])
               setToSuggestions([])
+              setFromQuery('')
+              setToQuery('')
             }}
             className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors"
             title="Swap stations"
@@ -261,14 +297,14 @@ function handleSetMode(mode) {
                   onClick={() => selectTo(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                    <span>
-                      {station.isAddress
-                        ? '📍'
-                        : station.modes?.includes('bus') &&
-                          !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                        ? '🚌'
-                        : '🚉'
-                      }
+                  <span>
+                    {station.isAddress
+                      ? '📍'
+                      : station.modes?.includes('bus') &&
+                        !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+                      ? '🚌'
+                      : '🚉'
+                    }
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -277,7 +313,7 @@ function handleSetMode(mode) {
           )}
         </div>
 
-        {/* Map toggle button — hidden when expanded view is open */}
+        {/* Map toggle button */}
         {!isExpanded && (
           <button
             type="button"
@@ -288,7 +324,7 @@ function handleSetMode(mode) {
           </button>
         )}
 
-        {/* Map selector — hidden when expanded view is open */}
+        {/* Map selector */}
         {showMap && !isExpanded && (
           <MapSelector
             fromCoords={fromCoords}
