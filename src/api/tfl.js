@@ -122,9 +122,6 @@ export async function planJourney(from, to, timeOptions = {}) {
   const heathrowTargets = HEATHROW_HUB_BOTH_NAPTANS[to]
 
   if (heathrowTargets) {
-    console.log('Heathrow dual search — targets:', heathrowTargets)
-
-    // Fire all searches in parallel — 2 destinations × 2 preferences = 4 calls
     const allResults = await Promise.all(
       heathrowTargets.flatMap(naptanId =>
         [null, 'leastinterchange'].map(preference =>
@@ -135,7 +132,10 @@ export async function planJourney(from, to, timeOptions = {}) {
 
     const merged = deduplicateJourneys(allResults.flat())
     if (merged.length === 0) return { ambiguous: false, journeys: [] }
-    return { ambiguous: false, journeys: merged }
+
+    // ── Remove spurious Gatwick walking legs ──
+    const cleanedMerged = removeGatwickSpuriousWalks(merged)
+    return { ambiguous: false, journeys: cleanedMerged }
   }
 
   // ── Normal search ──
@@ -152,7 +152,11 @@ export async function planJourney(from, to, timeOptions = {}) {
   ])
 
   if (allJourneys.length === 0) return { ambiguous: false, journeys: [] }
-  return { ambiguous: false, journeys: allJourneys }
+
+  // ── Remove spurious Gatwick walking legs ──
+  const cleanedJourneys = removeGatwickSpuriousWalks(allJourneys)
+
+  return { ambiguous: false, journeys: cleanedJourneys }
 }
 
 // ─────────────────────────────────────────────
@@ -597,6 +601,63 @@ async function resolveToHubCode(naptanId) {
   } catch {
     return naptanId
   }
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Remove spurious walking legs at
+// Gatwick Airport between the bus/coach stop
+// and the rail station — these are internal
+// airport transfers that confuse the display
+// ─────────────────────────────────────────────
+function removeGatwickSpuriousWalks(journeys) {
+  return journeys.map(journey => {
+    const removedLegs = []
+    const filteredLegs = journey.legs.filter(leg => {
+      if (leg.mode?.name !== 'walking') return true
+
+      const from = (leg.departurePoint?.commonName || '').toLowerCase()
+      const to = (leg.arrivalPoint?.commonName || '').toLowerCase()
+
+      const isGatwick = (name) =>
+        name.includes('gatwick')
+
+      if (isGatwick(from) && isGatwick(to)) {
+        console.log('Removing spurious Gatwick walk:', from, '→', to)
+        removedLegs.push(leg)
+        return false
+      }
+
+      return true
+    })
+
+    // ── If no legs were removed, return journey unchanged ──
+    if (removedLegs.length === 0) return journey
+
+    // ── Recalculate startDateTime and duration ──
+    // Use the departure time of the first remaining leg
+    const firstRemainingLeg = filteredLegs[0]
+    const lastRemainingLeg = filteredLegs[filteredLegs.length - 1]
+
+    const newStartDateTime = firstRemainingLeg?.departureTime || journey.startDateTime
+    const newArrivalDateTime = lastRemainingLeg?.arrivalTime || journey.arrivalDateTime
+
+    // Recalculate duration in minutes
+    const newDuration = newStartDateTime && newArrivalDateTime
+      ? Math.round(
+          (new Date(newArrivalDateTime) - new Date(newStartDateTime)) / 60000
+        )
+      : journey.duration
+
+    console.log('Adjusted journey start:', journey.startDateTime, '→', newStartDateTime)
+    console.log('Adjusted journey duration:', journey.duration, '→', newDuration)
+
+    return {
+      ...journey,
+      legs: filteredLegs,
+      startDateTime: newStartDateTime,
+      duration: newDuration,
+    }
+  })
 }
 
 // ─────────────────────────────────────────────

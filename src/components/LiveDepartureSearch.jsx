@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { searchStations, getDepartures } from '../api/tfl'
+import { useState, useEffect } from 'react'
+import { searchStations, getArrivals } from '../api/tfl'
+
+const API_KEY = import.meta.env.VITE_TFL_API_KEY
+const BASE_URL = 'https://api.tfl.gov.uk'
 
 function cleanStationName(name) {
   if (!name) return ''
@@ -22,6 +25,58 @@ function formatTime(isoString) {
   return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
+// ── Debounce hook ──
+function useDebounce(value, delay) {
+  const [debouncedValue, setDebouncedValue] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return debouncedValue
+}
+
+// ── Resolve a station ID to its child stop NaPTANs ──
+// The Arrivals API needs the actual platform-level stops,
+// not the hub or parent station NaPTAN
+async function resolveToChildStops(stationId) {
+  try {
+    const response = await fetch(
+      `${BASE_URL}/StopPoint/${stationId}?app_key=${API_KEY}`
+    )
+    if (!response.ok) return [stationId]
+    const data = await response.json()
+
+    const children = data.children || []
+
+    // ── Only use transit NaPTANs (tube, rail, DLR, tram) ──
+    // 940G = tube/DLR/overground, 910G = national rail
+    // Explicitly exclude 490G (bus) and 4900 (bus platform) NaPTANs
+    const transitChildren = children
+      .filter(c =>
+        c.id &&
+        (c.id.startsWith('940G') || c.id.startsWith('910G'))
+      )
+      .map(c => c.id)
+
+    if (transitChildren.length > 0) {
+      console.log('Resolved to transit child stops:', transitChildren)
+      return transitChildren
+    }
+
+    // ── No transit children — check if the station itself is valid ──
+    const selfId = data.naptanId || stationId
+    if (selfId.startsWith('940G') || selfId.startsWith('910G')) {
+      return [selfId]
+    }
+
+    // ── Last resort — return original ID and let the API handle it ──
+    return [stationId]
+  } catch (err) {
+    console.log('Could not resolve child stops:', err)
+    return [stationId]
+  }
+}
+
 function LiveDepartureSearch() {
   const [query, setQuery] = useState('')
   const [stationId, setStationId] = useState('')
@@ -32,16 +87,33 @@ function LiveDepartureSearch() {
   const [error, setError] = useState(null)
   const [searched, setSearched] = useState(false)
 
-  async function handleQueryChange(e) {
-    const value = e.target.value
-    setQuery(value)
-    setStationId('')
-    if (value.length > 2) {
-      const results = await searchStations(value)
-      setSuggestions(results)
+  const debouncedQuery = useDebounce(query, 350)
+
+  // ── Fetch suggestions when debounced query changes ──
+  useEffect(() => {
+    if (debouncedQuery.length > 2 && !stationId) {
+      searchStations(debouncedQuery)
+        .then(results => {
+          // Only show transit stations — not bus stops or addresses
+          const transitOnly = results.filter(s =>
+            !s.isAddress &&
+            s.modes?.some(m =>
+              ['tube', 'elizabeth-line', 'overground', 'dlr',
+               'national-rail', 'tram'].includes(m)
+            )
+          )
+          setSuggestions(transitOnly)
+        })
+        .catch(() => setSuggestions([]))
     } else {
       setSuggestions([])
     }
+  }, [debouncedQuery, stationId])
+
+  function handleQueryChange(e) {
+    const value = e.target.value
+    setQuery(value)
+    setStationId('')
   }
 
   function selectStation(station) {
@@ -61,9 +133,35 @@ function LiveDepartureSearch() {
     setError(null)
     setDepartures([])
     setSearched(true)
+
     try {
-      const data = await getDepartures(stationId, null)
-      setDepartures(data)
+      // ── Resolve to child stop NaPTANs ──
+      const stopIds = await resolveToChildStops(stationId)
+      console.log('Fetching arrivals for stops:', stopIds)
+
+      // ── Fetch arrivals for all child stops in parallel ──
+      const allArrivals = await Promise.all(
+        stopIds.map(id =>
+          fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
+            .then(r => r.ok ? r.json() : [])
+            .catch(() => [])
+        )
+      )
+
+      // ── Flatten and deduplicate by vehicleId + lineId ──
+      const seen = new Set()
+      const flat = allArrivals
+        .flat()
+        .filter(arr => {
+          const key = `${arr.vehicleId}-${arr.lineId}-${arr.destinationNaptanId}`
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        .sort((a, b) => a.timeToStation - b.timeToStation)
+
+      console.log('Total arrivals found:', flat.length)
+      setDepartures(flat)
     } catch (err) {
       setError('Could not load departures. Please try again!')
       console.error(err)
@@ -72,7 +170,7 @@ function LiveDepartureSearch() {
     }
   }
 
-  // Group departures by line
+  // ── Group departures by line name ──
   const grouped = departures.reduce((acc, dep) => {
     const line = dep.lineName || dep.lineId || 'Unknown'
     if (!acc[line]) acc[line] = []
@@ -152,9 +250,11 @@ function LiveDepartureSearch() {
                 🚇 {line}
               </p>
               <div className="flex flex-col gap-1.5">
-                {deps.map((dep, i) => {
+                {deps.slice(0, 6).map((dep, i) => {
                   const time = formatTime(dep.expectedArrival)
-                  const destination = cleanStationName(dep.destinationName || dep.towards || '')
+                  const destination = cleanStationName(
+                    dep.destinationName || dep.towards || ''
+                  )
                   const minsAway = Math.round(dep.timeToStation / 60)
                   return (
                     <div
