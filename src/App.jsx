@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
+import LiveDepartureBoard from './components/LiveDepartureBoard'
 import { planJourney, getFaresBetweenStops, reverseGeocode } from './api/tfl'
 import osiData from './data/osiPairs.json'
+import JourneyMap from './components/JourneyMap'
 
 import platformTipsData from './data/platformTips.json'
 import frontImg from './assets/1995_stock_front.png'
@@ -2005,9 +2007,9 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
 
   return (
     <div className="fixed inset-0 bg-gray-100 z-50 overflow-y-auto">
-      <div className="max-w-2xl mx-auto p-4">
+      <div className="max-w-6xl mx-auto p-4">
 
-        {/* Expanded header */}
+        {/* Header */}
         <div className="bg-blue-600 rounded-xl text-white px-4 py-4 flex items-center justify-between mb-4 shadow-lg">
           <div>
             <p className="font-bold text-xl">Option {index + 1}</p>
@@ -2048,86 +2050,97 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
           ← Back to all options
         </button>
 
-        {/* Fare info */}
-        <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 flex items-center justify-between">
-          <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-            💳 Oyster PAYG
-          </span>
-          {fareInfo ? (
-          <div className="flex items-center gap-2 flex-wrap justify-end">
-            {fareInfo.lowZone && fareInfo.highZone && (
-              <span className="text-xs text-gray-400">
-                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
-              </span>
-            )}
-            {/* Main fare */}
-            <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
-              {fareInfo.cost}
-            </span>
-            {/* Crossed out fare if mismatch */}
-            {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
-              <span
-                title="Alternative fare calculation"
-                className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
-              >
-                {fareInfo.crossedOutCost}
-              </span>
-            )}
-          </div>
-        ) : (
-          <span className="text-xs text-gray-400 italic">
-            Fare not available
-          </span>
-        )}
-        </div>
+        {/* ── Two column layout on wide screens ── */}
+        <div className="flex flex-col lg:flex-row gap-4">
 
-        {/* Pink reader reminder */}
-        {pinkReaderStation && (
-          <div className="flex items-start gap-2 bg-pink-50 rounded-xl px-4 py-3 border border-pink-100 mb-3">
-            <span className="text-sm shrink-0">🩷</span>
-            <div>
-              <p className="text-sm font-bold text-pink-700">
-                Touch pink reader at {pinkReaderStation}
-              </p>
-              <p className="text-xs text-pink-500 mt-0.5">
-                This qualifies your journey for a cheaper fare
-              </p>
+          {/* LEFT — Journey details */}
+          <div className="flex flex-col gap-3 lg:w-3/5 shrink-0">
+
+            {/* Fare info */}
+            <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
+              <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
+                💳 Oyster PAYG
+              </span>
+              {fareInfo ? (
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  {fareInfo.lowZone && fareInfo.highZone && (
+                    <span className="text-xs text-gray-400">
+                      Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+                    </span>
+                  )}
+                  <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
+                    {fareInfo.cost}
+                  </span>
+                  {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
+                    <span
+                      title="Alternative fare calculation"
+                      className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
+                    >
+                      {fareInfo.crossedOutCost}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs text-gray-400 italic">Fare not available</span>
+              )}
             </div>
+
+            {/* Pink reader reminder */}
+            {pinkReaderStation && (
+              <div className="flex items-start gap-2 bg-pink-50 rounded-xl px-4 py-3 border border-pink-100">
+                <span className="text-sm shrink-0">🩷</span>
+                <div>
+                  <p className="text-sm font-bold text-pink-700">
+                    Touch pink reader at {pinkReaderStation}
+                  </p>
+                  <p className="text-xs text-pink-500 mt-0.5">
+                    This qualifies your journey for a cheaper fare
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* All legs with platform tips */}
+            <div className="flex flex-col gap-3">
+              {journey.legs.map((leg, i) => {
+                const nextLeg = journey.legs[i + 1] || null
+                const isBusLeg = leg.mode?.name === 'bus'
+                const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+                const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
+                const tip = leg.mode?.name !== 'walking' && !isBusLeg
+                  ? findPlatformTip(leg, nextLeg)
+                  : null
+
+                return (
+                  <JourneyLeg
+                    key={i}
+                    leg={leg}
+                    tip={tip}
+                    showBusImage={isBusLeg}
+                    isSuperloop={isSuperloopLeg}
+                    showTip={true}
+                  />
+                )
+              })}
+            </div>
+
+            {/* Bottom back button */}
+            <button
+              onClick={onClose}
+              className="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-colors"
+            >
+              ← Back to all options
+            </button>
+
           </div>
-        )}
 
-        {/* All legs with platform tips */}
-        <div className="flex flex-col gap-3">
-          {journey.legs.map((leg, i) => {
-            const nextLeg = journey.legs[i + 1] || null
-            const isBusLeg = leg.mode?.name === 'bus'
-            const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
-            const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
-            const tip = leg.mode?.name !== 'walking' && !isBusLeg
-              ? findPlatformTip(leg, nextLeg)
-              : null
+          {/* RIGHT — Map */}
+          {/* On narrow screens this appears below; on wide screens it fills remaining space */}
+          <div className="lg:w-2/5 h-[400px] lg:h-auto lg:min-h-[600px] rounded-xl overflow-hidden shadow-sm">
+            <JourneyMap journey={journey} />
+          </div>
 
-            return (
-            <JourneyLeg
-              key={i}
-              leg={leg}
-              tip={tip}
-              showBusImage={isBusLeg}
-              isSuperloop={isSuperloopLeg}
-              showTip={true}
-            />
-          )
-          })}
         </div>
-
-        {/* Bottom back button */}
-        <button
-          onClick={onClose}
-          className="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-colors"
-        >
-          ← Back to all options
-        </button>
-
       </div>
     </div>
   )
@@ -2888,6 +2901,7 @@ function App() {
   const [cheapestFareInfo, setCheapestFareInfo] = useState(null)
   const [extractedFares, setExtractedFares] = useState([])
   const [fareEndpointLabel, setFareEndpointLabel] = useState(null)
+  const [liveDepData, setLiveDepData] = useState(null)
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -2917,6 +2931,7 @@ function App() {
     setCheapestGroupIndex(null)
     setExtractedFares([])
     setFareEndpointLabel(null)
+    setLiveDepData(null)
 
     try {
       // Step 1 — get main journeys
@@ -3481,9 +3496,19 @@ function App() {
               onSearch={handleSearch}
               isExpanded={!!selectedJourney}
             />
-            <LiveDepartureSearch />
+            <LiveDepartureSearch
+              onDeparturesChange={(data) => {
+                setLiveDepData(data)
+                if (data) {
+                  setJourneys([])
+                  setCheapestFareInfo(null)
+                  setCheapestGroupIndex(null)
+                }
+              }}
+            />
           </div>
 
+          {/* RIGHT COLUMN — Results */}
           <div className="flex flex-col gap-6">
 
             {loading && (
@@ -3500,7 +3525,13 @@ function App() {
               </div>
             )}
 
-            {journeys.length > 0 && (
+            {/* ── Live departure board — shown instead of journeys ── */}
+            {liveDepData && !loading && (
+              <LiveDepartureBoard data={liveDepData} />
+            )}
+
+            {/* ── Journey results — only shown when no live dep board ── */}
+            {!liveDepData && journeys.length > 0 && (
               <div className="flex flex-col gap-4">
                 <p className="text-gray-500 text-sm text-center">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
@@ -3537,7 +3568,8 @@ function App() {
               </div>
             )}
 
-            {!loading && !error && journeys.length === 0 && (
+            {/* ── Empty state — only when neither board nor journeys ── */}
+            {!liveDepData && !loading && !error && journeys.length === 0 && (
               <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
                 <p className="text-5xl mb-4">🚇</p>
                 <p className="text-lg font-medium">

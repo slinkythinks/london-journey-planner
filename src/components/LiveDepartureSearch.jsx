@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { searchStations, getArrivals } from '../api/tfl'
+import { searchStations } from '../api/tfl'
 
 const API_KEY = import.meta.env.VITE_TFL_API_KEY
 const BASE_URL = 'https://api.tfl.gov.uk'
@@ -25,7 +25,6 @@ function formatTime(isoString) {
   return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-// ── Debounce hook ──
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value)
   useEffect(() => {
@@ -35,9 +34,6 @@ function useDebounce(value, delay) {
   return debouncedValue
 }
 
-// ── Resolve a station ID to its child stop NaPTANs ──
-// The Arrivals API needs the actual platform-level stops,
-// not the hub or parent station NaPTAN
 async function resolveToChildStops(stationId) {
   try {
     const response = await fetch(
@@ -48,9 +44,6 @@ async function resolveToChildStops(stationId) {
 
     const children = data.children || []
 
-    // ── Only use transit NaPTANs (tube, rail, DLR, tram) ──
-    // 940G = tube/DLR/overground, 910G = national rail
-    // Explicitly exclude 490G (bus) and 4900 (bus platform) NaPTANs
     const transitChildren = children
       .filter(c =>
         c.id &&
@@ -63,13 +56,11 @@ async function resolveToChildStops(stationId) {
       return transitChildren
     }
 
-    // ── No transit children — check if the station itself is valid ──
     const selfId = data.naptanId || stationId
     if (selfId.startsWith('940G') || selfId.startsWith('910G')) {
       return [selfId]
     }
 
-    // ── Last resort — return original ID and let the API handle it ──
     return [stationId]
   } catch (err) {
     console.log('Could not resolve child stops:', err)
@@ -77,24 +68,30 @@ async function resolveToChildStops(stationId) {
   }
 }
 
-function LiveDepartureSearch() {
+// ── Clean up platform name for display as column header ──
+function cleanPlatformName(platformName) {
+  if (!platformName) return 'Unknown'
+  return platformName
+    .replace(/^platform\s*/i, '')
+    .replace(/\s+platform$/i, '')
+    .trim()
+}
+
+function LiveDepartureSearch({ onDeparturesChange }) {
   const [query, setQuery] = useState('')
   const [stationId, setStationId] = useState('')
   const [stationName, setStationName] = useState('')
   const [suggestions, setSuggestions] = useState([])
-  const [departures, setDepartures] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [searched, setSearched] = useState(false)
 
   const debouncedQuery = useDebounce(query, 350)
 
-  // ── Fetch suggestions when debounced query changes ──
   useEffect(() => {
     if (debouncedQuery.length > 2 && !stationId) {
       searchStations(debouncedQuery)
         .then(results => {
-          // Only show transit stations — not bus stops or addresses
           const transitOnly = results.filter(s =>
             !s.isAddress &&
             s.modes?.some(m =>
@@ -114,6 +111,8 @@ function LiveDepartureSearch() {
     const value = e.target.value
     setQuery(value)
     setStationId('')
+    // ── Clear departures when user starts typing again ──
+    onDeparturesChange(null)
   }
 
   function selectStation(station) {
@@ -131,15 +130,13 @@ function LiveDepartureSearch() {
     }
     setLoading(true)
     setError(null)
-    setDepartures([])
     setSearched(true)
+    onDeparturesChange(null)
 
     try {
-      // ── Resolve to child stop NaPTANs ──
       const stopIds = await resolveToChildStops(stationId)
       console.log('Fetching arrivals for stops:', stopIds)
 
-      // ── Fetch arrivals for all child stops in parallel ──
       const allArrivals = await Promise.all(
         stopIds.map(id =>
           fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
@@ -148,7 +145,7 @@ function LiveDepartureSearch() {
         )
       )
 
-      // ── Flatten and deduplicate by vehicleId + lineId ──
+      // ── Flatten and deduplicate ──
       const seen = new Set()
       const flat = allArrivals
         .flat()
@@ -161,22 +158,29 @@ function LiveDepartureSearch() {
         .sort((a, b) => a.timeToStation - b.timeToStation)
 
       console.log('Total arrivals found:', flat.length)
-      setDepartures(flat)
+
+      if (flat.length === 0 && searched) {
+        setError(null)
+        onDeparturesChange({
+          stationName,
+          departures: [],
+          empty: true,
+        })
+      } else {
+        onDeparturesChange({
+          stationName,
+          departures: flat,
+          empty: false,
+        })
+      }
     } catch (err) {
       setError('Could not load departures. Please try again!')
       console.error(err)
+      onDeparturesChange(null)
     } finally {
       setLoading(false)
     }
   }
-
-  // ── Group departures by line name ──
-  const grouped = departures.reduce((acc, dep) => {
-    const line = dep.lineName || dep.lineId || 'Unknown'
-    if (!acc[line]) acc[line] = []
-    acc[line].push(dep)
-    return acc
-  }, {})
 
   return (
     <div className="p-4 bg-white rounded-xl shadow-md">
@@ -185,8 +189,6 @@ function LiveDepartureSearch() {
       </h2>
 
       <form onSubmit={handleSearch} className="flex flex-col gap-3">
-
-        {/* Station search input */}
         <div className="relative">
           <input
             type="text"
@@ -216,81 +218,20 @@ function LiveDepartureSearch() {
         >
           Show Departures 🔍
         </button>
-
       </form>
 
-      {/* Loading */}
       {loading && (
         <p className="text-sm text-gray-400 animate-pulse mt-3 text-center">
           Loading departures...
         </p>
       )}
 
-      {/* Error */}
       {error && (
         <p className="text-sm text-red-500 mt-3 text-center">{error}</p>
       )}
-
-      {/* No results */}
-      {searched && !loading && !error && departures.length === 0 && (
-        <p className="text-sm text-gray-400 mt-3 text-center">
-          No departures found for {stationName}
-        </p>
-      )}
-
-      {/* Results grouped by line */}
-      {!loading && Object.keys(grouped).length > 0 && (
-        <div className="mt-4 flex flex-col gap-4">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-            Departures from {stationName}
-          </p>
-          {Object.entries(grouped).map(([line, deps]) => (
-            <div key={line}>
-              <p className="text-sm font-bold text-gray-700 mb-1.5">
-                🚇 {line}
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {deps.slice(0, 6).map((dep, i) => {
-                  const time = formatTime(dep.expectedArrival)
-                  const destination = cleanStationName(
-                    dep.destinationName || dep.towards || ''
-                  )
-                  const minsAway = Math.round(dep.timeToStation / 60)
-                  return (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-100"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold text-gray-800 text-sm w-12">
-                          {time}
-                        </span>
-                        {destination && (
-                          <span className="text-gray-500 text-sm">
-                            → {destination}
-                          </span>
-                        )}
-                      </div>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        minsAway <= 2
-                          ? 'bg-red-100 text-red-600'
-                          : minsAway <= 5
-                          ? 'bg-orange-100 text-orange-600'
-                          : 'bg-green-100 text-green-600'
-                      }`}>
-                        {minsAway === 0 ? 'Due' : `${minsAway} min`}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
     </div>
   )
 }
 
 export default LiveDepartureSearch
+export { cleanPlatformName, cleanStationName, formatTime }
