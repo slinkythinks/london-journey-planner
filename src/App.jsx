@@ -133,9 +133,6 @@ function findPinkReaderStation(journey, allExtractedFares) {
       )
     }
     if (idx < nonWalkingLegs.length - 1) {
-      // ── Only include arrival if next leg is also through fare mode ──
-      // Don't include if next leg is bus/tram (flat fare)
-      // — passenger exits tube system here, no pink reader needed
       const nextLeg = nonWalkingLegs[idx + 1]
       const nextIsFlatFare = nextLeg && isFlatFareMode(nextLeg)
       if (!nextIsFlatFare) {
@@ -148,16 +145,68 @@ function findPinkReaderStation(journey, allExtractedFares) {
 
   console.log('Pink reader check — interchange stations:', interchangeStations)
 
-  // ── Check fares cheaper than OR equal to displayed fare ──
-  // When the calculated fare already IS the validator fare,
-  // we need to find the validator station even though cost === totalCost
+  // ── Build full list of ALL stations the journey passes through ──
+  // Same as matchFareFromExtracted — needed for route waypoint validation
+  const allJourneyStations = [
+    ...interchangeStations,
+    ...nonWalkingLegs.flatMap(leg => [
+      cleanStationName(leg.departurePoint?.commonName || '').toLowerCase(),
+      cleanStationName(leg.arrivalPoint?.commonName || '').toLowerCase(),
+      ...(leg.path?.stopPoints || []).map(s =>
+        cleanStationName(s.name || '').toLowerCase()
+      ),
+    ])
+  ].filter(Boolean)
+
+  const journeyPassesThrough = (stationName) =>
+    allJourneyStations.some(s =>
+      s.includes(stationName) || stationName.includes(s)
+    )
+
+  // ── Helper — validate all route waypoints are present ──
+  const checkRouteWaypoints = (desc) => {
+    const viaIndex = desc.indexOf('via')
+    if (viaIndex === -1) return null
+
+    const waypointsSection = desc
+      .substring(viaIndex + 3)
+      .replace(/\(/g, '')
+      .replace(/\)/g, '')
+
+    const waypointGroups = waypointsSection
+      .split(/,\s*|\s+and\s+/)
+      .map(group => group.trim())
+      .filter(g => g.length > 2)
+
+    if (waypointGroups.length === 0) return null
+
+    return waypointGroups.every(group => {
+      const alternatives = group
+        .split(/\s+or\s+/)
+        .map(s => s.trim())
+        .filter(Boolean)
+      return alternatives.some(alt => journeyPassesThrough(alt))
+    })
+  }
+
   const validatorFares = allExtractedFares.filter(f =>
     f.validatorInformation &&
     f.ticketTime === 'Off Peak' &&
-    f.cost <= journey.fare.totalCost  // ← changed < to <=
+    f.cost <= journey.fare.totalCost
   )
 
   for (const fare of validatorFares) {
+    // ── Validate route waypoints before showing pink reader warning ──
+    // A validator tap is only valid if the journey passes through
+    // ALL waypoints in the route description
+    if (fare.routeDescription) {
+      const waypointsOk = checkRouteWaypoints(
+        fare.routeDescription.toLowerCase()
+      )
+      // waypointsOk === false means route not valid for this journey
+      if (waypointsOk === false) continue
+    }
+
     const validators = fare.validatorInformation
       .toLowerCase()
       .split(/\s+or\s+|\s+and\s+|\/|,\s*/)
@@ -501,15 +550,26 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
     cleanStationName(s).toLowerCase()
   )
 
+  // ── Build full list of ALL stations the journey passes through ──
+  // This includes intermediate stops, not just interchange points
+  // Used for route description waypoint matching
+  const allJourneyStations = [
+    ...normalisedStations,
+    ...legs.flatMap(leg => [
+      cleanStationName(leg.departurePoint?.commonName || '').toLowerCase(),
+      cleanStationName(leg.arrivalPoint?.commonName || '').toLowerCase(),
+      ...(leg.path?.stopPoints || []).map(s =>
+        cleanStationName(s.name || '').toLowerCase()
+      ),
+    ])
+  ].filter(Boolean)
+
   console.log('Matching fare for stations:', normalisedStations, 'isPeak:', isPeak)
 
   const relevantFares = allExtractedFares.filter(f =>
     f.ticketTime === (isPeak ? 'Peak' : 'Off Peak')
   )
 
-  // ── Check if journey involves Underground/tube at all ──
-  // Fares describing NR↔Underground changes should not apply
-  // to pure National Rail journeys
   const journeyHasTube = legs.some(l => {
     const mode = l.mode?.name?.toLowerCase() || ''
     return ['tube', 'dlr', 'overground', 'elizabeth-line',
@@ -517,8 +577,14 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
             'weaver', 'suffragette', 'liberty'].includes(mode)
   })
 
+  // ── Helper — check if a station name appears anywhere in the journey ──
+  // Checks both interchange stations AND all passing-through stops
+  const journeyPassesThrough = (stationName) =>
+    allJourneyStations.some(s =>
+      s.includes(stationName) || stationName.includes(s)
+    )
+
   const matchedFares = relevantFares.filter(fare => {
-    // ── Skip NR↔Underground fares if journey is pure NR ──
     if (!journeyHasTube) {
       const desc = fare.routeDescription.toLowerCase()
       if (
@@ -530,7 +596,36 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
       }
     }
 
-    // ── Check validatorInformation field first ──
+    // ── Helper — check all waypoint groups in a route description ──
+    const checkRouteWaypoints = (desc) => {
+      const viaIndex = desc.indexOf('via')
+      if (viaIndex === -1) return null  // no waypoints to check
+
+      const waypointsSection = desc
+        .substring(viaIndex + 3)
+        .replace(/\(/g, '')
+        .replace(/\)/g, '')
+
+      const waypointGroups = waypointsSection
+        .split(/,\s*|\s+and\s+/)
+        .map(group => group.trim())
+        .filter(g => g.length > 2)
+
+      if (waypointGroups.length === 0) return null
+
+      // ── Every group must have at least one alternative present ──
+      // Uses allJourneyStations (includes passing-through stops)
+      return waypointGroups.every(group => {
+        const alternatives = group
+          .split(/\s+or\s+/)
+          .map(s => s.trim())
+          .filter(Boolean)
+
+        return alternatives.some(alt => journeyPassesThrough(alt))
+      })
+    }
+
+    // ── Check validatorInformation field ──
     if (fare.validatorInformation) {
       const validators = fare.validatorInformation
         .toLowerCase()
@@ -544,25 +639,28 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
         )
       )
 
-      if (validatorMatch) return true
+      if (validatorMatch) {
+        // ── Validator matched — also verify route description waypoints ──
+        // All waypoints must be present in the journey (passing through counts)
+        if (fare.routeDescription) {
+          const waypointsOk = checkRouteWaypoints(
+            fare.routeDescription.toLowerCase()
+          )
+          // null means no "via" in description — validator alone is sufficient
+          if (waypointsOk === null || waypointsOk === true) return true
+          // waypointsOk === false means route waypoints not all present
+          return false
+        }
+        return true
+      }
     }
 
-    // ── Also check routeDescription ──
+    // ── Check routeDescription waypoints ──
     if (fare.routeDescription) {
-      const desc = fare.routeDescription.toLowerCase()
-
-      const descStations = desc
-        .split(/\bvia\b|\bor\b|\band\b|\/|\(|\)|,/)
-        .map(s => s.trim())
-        .filter(s => s.length > 2)
-
-      const descMatch = descStations.some(descStation =>
-        normalisedStations.some(station =>
-          station.includes(descStation) || descStation.includes(station)
-        )
+      const waypointsOk = checkRouteWaypoints(
+        fare.routeDescription.toLowerCase()
       )
-
-      if (descMatch) return true
+      if (waypointsOk === true) return true
     }
 
     return false
@@ -1224,14 +1322,23 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 // ─────────────────────────────────────────────
 function isSameRoute(journeyA, journeyB) {
   if (journeyA.legs.length !== journeyB.legs.length) return false
+
   return journeyA.legs.every((legA, i) => {
     const legB = journeyB.legs[i]
+
     const lineA = legA.routeOptions?.[0]?.name || legA.mode?.name
     const lineB = legB.routeOptions?.[0]?.name || legB.mode?.name
 
-    //temp
-    console.log('Comparing legs:', lineA, '===', lineB, '?', lineA === lineB)
-    return lineA === lineB
+    const departureA = legA.departurePoint?.commonName || ''
+    const departureB = legB.departurePoint?.commonName || ''
+    const arrivalA = legA.arrivalPoint?.commonName || ''
+    const arrivalB = legB.arrivalPoint?.commonName || ''
+
+    return (
+      lineA === lineB &&
+      departureA === departureB &&
+      arrivalA === arrivalB
+    )
   })
 }
 
@@ -2136,7 +2243,7 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
 
           {/* RIGHT — Map */}
           {/* On narrow screens this appears below; on wide screens it fills remaining space */}
-          <div className="lg:w-2/5 h-[400px] lg:h-auto lg:min-h-[600px] rounded-xl overflow-hidden shadow-sm">
+          <div className="lg:w-2/5 h-[400px] lg:h-auto lg:min-h-[600px] rounded-xl overflow-hidden shadow-sm shrink -0">
             <JourneyMap journey={journey} />
           </div>
 

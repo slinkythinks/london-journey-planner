@@ -40,15 +40,41 @@ function getColour(leg) {
 
 // ── Parse TfL lineString (array of "lat,lng lat,lng ..." strings) ──
 function parseLineString(lineString) {
-  if (!lineString || !Array.isArray(lineString)) return []
-  return lineString.flatMap(segment => {
-    if (typeof segment !== 'string') return []
-    return segment.trim().split(' ').map(pair => {
-      const [lng, lat] = pair.split(',').map(Number)
-      if (isNaN(lat) || isNaN(lng)) return null
-      return [lat, lng]
-    }).filter(Boolean)
-  })
+  if (!lineString) return []
+
+  // ── TfL returns lineString as a JSON string of [[lat, lng], ...] pairs ──
+  if (typeof lineString === 'string') {
+    try {
+      const parsed = JSON.parse(lineString)
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map(pair => {
+            if (Array.isArray(pair) && pair.length >= 2) {
+              const [lat, lng] = pair
+              if (!isNaN(lat) && !isNaN(lng)) return [lat, lng]
+            }
+            return null
+          })
+          .filter(Boolean)
+      }
+    } catch (err) {
+      console.log('Failed to parse lineString:', err)
+    }
+  }
+
+  // ── Fallback for array format (just in case) ──
+  if (Array.isArray(lineString)) {
+    return lineString.flatMap(segment => {
+      if (typeof segment !== 'string') return []
+      return segment.trim().split(' ').map(pair => {
+        const [lng, lat] = pair.split(',').map(Number)
+        if (isNaN(lat) || isNaN(lng)) return null
+        return [lat, lng]
+      }).filter(Boolean)
+    })
+  }
+
+  return []
 }
 
 // ── Auto-fit map to bounds ──
@@ -62,31 +88,43 @@ function FitBounds({ bounds }) {
   return null
 }
 
-function ScrollZoomController() {
-  const map = useMap()
+// function ScrollZoomController() {
+//   const map = useMap()
 
-  useEffect(() => {
-    map.scrollWheelZoom.disable()
+//   useEffect(() => {
+//     map.scrollWheelZoom.disable()
 
-    const enableOnClick = () => map.scrollWheelZoom.enable()
-    const disableOnBlur = () => map.scrollWheelZoom.disable()
+//     const enableOnClick = () => map.scrollWheelZoom.enable()
+//     const disableOnBlur = () => map.scrollWheelZoom.disable()
 
-    map.on('click', enableOnClick)
-    map.getContainer().addEventListener('mouseleave', disableOnBlur)
+//     map.on('click', enableOnClick)
+//     map.getContainer().addEventListener('mouseleave', disableOnBlur)
 
-    return () => {
-      map.off('click', enableOnClick)
-      map.getContainer().removeEventListener('mouseleave', disableOnBlur)
-    }
-  }, [map])
+//     return () => {
+//       map.off('click', enableOnClick)
+//       map.getContainer().removeEventListener('mouseleave', disableOnBlur)
+//     }
+//   }, [map])
 
-  return null
-}
+//   return null
+// }
 
 function JourneyMap({ journey }) {
   if (!journey) return null
 
   const legs = journey.legs || []
+
+    // ── TEMP DEBUG ──
+    legs.forEach((leg, i) => {
+      console.log(`Leg ${i} (${leg.mode?.name}) path:`, {
+        hasPath: !!leg.path,
+        lineString: leg.path?.lineString,
+        lineStringType: typeof leg.path?.lineString,
+        isArray: Array.isArray(leg.path?.lineString),
+        firstElement: leg.path?.lineString?.[0],
+      })
+    })
+    // ── END TEMP DEBUG ──
 
   // ── Build segments for each leg ──
   const segments = legs.map(leg => {
@@ -149,7 +187,7 @@ function JourneyMap({ journey }) {
       zoom={12}
       className="w-full h-full rounded-xl"
       zoomControl={true}
-      scrollWheelZoom={false}
+      scrollWheelZoom={true}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -157,6 +195,9 @@ function JourneyMap({ journey }) {
       />
 
       <FitBounds bounds={bounds} />
+      
+      {/* ADD THIS BACK FOR SCROLL MAP ON CICK */}
+      {/* <ScrollZoomController /> */}
 
       {/* ── Route lines ── */}
       {segments.map((seg, i) => (
