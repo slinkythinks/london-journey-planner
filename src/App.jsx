@@ -6,6 +6,8 @@ import LiveDepartureBoard from './components/LiveDepartureBoard'
 import { planJourney, getFaresBetweenStops, reverseGeocode } from './api/tfl'
 import osiData from './data/osiPairs.json'
 import JourneyMap from './components/JourneyMap'
+import PlatformTipsSearch from './components/PlatformTipsSearch'
+import PlatformTipsResults from './components/PlatformTipsResults'
 
 import platformTipsData from './data/platformTips.json'
 import frontImg from './assets/1995_stock_front.png'
@@ -241,6 +243,7 @@ function getFareInfo(journey) {
 
   const firstFare = journey.fare?.fares?.[0]
   const crossedOutFare = journey.fare?.crossedOutFare || null
+  const requiresContactless = journeyRequiresContactless(journey)
 
   return {
     cost: formatFare(totalCost),
@@ -249,6 +252,7 @@ function getFareInfo(journey) {
     hasMismatch: !!crossedOutFare,
     lowZone: firstFare?.lowZone || null,
     highZone: firstFare?.highZone || null,
+    paymentMethod: requiresContactless ? 'CONTACTLESS' : 'OYSTER',
   }
 }
 
@@ -342,11 +346,11 @@ const ZONE1_STATIONS = [
   'aldgate', 'aldgate east', 'angel', 'baker street', 'bank',
   'barbican', 'blackfriars', 'bond street', 'cannon street',
   'chancery lane', 'charing cross', 'city thameslink',
-  'elephant & castle', 'embankment', 'euston', 'euston square',
+  'embankment', 'euston', 'euston square',
   'farringdon', 'fenchurch street', 'gloucester road',
   'goodge street', 'great portland street', 'green park',
   'high street kensington', 'holborn', 'hyde park corner',
-  'kennington', 'king\'s cross', 'kings cross', 'knightsbridge',
+  'king\'s cross', 'kings cross', 'knightsbridge',
   'lambeth north', 'lancaster gate', 'leicester square',
   'liverpool street', 'london bridge', 'mansion house',
   'marble arch', 'marylebone', 'monument', 'moorgate',
@@ -357,6 +361,112 @@ const ZONE1_STATIONS = [
   'tower hill', 'vauxhall', 'victoria', 'warren street',
   'waterloo', 'westminster',
 ]
+
+// ─────────────────────────────────────────────
+// HELPER — Stations where fares are contactless-only
+// These are typically outer London and National Rail
+// stations beyond the Oyster PAYG boundary
+// ─────────────────────────────────────────────
+const CONTACTLESS_ONLY_STATIONS = [
+  // ── National Rail outer stations ──
+  'reading',
+  'twyford',
+  'maidenhead',
+  'taplow',
+  'burnham',
+  'slough',
+  'iver',
+  'langley',
+  'shoeburyness',
+  'thorpe bay',
+  'southend east',
+  'southend central',
+  'westcliff',
+  'chalkwell',
+  'leigh-on-sea',
+  'benfleet',
+  'pitsea',
+  'basildon',
+  'laindon',
+  'west horndon',
+  'stanford-le-hope',
+  'east tilbury',
+  'tilbury town',
+  'grays',
+  'chafford hundred',
+  'ockendon',
+  'purfleet',
+  'rainham (london)',
+  'stansted airport',
+  'stansted mountfitchet',
+  'bishops stortford',
+  'sawbridgeworth',
+  'harlow mill',
+  'harlow town',
+  'roydon',
+  'witham',
+  'hatfield peverel',
+  'beaulieu park',
+  'chelmsford',
+  'ingatestone',
+  'billericay',
+  'wickford',
+  'rayleigh',
+  'hockley',
+  'rochford',
+  'southend airport',
+  'prittlewell',
+  'southend victoria',
+  'st albans city',
+  'harpenden',
+  'luton airport parkway',
+  'luton airport',
+  'luton',
+  'harlington',
+  'leagrave',
+  'Baldock',
+  'Hitchin',
+  'Knebworth',
+  'Letchworth Garden City',
+  'Stevenage',
+  'Watton-at-Stone',
+  'Welwyn North',
+  'Ashtead',
+  'Box Hill & Westhumble',
+  'Dorking (Main)',
+  'Dormans',
+  'East Grinstead',
+  'Hurst Green',
+  'Leatherhead',
+  'Lingfield',
+  'Oxted',
+  'Reigate',
+  'Woldingham'
+]
+
+// ─────────────────────────────────────────────
+// HELPER — Check if a journey involves any
+// contactless-only stations
+// ─────────────────────────────────────────────
+function journeyRequiresContactless(journey) {
+  if (!journey || !journey.legs) return false
+
+  const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
+  
+  return nonWalkingLegs.some(leg => {
+    const from = cleanStationName(
+      leg.departurePoint?.commonName || ''
+    ).toLowerCase()
+    const to = cleanStationName(
+      leg.arrivalPoint?.commonName || ''
+    ).toLowerCase()
+
+    return CONTACTLESS_ONLY_STATIONS.some(station =>
+      from.includes(station) || to.includes(station) ||
+      station.includes(from) || station.includes(to)
+    )
+  })
+}
 
 function journeyPassesThroughZone1(normalisedStations) {
   return normalisedStations.some(station =>
@@ -2166,7 +2276,7 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
             {/* Fare info */}
             <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
               <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-                💳 Oyster PAYG
+                💳 {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
               </span>
               {fareInfo ? (
                 <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -2312,34 +2422,34 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       {/* Fare section */}
       <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 flex items-center justify-between">
         <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-          💳 Oyster PAYG
+          💳 {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
         </span>
         {fareInfo ? (
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {fareInfo.lowZone && fareInfo.highZone && (
-            <span className="text-xs text-gray-400">
-              Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {fareInfo.lowZone && fareInfo.highZone && (
+              <span className="text-xs text-gray-400">
+                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
+              </span>
+            )}
+            {/* Main fare */}
+            <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
+              {fareInfo.cost}
             </span>
-          )}
-          {/* Main fare */}
-          <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
-            {fareInfo.cost}
+            {/* Crossed out fare if mismatch */}
+            {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
+              <span
+                title="Alternative fare calculation"
+                className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
+              >
+                {fareInfo.crossedOutCost}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs text-gray-400 italic">
+            Fare not available
           </span>
-          {/* Crossed out fare if mismatch */}
-          {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
-            <span
-              title="Alternative fare calculation"
-              className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
-            >
-              {fareInfo.crossedOutCost}
-            </span>
-          )}
-        </div>
-      ) : (
-        <span className="text-xs text-gray-400 italic">
-          Fare not available
-        </span>
-      )}
+        )}
       </div>
 
       {/* Pink reader reminder */}
@@ -3009,6 +3119,12 @@ function App() {
   const [extractedFares, setExtractedFares] = useState([])
   const [fareEndpointLabel, setFareEndpointLabel] = useState(null)
   const [liveDepData, setLiveDepData] = useState(null)
+  const [platformTipsSelection, setPlatformTipsSelection] = useState({
+  station: null,
+  line: null,
+  direction: null,
+  tips: [],
+  })
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -3613,6 +3729,11 @@ function App() {
                 }
               }}
             />
+            <PlatformTipsSearch
+              onSelection={(station, line, direction, tips) => {
+                setPlatformTipsSelection({ station, line, direction, tips })
+              }}
+            />
           </div>
 
           {/* RIGHT COLUMN — Results */}
@@ -3675,8 +3796,15 @@ function App() {
               </div>
             )}
 
+              {/* ── Platform tips results ── */}
+              {platformTipsSelection.station && !liveDepData && journeys.length === 0 && (
+                <PlatformTipsResults 
+                  selectedStation={platformTipsSelection.station}
+                />
+              )}
+
             {/* ── Empty state — only when neither board nor journeys ── */}
-            {!liveDepData && !loading && !error && journeys.length === 0 && (
+            {!liveDepData && !loading && !error && journeys.length === 0 && !platformTipsSelection.station && (
               <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
                 <p className="text-5xl mb-4">🚇</p>
                 <p className="text-lg font-medium">

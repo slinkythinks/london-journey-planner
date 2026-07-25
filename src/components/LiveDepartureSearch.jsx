@@ -145,10 +145,27 @@ function LiveDepartureSearch({ onDeparturesChange }) {
         )
       )
 
-      // ── Flatten and deduplicate ──
+      // ── First pass — group by vehicleId+platformName to find duplicates ──
+      const byVehiclePlatform = {}
+      allArrivals.flat().forEach(arr => {
+        const key = `${arr.vehicleId}-${arr.platformName}`
+        if (!byVehiclePlatform[key]) byVehiclePlatform[key] = []
+        byVehiclePlatform[key].push(arr)
+      })
+
+      // ── Second pass — resolve duplicates ──
+      // If same vehicle appears on same platform under multiple lineIds,
+      // keep Metropolitan if present, otherwise keep the first entry
+      const deduped = Object.values(byVehiclePlatform).map(group => {
+        if (group.length === 1) return group[0]
+        const metro = group.find(a => a.lineId === 'metropolitan')
+        return metro || group[0]
+      })
+
+      // ── Final dedup by vehicleId+lineId+destinationNaptanId (existing logic) ──
+      // Catches any remaining duplicates from fetching multiple child stops
       const seen = new Set()
-      const flat = allArrivals
-        .flat()
+      const flat = deduped
         .filter(arr => {
           const key = `${arr.vehicleId}-${arr.lineId}-${arr.destinationNaptanId}`
           if (seen.has(key)) return false
@@ -158,6 +175,13 @@ function LiveDepartureSearch({ onDeparturesChange }) {
         .sort((a, b) => a.timeToStation - b.timeToStation)
 
       console.log('Total arrivals found:', flat.length)
+      console.log('RAW ARRIVALS SAMPLE:', flat.slice(0, 5).map(a => ({
+        lineId: a.lineId,
+        lineName: a.lineName,
+        platformName: a.platformName,
+        destinationName: a.destinationName,
+        vehicleId: a.vehicleId,
+      })))
 
       if (flat.length === 0 && searched) {
         setError(null)
