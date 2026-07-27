@@ -8,44 +8,37 @@ import osiData from './data/osiPairs.json'
 import JourneyMap from './components/JourneyMap'
 import PlatformTipsSearch from './components/PlatformTipsSearch'
 import PlatformTipsResults from './components/PlatformTipsResults'
-
+import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
+
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
 import endImg from './assets/1995_stock_end.png'
-
 import victoriaFrontImg from './assets/2009_stock_front.png'
 import victoriaMiddleImg from './assets/2009_stock_middle.png'
 import victoriaEndImg from './assets/2009_stock_end.png'
-
 import elizabethFrontImg from './assets/345_front.png'
 import elizabethMiddleImg from './assets/345_middle.png'
 import elizabethEndImg from './assets/345_back.png'
-
 import sStockFrontImg from './assets/sstock_front.png'
 import sStockMiddleImg from './assets/sstock_middle.png'
 import sStockEndImg from './assets/sstock_back.png'
-
 import oldOverFrontImg from './assets/378_front.png'
 import oldOverMiddleImg from './assets/378_middle.png'
 import oldOverEndImg from './assets/378_end.png'
-
 import newOverFrontImg from './assets/710_front.png'
 import newOverMiddleImg from './assets/710_middle.png'
 import newOverEndImg from './assets/710_end.png'
-
 import piccFrontImg from './assets/picc_front.jpeg'
 import piccMiddleImg from './assets/picc_middle.jpeg'
 import piccEndImg from './assets/picc_end.jpeg'
-
 import busImg from './assets/bus.png'
 import superloopImg from './assets/superloop.png'
-
 import dlrImg from './assets/dlr.png'
-
 import southernElectroFront from './assets/southern377_front.png'
 import southernElectroMiddle from './assets/southern377_middle.png'
 import southernElectroEnd from './assets/southern377_end.png'
+import tramImg from './assets/tram.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -238,20 +231,31 @@ function findPinkReaderStation(journey, allExtractedFares) {
 // ─────────────────────────────────────────────
 function getFareInfo(journey) {
   const totalCost = journey.fare?.totalCost
-  // ── Treat 0 as a valid fare (free journey) ──
   if (totalCost === null || totalCost === undefined) return null
 
   const firstFare = journey.fare?.fares?.[0]
   const crossedOutFare = journey.fare?.crossedOutFare || null
   const requiresContactless = journeyRequiresContactless(journey)
 
+  // ── Only show zone if it's a valid positive integer ──
+  const lowZone = firstFare?.lowZone
+  const highZone = firstFare?.highZone
+  const validZone = (
+    lowZone != null &&
+    highZone != null &&
+    Number.isInteger(lowZone) &&
+    Number.isInteger(highZone) &&
+    lowZone >= 1 &&
+    highZone >= 1
+  )
+
   return {
     cost: formatFare(totalCost),
     rawCost: totalCost,
     crossedOutCost: crossedOutFare ? formatFare(crossedOutFare) : null,
     hasMismatch: !!crossedOutFare,
-    lowZone: firstFare?.lowZone || null,
-    highZone: firstFare?.highZone || null,
+    lowZone: validZone ? lowZone : null,
+    highZone: validZone ? highZone : null,
     paymentMethod: requiresContactless ? 'CONTACTLESS' : 'OYSTER',
   }
 }
@@ -369,79 +373,24 @@ const ZONE1_STATIONS = [
 // ─────────────────────────────────────────────
 const CONTACTLESS_ONLY_STATIONS = [
   // ── National Rail outer stations ──
-  'reading',
-  'twyford',
-  'maidenhead',
-  'taplow',
-  'burnham',
-  'slough',
-  'iver',
-  'langley',
-  'shoeburyness',
-  'thorpe bay',
-  'southend east',
-  'southend central',
-  'westcliff',
-  'chalkwell',
-  'leigh-on-sea',
-  'benfleet',
-  'pitsea',
-  'basildon',
-  'laindon',
-  'west horndon',
-  'stanford-le-hope',
-  'east tilbury',
-  'tilbury town',
-  'grays',
-  'chafford hundred',
-  'ockendon',
-  'purfleet',
-  'rainham (london)',
-  'stansted airport',
-  'stansted mountfitchet',
-  'bishops stortford',
-  'sawbridgeworth',
-  'harlow mill',
-  'harlow town',
-  'roydon',
-  'witham',
-  'hatfield peverel',
-  'beaulieu park',
-  'chelmsford',
-  'ingatestone',
-  'billericay',
-  'wickford',
-  'rayleigh',
-  'hockley',
-  'rochford',
-  'southend airport',
-  'prittlewell',
-  'southend victoria',
-  'st albans city',
-  'harpenden',
-  'luton airport parkway',
-  'luton airport',
-  'luton',
-  'harlington',
-  'leagrave',
-  'Baldock',
-  'Hitchin',
-  'Knebworth',
-  'Letchworth Garden City',
-  'Stevenage',
-  'Watton-at-Stone',
-  'Welwyn North',
-  'Ashtead',
-  'Box Hill & Westhumble',
-  'Dorking (Main)',
-  'Dormans',
-  'East Grinstead',
-  'Hurst Green',
-  'Leatherhead',
-  'Lingfield',
-  'Oxted',
+  'reading','twyford', 'henley-on-thames', 'shiplake', 'wargrave','maidenhead', 'marlow', 'bourne end', 'cookham', 'furze platt',
+  'taplow','burnham', 'slough', 'windsor & eton central','iver','langley',
+  'shoeburyness','thorpe bay','southend east','southend central','westcliff', 'chalkwell','leigh-on-sea','benfleet','pitsea',
+  'basildon','laindon','west horndon','stanford-le-hope','east tilbury','tilbury town','grays',
+  'stansted airport','stansted mountfitchet','bishops stortford','sawbridgeworth','harlow mill','harlow town','roydon','witham',
+  'hatfield peverel','beaulieu park','chelmsford','ingatestone','billericay','wickford','rayleigh','hockley','rochford','southend airport','prittlewell','southend victoria',
+  'st albans city','harpenden', 'luton airport parkway', 'luton airport','luton', 'harlington','leagrave',
+  'Baldock', 'Hitchin', 'Knebworth', 'Letchworth Garden City', 'Stevenage',
+  'Watton-at-Stone', 'Welwyn North', 'Welwyn Garden City', 'Hatfield', 'Potters Bar', 'Welham Green', 'Brookmans Park',
+  'Ashtead', 'Leatherhead', 'Box Hill & Westhumble','Dorking',
+  'Dormans','East Grinstead', 'Hurst Green','Lingfield', 'Oxted', 'Woldingham',
   'Reigate',
-  'Woldingham'
+  'Dunton Green', 'Sevenoaks', 'Bat & Ball', 'Otford', 'Shoreham', 'Eynsford',
+  'Kempton Park', 'Sunbury', 'Upper Halliford', 'Shepperton', 'Staines', 'Ashford (Surrey)', 'Egham', 'Virginia Water', 
+  'Wraysbury', 'Sunnymeads', 'Datchet', 'Windsor & Eton Riverside',
+  'Denham', 'Denham Golf Club', 'Gerrards Cross', 'Seer Green & Jordans', 'Beaconsfield', 'High Wycombe', 'Saunderton', 'Princes Risborough', 'Monks Risborough', 'Great Missenden', 'Little Kimble', 'Wendover', 'Aylesbury Vale Parkway', 'Aylesbury', 'Stoke Mandeville',
+  'Watford North', 'Garston (Herts)', 'Bricket Wood', 'How Wood (Herts)', 'Park Street', 'St Albans Abbey', 
+  'Kings Langley', 'Apsley', 'Hemel Hempstead', 'Berkhamsted', 'Tring', 'Cheddington', 'Leighton Buzzard', 'Bletchley'
 ]
 
 // ─────────────────────────────────────────────
@@ -901,6 +850,41 @@ function isPeakTime(isoString) {
 }
 
 // ─────────────────────────────────────────────
+// HELPER — Check if a through fare is valid
+// by verifying the origin-destination pair
+// exists in OSI data or is a direct connection
+// ─────────────────────────────────────────────
+function isThroughFareValid(fromStation, toStation, legs) {
+  const fromClean = cleanStationName(fromStation).toLowerCase()
+  const toClean = cleanStationName(toStation).toLowerCase()
+
+  // Check if this pair exists in OSI data
+  const isOSI = osiData.osiPairs.some(pair => {
+    const s1 = pair.station1.toLowerCase()
+    const s2 = pair.station2.toLowerCase()
+    return (
+      (fromClean.includes(s1) && toClean.includes(s2)) ||
+      (fromClean.includes(s2) && toClean.includes(s1))
+    )
+  })
+
+  if (isOSI) return true
+
+  // Check if there's a direct through-fare leg connecting them
+  // (no intermediate stations that would require separate charging)
+  const directLeg = legs.find(leg => {
+    const legFrom = cleanStationName(leg.departurePoint?.commonName || '').toLowerCase()
+    const legTo = cleanStationName(leg.arrivalPoint?.commonName || '').toLowerCase()
+    return (
+      (legFrom.includes(fromClean) && legTo.includes(toClean)) ||
+      (legFrom.includes(toClean) && legTo.includes(fromClean))
+    )
+  })
+
+  return !!directLeg
+}
+
+// ─────────────────────────────────────────────
 // HELPER — Calculate total fare for a journey
 // by grouping legs into fare segments
 // ─────────────────────────────────────────────
@@ -1283,6 +1267,69 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       const firstLeg = nonWalkingGroupLegs[0]
       const lastLeg = nonWalkingGroupLegs[nonWalkingGroupLegs.length - 1]
 
+      // ── Check if through fare is valid ──
+      // If origin→destination pair isn't in OSI and isn't a direct leg,
+      // break it into segments: origin→intermediate, intermediate→destination
+      const fromStationRaw = firstLeg?.departurePoint?.commonName || ''
+      const toStationRaw = lastLeg?.arrivalPoint?.commonName || ''
+      
+      if (!isThroughFareValid(fromStationRaw, toStationRaw, nonWalkingGroupLegs)) {
+        console.log('Through fare not valid for:', fromStationRaw, '→', toStationRaw)
+        console.log('Breaking into segments...')
+        
+        // Find intermediate station (last stop before the gap)
+        const intermediateStation = lastLeg?.departurePoint?.commonName || ''
+        
+        // Charge origin → intermediate
+        if (fromStationRaw !== intermediateStation) {
+          try {
+            const segmentFromNaptan = resolveNaptanFromName(
+              firstLeg?.departurePoint?.naptanId,
+              fromStationRaw,
+              firstLeg?.mode?.name
+            )
+            const segmentToNaptan = resolveNaptanFromName(
+              lastLeg?.departurePoint?.naptanId,
+              intermediateStation,
+              lastLeg?.mode?.name
+            )
+
+            if (segmentFromNaptan && segmentToNaptan) {
+              const segmentFaresData = await getFaresBetweenStops(
+                segmentFromNaptan,
+                segmentToNaptan,
+                firstLeg?.mode?.name,
+                lastLeg?.mode?.name
+              )
+
+              const segmentFare = getCorrectPAYGFare(
+                segmentFaresData,
+                [intermediateStation],
+                allExtractedFares,
+                groupLegs,
+                peak
+              )
+
+              if (segmentFare) {
+                console.log(`Segment fare ${cleanStationName(fromStation)} → ${cleanStationName(intermediateStation)}: ${formatFare(segmentFare)}`)
+                totalFare += segmentFare
+              } else {
+                console.log('No segment fare found')
+                return null
+              }
+            }
+          } catch (err) {
+            console.log('Segment fare lookup failed:', err)
+            return null
+          }
+        }
+        
+        // Intermediate → destination is free walking (skip)
+        console.log(`${cleanStationName(intermediateStation)} → ${cleanStationName(toStation)} is free walking`)
+        continue
+      }
+          
+
       // ── Check if this through fare group is a free Heathrow transfer ──
       const fromStation = cleanStationName(
         firstLeg?.departurePoint?.commonName || ''
@@ -1633,48 +1680,6 @@ function deduplicateJourneys(journeys) {
   })
 }
 
-// ─────────────────────────────────────────────
-// TfL LINE COLOURS
-// ─────────────────────────────────────────────
-const LINE_COLOURS = {
-  // ── Core Tube lines ──
-  'bakerloo':             '#B36305',
-  'central':              '#E32017',
-  'circle':               '#FFD300',
-  'district':             '#00782A',
-  'hammersmith-city':     '#F3A9BB',
-  'jubilee':              '#A0A5A9',
-  'metropolitan':         '#9B0056',
-  'northern':             '#000000',
-  'piccadilly':           '#003688',
-  'victoria':             '#0098D4',
-  'waterloo-city':        '#95CDBA',
-
-  // ── Elizabeth line ──
-  'elizabeth':            '#6950A1',
-  'elizabeth line':       '#6950A1',
-
-  // ── DLR ──
-  'dlr':                  '#00A4A7',
-
-  // ── London Overground — new named lines  ^1^  ^2^  ──
-  'lioness':              '#FDD008',  // Yellow — Euston to Watford Junction
-  'mildmay':              '#0270AD',  // Blue — Stratford to Richmond/Clapham Junction
-  'windrush':             '#EE2E24',  // Red — Highbury & Islington to Clapham Junction etc
-  'weaver':               '#7B2D8B',  // Maroon/Purple — Liverpool Street to Cheshunt etc
-  'suffragette':          '#5E9E3E',  // Green — Gospel Oak to Barking Riverside
-  'liberty':              '#6B6B6B',  // Grey — Romford to Upminster
-
-  // ── Fallback for old generic overground ID ──
-  'london-overground':    '#EE7C0E',  // Original orange — fallback only
-  'overground':           '#EE7C0E',
-
-  // ── Other modes ──
-  'tram':                 '#84B817',
-  'cable-car':            '#E21836',
-  'bus':                  '#E8251F',
-  'walking':              '#9CA3AF',
-}
 
 function getLineColour(lineName, mode) {
   if (!mode && !lineName) return '#6B7280'
@@ -2031,14 +2036,15 @@ function PlatformTip({ tip }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
+function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, showTip = false }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
   const isBus = leg.mode?.name === 'bus'
 
-  const lineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
+  const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
+  const lineName = rawLineName.replace(/^tramway\s*/i, '').trim() || 'Tram'
   const direction = leg.routeOptions?.[0]?.directions?.[0] || ''
   const departureTime = formatTime(leg.departureTime)
   const arrivalTime = formatTime(leg.arrivalTime)
@@ -2126,14 +2132,14 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
 
       {/* Two column layout — stations left, tip right */}
         <div className={`border-t border-gray-100 ${
-          showTip && (tip || showBusImage)
+          showTip && (tip || showBusImage || showTramImage)
             ? 'flex flex-col sm:flex-row'
             : 'flex'
         }`}>
 
           {/* LEFT — Departure, intermediate stops, arrival */}
           <div className={`flex flex-col ${
-            showTip && (tip || showBusImage)
+            showTip && (tip || showBusImage || showTramImage)
               ? 'w-full sm:w-1/4'
               : 'w-full'
           }`}>
@@ -2191,13 +2197,19 @@ function JourneyLeg({ leg, tip, showBusImage, isSuperloop, showTip = false }) {
     </div>
 
         {/* RIGHT — Platform tip or bus image (expanded view only) */}
-        {showTip && (tip || showBusImage) && (
+        {showTip && (tip || showBusImage || showTramImage) && (
           <div className="w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center">
             {showBusImage ? (
               <img
                 src={isSuperloop ? superloopImg : busImg}
                 alt={isSuperloop ? 'Superloop bus' : 'Bus'}
                 className="w-full max-w-[180px] object-contain"
+              />
+            ) : showTramImage ? (
+              <img
+                src={tramImg}
+                alt="Tram"
+                className="w-full max-w-[320px] object-contain"
               />
             ) : (
               <PlatformTip tip={tip} />
@@ -2322,6 +2334,7 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
               {journey.legs.map((leg, i) => {
                 const nextLeg = journey.legs[i + 1] || null
                 const isBusLeg = leg.mode?.name === 'bus'
+                const isTramLeg = leg.mode?.name === 'tram'
                 const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
                 const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
                 const tip = leg.mode?.name !== 'walking' && !isBusLeg
@@ -2334,6 +2347,7 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
                     leg={leg}
                     tip={tip}
                     showBusImage={isBusLeg}
+                    showTramImage={isTramLeg}
                     isSuperloop={isSuperloopLeg}
                     showTip={true}
                   />
@@ -3155,6 +3169,7 @@ function App() {
     setExtractedFares([])
     setFareEndpointLabel(null)
     setLiveDepData(null)
+    setPlatformTipsSelection({ station: null, line: null, direction: null, tips: [] })
 
     try {
       // Step 1 — get main journeys
@@ -3440,7 +3455,7 @@ function App() {
           const calculatedFare = await calculateJourneyFare(journey, journeyExtractedFares)
           const tflFare = journey.fare?.totalCost || null
 
-          if (calculatedFare) {
+          if (calculatedFare !== null && calculatedFare !== undefined) {
             const faresMatch = tflFare && tflFare === calculatedFare
             const faresMismatch = tflFare && tflFare !== calculatedFare
             const isWoolwichDLR = isWoolwichDLRJourney(journey)
@@ -3726,14 +3741,22 @@ function App() {
                   setJourneys([])
                   setCheapestFareInfo(null)
                   setCheapestGroupIndex(null)
+                  setPlatformTipsSelection({ station: null, line: null, direction: null, tips: [] })
                 }
               }}
             />
-            <PlatformTipsSearch
-              onSelection={(station, line, direction, tips) => {
-                setPlatformTipsSelection({ station, line, direction, tips })
-              }}
-            />
+            {!selectedJourney && (
+              <PlatformTipsSearch
+                onSelection={(station, line, direction, tips) => {
+                  setPlatformTipsSelection({ station, line, direction, tips })
+                  // ── Clear journey results and live departures when showing platform tips ──
+                  setJourneys([])
+                  setCheapestFareInfo(null)
+                  setCheapestGroupIndex(null)
+                  setLiveDepData(null)
+                }}
+              />
+            )}
           </div>
 
           {/* RIGHT COLUMN — Results */}

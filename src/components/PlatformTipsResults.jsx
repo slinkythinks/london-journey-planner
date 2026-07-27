@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import platformTipsData from '../data/platformTips.json'
+import { LINE_COLOURS } from '../data/lineColours'
 
 // ── HELPER — Clean up station names (same as App.jsx) ──
 function cleanStationName(name) {
@@ -40,6 +41,14 @@ function cleanStationName(name) {
   }
 
   return cleaned.trim()
+}
+
+// ── HELPER — Normalise station name for tips lookup ──
+// Collapses variants of the same physical location to one name
+function normaliseStationName(name) {
+  const cleaned = cleanStationName(name).toLowerCase()
+  if (cleaned.includes('hammersmith')) return 'hammersmith'
+  return cleaned
 }
 
 // ── Import all train images ──
@@ -166,6 +175,15 @@ const LINE_STOCK_IMAGES = {
   }
 }
 
+// ── Lines where background colour is light — needs dark text ──
+const LIGHT_COLOUR_LINES = new Set([
+  'circle',
+  'hammersmith-city',
+  'jubilee',
+  'lioness',
+  'waterloo-city',
+])
+
 // ── Get train image based on carriage position ──
 function getTrainImage(carriage, totalCarriages, lineId) {
   const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
@@ -174,6 +192,53 @@ function getTrainImage(carriage, totalCarriages, lineId) {
   if (carriage === 1) return stock.front
   if (carriage === totalCarriages) return stock.end
   return stock.middle
+}
+
+// ── Format line names for display ──
+function formatLineName(lineId) {
+  const lineId_lower = lineId.toLowerCase()
+
+  const formattedNames = {
+    'hammersmith-city': 'Hammersmith & City',
+    'bakerloo':         'Bakerloo',
+    'central':          'Central',
+    'circle':           'Circle',
+    'district':         'District',
+    'jubilee':          'Jubilee',
+    'metropolitan':     'Metropolitan',
+    'northern':         'Northern',
+    'piccadilly':       'Piccadilly',
+    'victoria':         'Victoria',
+    'waterloo-city':    'Waterloo & City',
+    'elizabeth':        'Elizabeth',
+    'dlr':              'DLR',
+    'lioness':          'Lioness',
+    'mildmay':          'Mildmay',
+    'windrush':         'Windrush',
+    'weaver':           'Weaver',
+    'suffragette':      'Suffragette',
+    'liberty':          'Liberty',
+    'overground':       'Overground',
+    'national-rail':    'National Rail',
+  }
+
+  return formattedNames[lineId_lower] || (lineId.charAt(0).toUpperCase() + lineId.slice(1))
+}
+
+// ── Extract direction from tip ID ──
+function getDirectionFromTipId(tipId) {
+  if (!tipId) return null
+  const id = tipId.toLowerCase()
+  const directionMatch = id.match(/(eb|wb|nb|sb)/i)
+  if (!directionMatch) return null
+  const direction = directionMatch[1].toLowerCase()
+  const directionMap = {
+    'eb': 'Eastbound',
+    'wb': 'Westbound',
+    'nb': 'Northbound',
+    'sb': 'Southbound',
+  }
+  return directionMap[direction] || null
 }
 
 function PlatformTipsResults({ selectedStation }) {
@@ -196,196 +261,266 @@ function PlatformTipsResults({ selectedStation }) {
     )
   }
 
-  // Get all lines at this station
-  const linesAtStation = useMemo(() => {
-    const cleanedStationName = cleanStationName(selectedStation.name).toLowerCase()
-    
-    const stationTips = platformTipsData.tips.filter(tip => {
-      const tipStation = cleanStationName(tip.alightAt).toLowerCase()
-      return tipStation === cleanedStationName
+  // ── Get all line groups at this station ──
+  const lineGroupsAtStation = useMemo(() => {
+    const normalisedStation = normaliseStationName(selectedStation.name)
+
+    const stationTips = platformTipsData.tips.filter(tip =>
+      normaliseStationName(tip.alightAt) === normalisedStation
+    )
+
+    const groupMap = new Map()
+    stationTips.forEach(tip => {
+      const lines = Array.isArray(tip.line) ? tip.line : [tip.line]
+      const key = [...lines].sort().join('|')
+      if (!groupMap.has(key)) groupMap.set(key, lines)
     })
 
-    return [...new Set(
-      stationTips.flatMap(tip => 
-        Array.isArray(tip.line) ? tip.line : [tip.line]
-      )
-    )]
+    return Array.from(groupMap.values())
   }, [selectedStation])
 
-  // Get directions for selected line
+  // ── Get directions for selected line group ──
   const directionsForLine = useMemo(() => {
     if (!selectedLine) return []
 
-    const cleanedStationName = cleanStationName(selectedStation.name).toLowerCase()
+    const normalisedStation = normaliseStationName(selectedStation.name)
 
     const stationTips = platformTipsData.tips.filter(tip => {
-      const tipStation = cleanStationName(tip.alightAt).toLowerCase()
-      const stationMatch = tipStation === cleanedStationName
-
-      const lineMatch = (() => {
-        if (Array.isArray(tip.line)) {
-          return tip.line.map(l => l.toLowerCase()).includes(selectedLine.toLowerCase())
-        }
-        return tip.line.toLowerCase() === selectedLine.toLowerCase()
-      })()
-
+      const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+      const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
+      const tipKey = [...tipLines].sort().join('|')
+      const lineMatch = tipKey === selectedLine
       return stationMatch && lineMatch
     })
 
-    return [...new Set(
-      stationTips.map(tip => tip.previousStop)
-    )]
+    // ── Euston Northern line special case ──
+    // Northbound has two separate branches — split by previousStop
+    const isEustonNorthern =
+      normalisedStation === 'euston' && selectedLine === 'northern'
+
+    if (isEustonNorthern) {
+      const groups = {}
+      stationTips.forEach(tip => {
+        const dirPrefix = getDirectionFromTipId(tip.id)
+        const prev = tip.previousStop?.toLowerCase() || ''
+
+        let groupKey
+        if (dirPrefix === 'Northbound' && prev.includes("king's cross")) {
+          groupKey = 'Northbound-Bank'
+        } else if (dirPrefix === 'Northbound' && prev.includes('warren street')) {
+          groupKey = 'Northbound-Charing'
+        } else if (dirPrefix === 'Southbound' && prev.includes('mornington')) {
+          groupKey = 'Southbound-Charing'
+        } else if (dirPrefix === 'Southbound' && prev.includes('camden town')) {
+          groupKey = 'Southbound-Bank'
+        } else {
+          groupKey = dirPrefix || 'no-direction'
+        }
+
+        if (!groups[groupKey]) groups[groupKey] = []
+        groups[groupKey].push(tip.previousStop)
+      })
+
+      const LABELS = {
+        'Northbound-Bank':   'Northbound (Bank branch)',
+        'Northbound-Charing':'Northbound (Charing Cross branch)',
+        'Southbound-Charing':'Southbound (Charing Cross branch)',
+        'Southbound-Bank':   'Southbound (Bank branch)',
+        'no-direction':      'ERROR',
+      }
+
+      return Object.keys(groups).map(key => ({
+        key,
+        directionPrefix: LABELS[key] || key,
+        previousStops: [...new Set(groups[key])],
+      }))
+    }
+
+    // ── Default grouping ──
+    const directionGroups = {}
+    stationTips.forEach(tip => {
+      const dirPrefix = getDirectionFromTipId(tip.id)
+      const groupKey = dirPrefix || 'no-direction'
+      if (!directionGroups[groupKey]) directionGroups[groupKey] = []
+      directionGroups[groupKey].push(tip.previousStop)
+    })
+
+    return Object.keys(directionGroups).map(key => ({
+      key,
+      directionPrefix: key === 'no-direction' ? null : key,
+      previousStops: [...new Set(directionGroups[key])],
+    }))
   }, [selectedLine, selectedStation])
 
-  // ── Auto-select line if only one available ──
+  // ── Auto-select line group if only one available ──
   useEffect(() => {
-    if (linesAtStation.length === 1 && !selectedLine) {
-      setSelectedLine(linesAtStation[0])
+    if (lineGroupsAtStation.length === 1 && !selectedLine) {
+      setSelectedLine([...lineGroupsAtStation[0]].sort().join('|'))
     }
-  }, [linesAtStation, selectedLine])
+  }, [lineGroupsAtStation, selectedLine])
 
-  // Auto-select direction if only one available
+  // ── Auto-select direction if only one available ──
   useEffect(() => {
     if (directionsForLine.length === 1 && !selectedDirection) {
-      setSelectedDirection(directionsForLine[0])
+      setSelectedDirection(directionsForLine[0].key)
     }
   }, [directionsForLine, selectedDirection])
 
-  // Get tips for selected line + direction
+  // ── Get tips for selected line + direction ──
   const tips = useMemo(() => {
     if (!selectedLine || !selectedDirection) return []
 
-    const cleanedStationName = cleanStationName(selectedStation.name).toLowerCase()
+    const normalisedStation = normaliseStationName(selectedStation.name)
+    const isEustonNorthern =
+      normalisedStation === 'euston' && selectedLine === 'northern'
 
     return platformTipsData.tips.filter(tip => {
-      const tipStation = cleanStationName(tip.alightAt).toLowerCase()
-      const stationMatch = tipStation === cleanedStationName
+      const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+      const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
+      const tipKey = [...tipLines].sort().join('|')
+      const lineMatch = tipKey === selectedLine
+      if (!stationMatch || !lineMatch) return false
 
-      const lineMatch = (() => {
-        if (Array.isArray(tip.line)) {
-          return tip.line.map(l => l.toLowerCase()).includes(selectedLine.toLowerCase())
+      const dirPrefix = getDirectionFromTipId(tip.id)
+      const prev = tip.previousStop?.toLowerCase() || ''
+
+      // ── Euston Northern line — match by branch key ──
+      if (isEustonNorthern) {
+        if (selectedDirection === 'Northbound-Bank') {
+          return dirPrefix === 'Northbound' && prev.includes("king's cross")
         }
-        return tip.line.toLowerCase() === selectedLine.toLowerCase()
-      })()
+        if (selectedDirection === 'Northbound-Charing') {
+          return dirPrefix === 'Northbound' && prev.includes('warren street')
+        }
+        // Southbound or anything else — match normally
+        return (dirPrefix || 'no-direction') === selectedDirection
+      }
 
-      const directionMatch = tip.previousStop.toLowerCase() === selectedDirection.toLowerCase()
-
-      return stationMatch && lineMatch && directionMatch
+      // ── Default matching ──
+      return (dirPrefix || 'no-direction') === selectedDirection
     })
   }, [selectedLine, selectedDirection, selectedStation])
 
-  // ── Get line colour ──
-  const getLineColour = (lineId) => {
-    const colours = {
-      'bakerloo': '#B36305',
-      'central': '#E32017',
-      'circle': '#FFD300',
-      'district': '#00782A',
-      'hammersmith-city': '#F3A9BB',
-      'jubilee': '#A0A5A9',
-      'metropolitan': '#9B0056',
-      'northern': '#000000',
-      'piccadilly': '#003688',
-      'victoria': '#0098D4',
-      'waterloo-city': '#95CDBA',
-      'elizabeth': '#6950A1',
-      'dlr': '#00A4A7',
-      'lioness': '#FDD008',
-      'mildmay': '#0270AD',
-      'windrush': '#EE2E24',
-      'weaver': '#7B2D8B',
-      'suffragette': '#5E9E3E',
-      'liberty': '#6B6B6B',
-      'overground': '#EE7C0E',
-    }
-    return colours[lineId?.toLowerCase()] || '#6B7280'
-  }
+  // ── Deduplicate tips ──
+  const uniqueTips = useMemo(() => {
+    if (tips.length === 0) return []
+    const seen = new Set()
+    return tips.filter(tip => {
+      const pos = Array.isArray(tip.position) ? tip.position[0] : tip.position
+      const connectingLine = tip.connection?.connectingLine || 'none'
+      const key = `${pos.carriage}-${pos.door}-${pos.side || 'any'}-${connectingLine}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [tips])
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Line Selection — Always visible */}
-      <div className="bg-white rounded-xl shadow-md overflow-hidden">
-        <div className="bg-purple-600 text-white px-4 py-3">
-          <p className="font-bold text-lg">
-            📍 {selectedStation.name}
-          </p>
-          <p className="text-purple-100 text-sm">Select a line</p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex flex-wrap gap-2">
-            {linesAtStation.map((line) => (
-              <button
-                key={line}
-                onClick={() => {
-                  setSelectedLine(line)
-                  setSelectedDirection(null)
-                }}
-                className={`px-3 py-2 rounded-lg font-medium text-sm transition-all ${
-                  selectedLine === line
-                    ? 'ring-2 ring-offset-2 ring-purple-600 text-white'
-                    : 'text-white hover:opacity-90'
-                }`}
-                style={{
-                  backgroundColor: getLineColour(line),
-                }}
-              >
-                {line.charAt(0).toUpperCase() + line.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Direction Selection */}
-      {selectedLine && directionsForLine.length > 0 && (
-        <div className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-            <p className="font-medium text-gray-700 text-sm">Previous stop:</p>
-          </div>
-
-          <div className="p-4 flex flex-col gap-2">
-            {directionsForLine.map((direction, i) => (
-              <button
-                key={i}
-                onClick={() => setSelectedDirection(direction)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
-                  selectedDirection === direction
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                ← From {direction}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Tips Display */}
-      {selectedLine && selectedDirection && tips.length > 0 && (
-        <div className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-            <p className="font-medium text-gray-700 text-sm">
-              {tips.length} tip{tips.length !== 1 ? 's' : ''} available
-            </p>
-          </div>
-
-          <div className="p-4 flex flex-col gap-4">
-            {tips.map((tip, i) => (
-              <PlatformTipDisplay key={tip.id} tip={tip} selectedLine={selectedLine} tips={tips} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* No tips message — only show if user has selected both line AND direction */}
-      {selectedLine && selectedDirection && tips.length === 0 && (
+      {lineGroupsAtStation.length === 0 ? (
         <div className="bg-white rounded-xl shadow-md p-8 text-center">
           <p className="text-gray-400 text-lg">
-            No platform tips available for this selection
+            No platform tips available for this station
           </p>
         </div>
+      ) : (
+        <>
+          {/* Line Selection */}
+          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="bg-purple-600 text-white px-4 py-3">
+              <p className="font-bold text-lg">📍 {selectedStation.name}</p>
+              <p className="text-purple-100 text-sm">Select a line</p>
+            </div>
+
+            <div className="p-4">
+              <div className="flex flex-wrap gap-2">
+                {lineGroupsAtStation.map((lines) => {
+                  const groupKey = [...lines].sort().join('|')
+                  const isSelected = selectedLine === groupKey
+
+                  return (
+                    <button
+                      key={groupKey}
+                      onClick={() => {
+                        setSelectedLine(groupKey)
+                        setSelectedDirection(null)
+                      }}
+                      className={`flex items-center gap-1 transition-all ${
+                        isSelected
+                          ? 'ring-2 ring-offset-2 ring-purple-600 rounded-lg'
+                          : 'hover:opacity-90'
+                      }`}
+                    >
+                      {lines.map((lineId) => (
+                        <span
+                          key={lineId}
+                          className="px-3 py-2 rounded-lg text-sm font-bold"
+                          style={{
+                            backgroundColor: LINE_COLOURS[lineId?.toLowerCase()] || '#6B7280',
+                            color: LIGHT_COLOUR_LINES.has(lineId?.toLowerCase())
+                              ? '#1a1a1a'
+                              : '#ffffff',
+                          }}
+                        >
+                          {formatLineName(lineId)}
+                        </span>
+                      ))}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Direction Selection */}
+          {selectedLine && directionsForLine.length > 0 && (
+            <div className="bg-white rounded-xl shadow-md overflow-hidden">
+              <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
+                <p className="font-medium text-gray-700 text-sm">Direction:</p>
+              </div>
+              <div className="p-4 flex flex-col gap-2">
+                {directionsForLine.map((dirGroup) => {
+                  const displayLabel = dirGroup.directionPrefix
+                    ? `${dirGroup.directionPrefix} - from ${dirGroup.previousStops.join(' / ')}`
+                    : `From ${dirGroup.previousStops.join(' / ')}`
+                  return (
+                    <button
+                      key={dirGroup.key}
+                      onClick={() => setSelectedDirection(dirGroup.key)}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
+                        selectedDirection === dirGroup.key
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      }`}
+                    >
+                      {displayLabel}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Tips Display */}
+          {selectedLine && selectedDirection && uniqueTips.length > 0 && (
+            <div className="flex flex-col gap-4 items-center lg:items-stretch">
+              {uniqueTips.map((tip, i) => (
+                <div key={`${tip.id}-${i}`} className="w-full max-w-2xl lg:max-w-none">
+                  <PlatformTipDisplay tip={tip} selectedLine={selectedLine} tips={uniqueTips} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* No tips message */}
+          {selectedLine && selectedDirection && uniqueTips.length === 0 && (
+            <div className="bg-white rounded-xl shadow-md p-8 text-center">
+              <p className="text-gray-400 text-lg">
+                No platform tips available for this selection
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -397,18 +532,17 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
 
   const { position, reason, connection } = tip
 
-  // ── Handle multiple positions (array) ──
   const isMultiple = Array.isArray(position)
   const positions = isMultiple ? position : [position]
   const isAny = !isMultiple && position.carriage === 'any'
 
-  // Get train image
   const firstPos = positions[0]
-  const trainImage = (isMultiple || isAny)
-    ? getTrainImage(2, firstPos.totalCarriages, selectedLine)
-    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, selectedLine)
+  const primaryLine = selectedLine.split('|')[0]
 
-  // Human readable labels
+  const trainImage = (isMultiple || isAny)
+    ? getTrainImage(2, firstPos.totalCarriages, primaryLine)
+    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, primaryLine)
+
   function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
     if (pos.carriage === 1) return 'Front carriage'
@@ -422,85 +556,73 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
     return pos.side === 'left' ? 'Left side' : 'Right side'
   }
 
-  // Format connecting line info
   const getConnectionLabel = () => {
     if (!connection) return null
-
     const connectingLine = connection.connectingLine
-    
+
     if (connectingLine === null || connectingLine === undefined) {
       return 'For any transfer or exit'
     }
 
     if (Array.isArray(connectingLine)) {
-      if (connectingLine.includes('exit')) {
-        return 'For exiting the station'
-      }
-      
-      // Format multiple lines with proper grammar
-      const formattedLines = connectingLine.map(l => 
-        l.charAt(0).toUpperCase() + l.slice(1)
-      )
-      
-      if (formattedLines.length === 1) {
-        return `For connecting to: ${formattedLines[0]} line`
-      } else if (formattedLines.length === 2) {
-        return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines`
-      } else {
+      const hasExit = connectingLine.some(l => l.toLowerCase() === 'exit')
+      const lineNames = connectingLine.filter(l => l.toLowerCase() !== 'exit')
+
+      if (lineNames.length === 0 && hasExit) return 'For exiting the station'
+
+      const formattedLines = lineNames.map(l => formatLineName(l))
+
+      if (lineNames.length > 0 && hasExit) {
+        if (formattedLines.length === 1)
+          return `For connecting to: ${formattedLines[0]} line or exiting the station`
+        if (formattedLines.length === 2)
+          return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines or exiting the station`
         const allButLast = formattedLines.slice(0, -1).join(', ')
-        const last = formattedLines[formattedLines.length - 1]
-        return `For connecting to: ${allButLast} or ${last} lines`
+        return `For connecting to: ${allButLast} or ${formattedLines[formattedLines.length - 1]} lines or exiting the station`
       }
+
+      if (formattedLines.length === 1) return `For connecting to: ${formattedLines[0]} line`
+      if (formattedLines.length === 2)
+        return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines`
+      const allButLast = formattedLines.slice(0, -1).join(', ')
+      return `For connecting to: ${allButLast} or ${formattedLines[formattedLines.length - 1]} lines`
     }
 
-    if (connectingLine.toLowerCase() === 'exit') {
-      return 'For exiting the station'
-    }
+    if (connectingLine.toLowerCase() === 'exit') return 'For exiting the station'
 
-    // Single line (not array)
-    const formattedLine = connectingLine.charAt(0).toUpperCase() + connectingLine.slice(1)
-    return `For connecting to: ${formattedLine} line`
+    return `For connecting to: ${formatLineName(connectingLine)} line`
   }
 
   const connectionLabel = getConnectionLabel()
 
-  // ── Check if there are other tips with specific connecting lines ──
-  const hasOtherSpecificTips = tips.some(t => 
-    t.id !== tip.id && t.connection?.connectingLine !== null && t.connection?.connectingLine !== undefined
+  const hasOtherSpecificTips = tips.some(t =>
+    t.id !== tip.id &&
+    t.connection?.connectingLine !== null &&
+    t.connection?.connectingLine !== undefined
   )
 
-  // ── Adjust label if this is a null tip and others have specific connections ──
   const displayLabel = connectionLabel === 'For any transfer or exit' && hasOtherSpecificTips
     ? 'For any other transfer or exit'
     : connectionLabel
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden">
-      {/* Responsive layout: side-by-side on wide, stacked on narrow */}
+    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
       <div className="flex flex-col lg:flex-row gap-4 p-4">
-        {/* LEFT — Text content (left-aligned) — 40% on wide, 100% on narrow */}
+
+        {/* LEFT — Text content */}
         <div className="flex-1 lg:w-2/5 flex flex-col gap-3">
-          {/* Connection context */}
           {displayLabel && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-              <p className="text-xs font-semibold text-blue-700">
-                {displayLabel}
-              </p>
+              <p className="text-xs font-semibold text-blue-700">{displayLabel}</p>
             </div>
           )}
 
-          {/* Best position heading */}
           <div>
-            <p className="text-xs font-bold text-gray-700 mb-2">
-              📍 Best position
-            </p>
+            <p className="text-xs font-bold text-gray-700 mb-2">📍 Best position</p>
 
-            {/* ── Single position ── */}
             {!isMultiple && !isAny && (
               <div className="text-left">
-                <p className="text-xs text-gray-600">
-                  {carriageLabel(positions[0])}
-                </p>
+                <p className="text-xs text-gray-600">{carriageLabel(positions[0])}</p>
                 <p className="text-xs text-gray-600">
                   Door {positions[0].door}
                   {sideLabel(positions[0]) ? ` · ${sideLabel(positions[0])}` : ''}
@@ -508,26 +630,18 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
               </div>
             )}
 
-            {/* ── Any carriage ── */}
             {!isMultiple && isAny && (
-              <p className="text-xs text-gray-600">
-                Any carriage
-              </p>
+              <p className="text-xs text-gray-600">Any carriage</p>
             )}
 
-            {/* ── Multiple positions ── */}
             {isMultiple && (
               <div className="flex flex-col gap-2">
                 {positions.map((pos, i) => (
-                  <div key={i} className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-left">
+                  <div key={`pos-${i}`} className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-left">
                     {pos.label && (
-                      <p className="text-xs font-semibold text-blue-600 mb-0.5">
-                        {pos.label}
-                      </p>
+                      <p className="text-xs font-semibold text-blue-600 mb-0.5">{pos.label}</p>
                     )}
-                    <p className="text-xs text-gray-600">
-                      {carriageLabel(pos)}
-                    </p>
+                    <p className="text-xs text-gray-600">{carriageLabel(pos)}</p>
                     <p className="text-xs text-gray-600">
                       Door {pos.door}
                       {sideLabel(pos) ? ` · ${sideLabel(pos)}` : ''}
@@ -538,15 +652,12 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
             )}
           </div>
 
-          {/* Reason */}
-          <p className="text-xs text-gray-400 leading-tight">
-            {reason}
-          </p>
+          <p className="text-xs text-gray-400 leading-tight">{reason}</p>
         </div>
 
-        {/* RIGHT — Train image — 60% on wide, 100% on narrow */}
+        {/* RIGHT — Train image */}
         {trainImage && (
-          <div className="flex items-center justify-center lg:w-3/5 shrink-0">
+          <div className="flex items-center justify-center lg:w-3/5 shrink-0 w-full">
             <img
               src={trainImage}
               alt="Train diagram"
@@ -554,6 +665,7 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
             />
           </div>
         )}
+
       </div>
     </div>
   )

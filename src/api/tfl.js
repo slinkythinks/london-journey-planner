@@ -117,6 +117,13 @@ export async function planJourney(from, to, timeOptions = {}) {
     'HUBHX4': ['940GZZLUHR4', '910GHTRWTE4'],
     'HUBHX5': ['940GZZLUHR5', '910GHTRWTM5'],
     'HUBHXC': ['940GZZLUHRC', '910GHTRWAPT'],
+    'HUBH13':       ['940GZZLUHRC', '910GHTRWAPT'],  // ← add
+    '940GZZLUHR4':  ['940GZZLUHR4', '910GHTRWTE4'],  // ← add
+    '940GZZLUHR5':  ['940GZZLUHR5', '910GHTRWTM5'],  // ← add
+    '940GZZLUHRC':  ['940GZZLUHRC', '910GHTRWAPT'],  // ← add
+    '910GHTRWTE4':  ['940GZZLUHR4', '910GHTRWTE4'],  // ← add
+    '910GHTRWTM5':  ['940GZZLUHR5', '910GHTRWTM5'],  // ← add
+    '910GHTRWAPT':  ['940GZZLUHRC', '910GHTRWAPT']  // ← add
   }
 
   const heathrowTargets = HEATHROW_HUB_BOTH_NAPTANS[to]
@@ -209,20 +216,161 @@ export async function getLineRouteSequence(lineId) {
 // STATION SEARCH — Used for the dropdown autocomplete
 // ─────────────────────────────────────────────
 export async function searchStations(query) {
-  // Search TfL stops including National Rail and bus
   const stopsResponse = await fetch(
     `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail,bus&app_key=${API_KEY}`
   )
   const stopsData = await stopsResponse.json()
 
-  // Deduplicate TfL stops
-  // Bus stops can share names with rail stations so deduplicate by id, not name
-  // Rail/tube stations are deduplicated by name as before
+  // ── Heathrow terminal override ──
+  // TfL returns inconsistent results for Heathrow terminals
+  // (bus stops, street addresses, wrong NaPTANs)
+  // Always use the correct rail station NaPTANs for consistency
+  // Journey planning does dual searches to both tube and NR anyway
+  const HEATHROW_TERMINALS = [
+    { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3', keyword: 'terminal 2' },
+    { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3', keyword: 'terminals 2' },
+    { id: 'HUBHX4', name: 'Heathrow Terminal 4', keyword: 'terminal 4' },
+    { id: 'HUBHX5', name: 'Heathrow Terminal 5', keyword: 'terminal 5' },
+  ]
+
+  const queryLower = query.toLowerCase()
+  const isHeathrowSearch = queryLower.includes('heathr')
+
+  if (isHeathrowSearch) {
+    // ── Find which terminals match the query ──
+    const matchingTerminals = (() => {
+      const queryHasTerminal = queryLower.includes('terminal')
+
+      if (!queryHasTerminal) {
+        return [
+          { id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' },
+          { id: '940GZZLUHR4', name: 'Heathrow Terminal 4' },
+          { id: '940GZZLUHR5', name: 'Heathrow Terminal 5' },
+        ]
+      }
+
+    // Specific terminal matches:
+    if (queryLower.includes('terminal 2') || queryLower.includes('terminals 2')) {
+      matched.push({ id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' })
+    }
+    if (queryLower.includes('terminal 4')) {
+      matched.push({ id: '940GZZLUHR4', name: 'Heathrow Terminal 4' })
+    }
+    if (queryLower.includes('terminal 5')) {
+      matched.push({ id: '940GZZLUHR5', name: 'Heathrow Terminal 5' })
+    }
+    if (matched.length === 0) {
+      return [
+        { id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' },
+        { id: '940GZZLUHR4', name: 'Heathrow Terminal 4' },
+        { id: '940GZZLUHR5', name: 'Heathrow Terminal 5' },
+      ]
+    }
+
+      // "heathrow terminal..." — show matching terminals
+      const matched = []
+      if (queryLower.includes('terminal 2') || queryLower.includes('terminals 2')) {
+        matched.push({ id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' })
+      }
+      if (queryLower.includes('terminal 4')) {
+        matched.push({ id: 'HUBHX4', name: 'Heathrow Terminal 4' })
+      }
+      if (queryLower.includes('terminal 5')) {
+        matched.push({ id: 'HUBHX5', name: 'Heathrow Terminal 5' })
+      }
+      // If nothing specific matched, show all
+      if (matched.length === 0) {
+        return [
+          { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' },
+          { id: 'HUBHX4', name: 'Heathrow Terminal 4' },
+          { id: 'HUBHX5', name: 'Heathrow Terminal 5' },
+        ]
+      }
+      return matched
+    })()
+
+    // ── Build Heathrow terminal entries ──
+    const heathrowEntries = matchingTerminals.map(t => ({
+      id: t.id,
+      name: t.name,
+      modes: ['tube', 'elizabeth-line', 'national-rail'],
+      isAddress: false,
+    }))
+
+    // ── Filter out any Heathrow-related results from TfL ──
+    // to avoid duplicates and inconsistent entries
+    const seenNames = new Set()
+    const seenIds = new Set()
+    const EXCLUDED_STOP_NAMES = [
+      'heathrow airport terminal 4',
+      'heathrow airport terminal 5',
+      'heathrow airport terminals 1-3',
+      'heathrow airport terminal 1',
+    ]
+
+    const nonHeathrowResults = (stopsData.matches || []).filter(station => {
+      const nameLower = station.name?.toLowerCase() || ''
+      if (nameLower.includes('heathrow')) return false
+      if (EXCLUDED_STOP_NAMES.includes(nameLower)) return false
+      if (seenIds.has(station.id)) return false
+      seenIds.add(station.id)
+      const isBusStop = station.modes?.includes('bus') &&
+        !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+      if (isBusStop) return true
+      if (seenNames.has(station.name)) return false
+      seenNames.add(station.name)
+      return true
+    })
+
+    // ── Address search ──
+    let addressResults = []
+    try {
+      const addressResponse = await fetch(
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=3&bbox=-0.6,51.2,0.4,51.8&lang=en`
+      )
+      if (addressResponse.ok) {
+        const addressData = await addressResponse.json()
+        addressResults = (addressData.features || [])
+          .filter(place => {
+            const [lon, lat] = place.geometry?.coordinates || []
+            // Exclude Heathrow area addresses — we have the terminals above
+            return lat && lon && lat > 51.2 && lat < 51.8 && lon > -0.6 && lon < 0.4
+          })
+          .filter(place => {
+            // Exclude addresses that mention Heathrow
+            const name = place.properties?.name || ''
+            return !name.toLowerCase().includes('heathrow')
+          })
+          .map(place => {
+            const [lon, lat] = place.geometry.coordinates
+            const props = place.properties
+            const nameParts = [
+              props.name,
+              props.street && props.housenumber
+                ? `${props.housenumber} ${props.street}`
+                : props.street,
+              props.district || props.suburb || props.city,
+              props.postcode,
+            ].filter(Boolean)
+            return {
+              id: `${lat.toFixed(6)},${lon.toFixed(6)}`,
+              name: nameParts.length > 0 ? [...new Set(nameParts)].join(', ') : query,
+              isAddress: true,
+            }
+          })
+      }
+    } catch (err) {
+      console.log('Address search unavailable:', err)
+    }
+
+    // ── Heathrow terminals first, then other results ──
+    return [...heathrowEntries, ...nonHeathrowResults, ...addressResults]
+  }
+
+  // ── Normal (non-Heathrow) search ──
   const seenNames = new Set()
   const seenIds = new Set()
 
-  // ── Heathrow entries to explicitly exclude ──
-  // These NaPTANs return no journey results and are duplicates
   const EXCLUDED_STOP_NAMES = [
     'heathrow airport terminal 4',
     'heathrow airport terminal 5',
@@ -231,28 +379,17 @@ export async function searchStations(query) {
   ]
 
   const stops = (stopsData.matches || []).filter(station => {
-    // Exclude specific unwanted Heathrow entries
     if (EXCLUDED_STOP_NAMES.includes(station.name?.toLowerCase())) return false
-
-    // Always deduplicate by id first
     if (seenIds.has(station.id)) return false
     seenIds.add(station.id)
-
-    // For bus stops — allow multiple stops with same name
-    // (e.g. "Oxford Street" has many bus stops)
-    // but limit to avoid flooding the list
     const isBusStop = station.modes?.includes('bus') &&
       !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-
     if (isBusStop) return true
-
-    // For rail/tube — deduplicate by name
     if (seenNames.has(station.name)) return false
     seenNames.add(station.name)
     return true
   })
 
-  // Address search via Photon (OpenStreetMap/Komoot) — free, no API key, CORS friendly
   let addressResults = []
   try {
     const addressResponse = await fetch(
@@ -263,16 +400,11 @@ export async function searchStations(query) {
       addressResults = (addressData.features || [])
         .filter(place => {
           const [lon, lat] = place.geometry?.coordinates || []
-          return (
-            lat && lon &&
-            lat > 51.2 && lat < 51.8 &&
-            lon > -0.6 && lon < 0.4
-          )
+          return lat && lon && lat > 51.2 && lat < 51.8 && lon > -0.6 && lon < 0.4
         })
         .map(place => {
           const [lon, lat] = place.geometry.coordinates
           const props = place.properties
-          // Build a clean display name from available fields
           const nameParts = [
             props.name,
             props.street && props.housenumber
@@ -281,14 +413,9 @@ export async function searchStations(query) {
             props.district || props.suburb || props.city,
             props.postcode,
           ].filter(Boolean)
-
-          const name = nameParts.length > 0
-            ? [...new Set(nameParts)].join(', ')
-            : query
-
           return {
             id: `${lat.toFixed(6)},${lon.toFixed(6)}`,
-            name,
+            name: nameParts.length > 0 ? [...new Set(nameParts)].join(', ') : query,
             isAddress: true,
           }
         })

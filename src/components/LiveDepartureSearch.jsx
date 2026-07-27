@@ -1,29 +1,9 @@
 import { useState, useEffect } from 'react'
 import { searchStations } from '../api/tfl'
+import { cleanStationName, formatTime, cleanPlatformName } from './departureUtils'
 
 const API_KEY = import.meta.env.VITE_TFL_API_KEY
 const BASE_URL = 'https://api.tfl.gov.uk'
-
-function cleanStationName(name) {
-  if (!name) return ''
-  return name
-    .replace(/ Underground Station$/i, '')
-    .replace(/ Rail Station$/i, '')
-    .replace(/ DLR Station$/i, '')
-    .replace(/ Overground Station$/i, '')
-    .replace(/ Elizabeth Line Station$/i, '')
-    .replace(/ Tram Stop$/i, '')
-    .replace(/ Bus Station$/i, '')
-    .replace(/ Ferry Terminal$/i, '')
-    .replace(/ Station$/i, '')
-    .trim()
-}
-
-function formatTime(isoString) {
-  if (!isoString) return ''
-  const date = new Date(isoString)
-  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-}
 
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value)
@@ -66,15 +46,6 @@ async function resolveToChildStops(stationId) {
     console.log('Could not resolve child stops:', err)
     return [stationId]
   }
-}
-
-// ── Clean up platform name for display as column header ──
-function cleanPlatformName(platformName) {
-  if (!platformName) return 'Unknown'
-  return platformName
-    .replace(/^platform\s*/i, '')
-    .replace(/\s+platform$/i, '')
-    .trim()
 }
 
 function LiveDepartureSearch({ onDeparturesChange }) {
@@ -258,4 +229,3 @@ function LiveDepartureSearch({ onDeparturesChange }) {
 }
 
 export default LiveDepartureSearch
-export { cleanPlatformName, cleanStationName, formatTime }
