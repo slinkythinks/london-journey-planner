@@ -51,6 +51,21 @@ function normaliseStationName(name) {
   return cleaned
 }
 
+// ── Stations where separate single-line tips should be merged into
+// a combined line group button, because they share the same platform
+// and have identical positioning regardless of which line you arrive on.
+// Key is normalised station name, value is an array of line sets to merge.
+// Each entry in the array is a set of lineIds that should appear together.
+const MERGED_LINE_GROUPS = {
+  'high street kensington': [
+    ['district', 'circle'],  // northbound platform shared
+  ],
+  // Add future stations here, e.g.:
+  // 'some other station': [
+  //   ['circle', 'district'],
+  // ],
+}
+
 // ── Import all train images ──
 import frontImg from '../assets/1995_stock_front.png'
 import middleImg from '../assets/1995_stock_middle.png'
@@ -276,6 +291,25 @@ function PlatformTipsResults({ selectedStation }) {
       if (!groupMap.has(key)) groupMap.set(key, lines)
     })
 
+    // ── Apply merged line group whitelist ──
+    // If this station has entries in MERGED_LINE_GROUPS, collapse
+    // individual single-line groups into the combined group
+    const mergeRules = MERGED_LINE_GROUPS[normalisedStation] || []
+
+    mergeRules.forEach(linesToMerge => {
+      const mergedKey = [...linesToMerge].sort().join('|')
+
+      // Check if all individual lines exist as separate groups
+      const allExist = linesToMerge.every(lineId => groupMap.has(lineId))
+
+      if (allExist) {
+        // Add the merged group
+        groupMap.set(mergedKey, linesToMerge)
+        // Remove the individual single-line entries
+        linesToMerge.forEach(lineId => groupMap.delete(lineId))
+      }
+    })
+
     return Array.from(groupMap.values())
   }, [selectedStation])
 
@@ -284,17 +318,23 @@ function PlatformTipsResults({ selectedStation }) {
     if (!selectedLine) return []
 
     const normalisedStation = normaliseStationName(selectedStation.name)
+    const selectedLineIds = selectedLine.split('|')
 
     const stationTips = platformTipsData.tips.filter(tip => {
       const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+
       const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
       const tipKey = [...tipLines].sort().join('|')
-      const lineMatch = tipKey === selectedLine
+
+      // ── Match exact key OR any individual line in the selected group ──
+      const lineMatch =
+        tipKey === selectedLine ||
+        tipLines.some(l => selectedLineIds.includes(l))
+
       return stationMatch && lineMatch
     })
 
     // ── Euston Northern line special case ──
-    // Northbound has two separate branches — split by previousStop
     const isEustonNorthern =
       normalisedStation === 'euston' && selectedLine === 'northern'
 
@@ -322,11 +362,11 @@ function PlatformTipsResults({ selectedStation }) {
       })
 
       const LABELS = {
-        'Northbound-Bank':   'Northbound (Bank branch)',
-        'Northbound-Charing':'Northbound (Charing Cross branch)',
-        'Southbound-Charing':'Southbound (Charing Cross branch)',
-        'Southbound-Bank':   'Southbound (Bank branch)',
-        'no-direction':      'ERROR',
+        'Northbound-Bank':    'Northbound (Bank branch)',
+        'Northbound-Charing': 'Northbound (Charing Cross branch)',
+        'Southbound-Charing': 'Southbound (Charing Cross branch)',
+        'Southbound-Bank':    'Southbound (Bank branch)',
+        'no-direction':       'ERROR',
       }
 
       return Object.keys(groups).map(key => ({
@@ -374,17 +414,26 @@ function PlatformTipsResults({ selectedStation }) {
     const isEustonNorthern =
       normalisedStation === 'euston' && selectedLine === 'northern'
 
+    // ── Selected line IDs — handles both single and merged groups ──
+    const selectedLineIds = selectedLine.split('|')
+
     return platformTipsData.tips.filter(tip => {
       const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+      if (!stationMatch) return false
+
+      // ── Line matching — tip must belong to at least one selected line ──
       const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
       const tipKey = [...tipLines].sort().join('|')
-      const lineMatch = tipKey === selectedLine
-      if (!stationMatch || !lineMatch) return false
+
+      const lineMatch =
+        tipKey === selectedLine ||
+        tipLines.some(l => selectedLineIds.includes(l))
+
+      if (!lineMatch) return false
 
       const dirPrefix = getDirectionFromTipId(tip.id)
       const prev = tip.previousStop?.toLowerCase() || ''
 
-      // ── Euston Northern line — match by branch key ──
       if (isEustonNorthern) {
         if (selectedDirection === 'Northbound-Bank') {
           return dirPrefix === 'Northbound' && prev.includes("king's cross")
@@ -392,11 +441,9 @@ function PlatformTipsResults({ selectedStation }) {
         if (selectedDirection === 'Northbound-Charing') {
           return dirPrefix === 'Northbound' && prev.includes('warren street')
         }
-        // Southbound or anything else — match normally
         return (dirPrefix || 'no-direction') === selectedDirection
       }
 
-      // ── Default matching ──
       return (dirPrefix || 'no-direction') === selectedDirection
     })
   }, [selectedLine, selectedDirection, selectedStation])

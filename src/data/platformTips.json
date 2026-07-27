@@ -2451,7 +2451,7 @@
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Towards middle of train - go up stairs for exit. If your train terminates here, use C1 D1 or C3 D2 - platform dependent."
+      "reason": "Towards middle of train - go up stairs for exit."
     },
     {
       "id": "hsk-cd-nb2",
