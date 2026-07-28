@@ -56,6 +56,185 @@ function LinePill({ lineId }) {
 
 // ── Platform carveouts ──
 const PLATFORM_CARVEOUTS = {
+  'Goldhawk Road': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  "Shepherd's Bush Market": [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  'Wood Lane': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  'Latimer Road': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  'Ladbroke Grove': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  'Westbourne Park': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Royal Oak': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  'Great Portland Street': [
+    {
+      lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Euston Square': [
+    {
+      lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  "King's Cross & St Pancras International": [
+    {
+      lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Farringdon': [
+    {
+      lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
   'Barbican': [
     {
       lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
@@ -86,6 +265,374 @@ const PLATFORM_CARVEOUTS = {
       ],
     },
   ],
+  'Liverpool Street': [
+  {
+    lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
+    platforms: [
+      {
+        platformName: 'Eastbound - Platform 1',
+        columnLabel: 'Platform 1 — Eastbound',
+      },
+      {
+        platformName: 'Westbound - Platform 2',
+        columnLabel: 'Platform 2 — Westbound',
+      },
+    ],
+  },
+  ],
+
+
+
+
+
+
+
+
+
+
+  'South Kensington': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Sloane Square': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Victoria': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 - Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2 ',
+          columnLabel: 'Platform 2 - Eastbound',
+        },
+      ],
+    },
+  ],
+  "St. James's Park": [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Westminster': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Embankment': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Temple': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Blackfriars': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Mansion House': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 3',
+          columnLabel: 'Platform 3 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Cannon Street': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Monument': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Tower Hill': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 3',
+          columnLabel: 'Platform 3 — Eastbound',
+        },
+      ],
+    },
+  ],
+
+
+
+
+
+
+
+
+
+
+
+
+
+  'Aldgate East': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Whitechapel': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Eastbound - Platform 1',
+          columnLabel: 'Platform 1 — Eastbound',
+        },
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+      ],
+    },
+  ],
+  'Stepney Green': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Mile End': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 2',
+          columnLabel: 'Platform 2 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 3',
+          columnLabel: 'Platform 3 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Bow Road': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Bromley-by-Bow': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'West Ham': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Plaistow': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'Upton Park': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ],
+  'East Ham': [
+    {
+      lineIds: ['district', 'hammersmith-city'],
+      platforms: [
+        {
+          platformName: 'Westbound - Platform 1',
+          columnLabel: 'Platform 1 — Westbound',
+        },
+        {
+          platformName: 'Eastbound - Platform 2',
+          columnLabel: 'Platform 2 — Eastbound',
+        },
+      ],
+    },
+  ]
 }
 
 function LiveDepartureBoard({ data }) {
@@ -192,7 +739,7 @@ function LiveDepartureBoard({ data }) {
       {/* ── Carveout groups ── */}
       {carveoutGroups.map((group, i) => (
         <div key={`carveout-${i}`} className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="bg-gray-100 border-b border-gray-200 px-4 py-3">
+          <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
             <div className="flex flex-wrap gap-2">
               {group.lineIds.map(id => (
                 <LinePill key={id} lineId={id} />
@@ -226,7 +773,7 @@ function LiveDepartureBoard({ data }) {
       {/* ── Default per-line groups ── */}
       {defaultGroups.map(({ lineName, lineId, platforms }, i) => (
         <div key={`line-${i}`} className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="bg-gray-100 border-b border-gray-200 px-4 py-3">
+          <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
             <div className="flex flex-wrap gap-2">
               <LinePill lineId={lineId || lineName} />
             </div>

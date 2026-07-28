@@ -599,6 +599,58 @@
     },
 
 
+    {
+      "id": "lizcanwharf-eb1",
+      "line": "elizabeth",
+      "previousStop": "Whitechapel",
+      "alightAt": "Canary Wharf",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": [{
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": null
+      },
+       {
+        "carriage": 9,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": null
+      }],
+      "reason": "Both sets of escalators up lead to the same ticket hall for exit or any interchange."
+    },
+    {
+      "id": "lizcanwharf-wb1",
+      "line": "elizabeth",
+      "previousStop": "Custom House",
+      "alightAt": "Canary Wharf",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": [{
+        "carriage": 1,
+        "door": 3,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": null
+      },
+       {
+        "carriage": 9,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": null
+      }],
+      "reason": "Both sets of escalators up lead to the same ticket hall for exit or any interchange."
+    },
+
+
 
     
 
@@ -1699,7 +1751,7 @@
     },
 
     {
-      "id": "bank-cen-eb",
+      "id": "bank-cen-eb1",
       "line": "central",
       "previousStop": "St. Paul's",
       "alightAt": "Bank",
@@ -1716,7 +1768,7 @@
       "reason": "Middle of train - follow signs"
     },
     {
-      "id": "bank-cen-wb",
+      "id": "bank-cen-wb1",
       "line": "central",
       "previousStop": "Liverpool Street",
       "alightAt": "Bank",
@@ -1780,8 +1832,57 @@
 
 
 
+    {
+      "id": "metbakerst-sb-jubbak",
+      "line": "metropolitan",
+      "previousStop": "Finchley Road",
+      "alightAt": "Baker Street",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": ["bakerloo", "jubilee"]
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": null
+      },
+      "reason": "Down stairs for passageway to Bakerloo or Jubilee line platforms"
+    },
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
 
 
 
