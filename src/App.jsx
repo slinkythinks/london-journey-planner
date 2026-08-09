@@ -8,6 +8,7 @@ import osiData from './data/osiPairs.json'
 import JourneyMap from './components/JourneyMap'
 import PlatformTipsSearch from './components/PlatformTipsSearch'
 import PlatformTipsResults from './components/PlatformTipsResults'
+import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
 
@@ -1992,9 +1993,12 @@ function PlatformTip({ tip }) {
 
         {/* ── Any carriage ── */}
         {!isMultiple && isAny && (
-          <p className="text-xs text-gray-600">
-            Any carriage
-          </p>
+          <div className="text-left">
+            <p className="text-xs text-gray-600">Any carriage</p>
+            {sideLabel(firstPos) && (
+              <p className="text-xs text-gray-600">{sideLabel(firstPos)}</p>
+            )}
+          </div>
         )}
 
         {/* ── Multiple positions ── */}
@@ -3139,6 +3143,8 @@ function App() {
   direction: null,
   tips: [],
   })
+  const [activeTab, setActiveTab] = useState('journey')
+  const [journeyMapState, setJourneyMapState] = useState(null)
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -3575,6 +3581,9 @@ function App() {
 
       setJourneys(grouped)
 
+      // ── Collapse map when results arrive ──
+      setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
+
       // Step 6 — get reference cost from default fare
       const defaultFare = allExtractedFares.find(f =>
         f.routeDescription?.toLowerCase().includes('default') &&
@@ -3709,9 +3718,10 @@ function App() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gray-100 p-4 md:p-6">
+    return (
+    <div className="min-h-screen bg-gray-100">
 
+      {/* ── Expanded journey overlay — sits above everything ── */}
       {selectedJourney && (
         <ExpandedJourney
           journey={selectedJourney.journey}
@@ -3721,52 +3731,155 @@ function App() {
         />
       )}
 
-      <div className="max-w-7xl mx-auto">
+      {/* ── Desktop top tabs — only visible on lg+ ── */}
+      <div className="hidden lg:block bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex items-stretch gap-1 h-14">
 
-        <h1 className="text-4xl font-bold text-center text-blue-800 mb-8">
-          🚇 London Journey Planner
-        </h1>
+            {/* App title */}
+            <span className="text-lg font-bold text-blue-800 mr-6 flex items-center">
+              🚇 London Journey Planner
+            </span>
 
+            {/* Tab buttons */}
+            {[
+              { id: 'journey',    label: '🗺️ Journey Planner' },
+              { id: 'departures', label: '🕐 Live Departures' },
+              { id: 'tips',       label: '📍 Platform Tips' },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-5 text-base font-semibold border-b-2 transition-colors self-stretch flex items-end pb-3 ${
+                  activeTab === tab.id
+                    ? 'border-blue-600 text-blue-700 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Main content area ── */}
+      {/* pb-20 on mobile to clear the bottom tab bar ── */}
+      <div className="max-w-7xl mx-auto p-4 md:p-6 pb-24 lg:pb-6">
+
+        {/* ── Mobile page title — only on small screens ── */}
+        <div className="lg:hidden mb-4">
+          <h1 className="text-2xl font-bold text-blue-800">
+            {activeTab === 'journey'    && '🗺️ Journey Planner'}
+            {activeTab === 'departures' && '🕐 Live Departures'}
+            {activeTab === 'tips'       && '📍 Platform Tips'}
+          </h1>
+        </div>
+
+        {/* ── Journey Planner tab ── */}
+        {activeTab === 'journey' && (
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
 
+          {/* LEFT — Search */}
           <div className="flex flex-col gap-6">
             <JourneySearch
               onSearch={handleSearch}
               isExpanded={!!selectedJourney}
+              onMapStateChange={setJourneyMapState}
             />
-            <LiveDepartureSearch
-              onDeparturesChange={(data) => {
-                setLiveDepData(data)
-                if (data) {
-                  setJourneys([])
-                  setCheapestFareInfo(null)
-                  setCheapestGroupIndex(null)
-                  setPlatformTipsSelection({ station: null, line: null, direction: null, tips: [] })
-                }
-              }}
-            />
-            {!selectedJourney && (
-              <PlatformTipsSearch
-                onSelection={(station, line, direction, tips) => {
-                  setPlatformTipsSelection({ station, line, direction, tips })
-                  // ── Clear journey results and live departures when showing platform tips ──
-                  setJourneys([])
-                  setCheapestFareInfo(null)
-                  setCheapestGroupIndex(null)
-                  setLiveDepData(null)
-                }}
-              />
-            )}
           </div>
 
-          {/* RIGHT COLUMN — Results */}
+          {/* RIGHT — Map (when open) or Results */}
           <div className="flex flex-col gap-6">
+
+            {/* ── Desktop map — shown in right panel when map is toggled ── */}
+            {journeyMapState?.showMap !== undefined && journeyMapState?.showMap !== null && (
+              <div className="hidden lg:block bg-white rounded-xl shadow-md overflow-hidden">
+
+                {/* ── Header — always visible, acts as toggle when collapsed ── */}
+                <div
+                  onClick={() =>
+                    setJourneyMapState(prev => prev ? { ...prev, showMap: !prev.showMap } : prev)
+                  }
+                  className="w-full px-4 py-3 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-semibold text-gray-700">
+                      🗺️ Map selector - Click on the map to set locations
+                    </span>
+                    {/* ── Show set locations as pills when collapsed ── */}
+                    {!journeyMapState.showMap && (
+                      <div className="flex items-center gap-2">
+                        {journeyMapState.fromCoords && (
+                          <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                            ● From set
+                          </span>
+                        )}
+                        {journeyMapState.toCoords && (
+                          <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
+                            ● To set
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {/* ── From/To buttons — only shown when expanded ── */}
+                    {journeyMapState.showMap && (
+                      <div className="flex gap-2" onClick={e => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => journeyMapState.onSetMode('from')}
+                          className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors ${
+                            journeyMapState.selectingMode === 'from'
+                              ? 'bg-green-500 text-white'
+                              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                          }`}
+                        >
+                          📍 Set From
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => journeyMapState.onSetMode('to')}
+                          className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-colors ${
+                            journeyMapState.selectingMode === 'to'
+                              ? 'bg-red-500 text-white'
+                              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                          }`}
+                        >
+                          📍 Set To
+                        </button>
+                      </div>
+                    )}
+
+                    {/* ── Chevron ── */}
+                    <span className={`text-gray-400 text-sm transition-transform duration-200 ${
+                      journeyMapState.showMap ? 'rotate-180' : ''
+                    }`}>
+                      ▼
+                    </span>
+                  </div>
+                </div>
+
+                {/* ── Map — only rendered when expanded ── */}
+                {journeyMapState.showMap && (
+                  <MapSelector
+                    fromCoords={journeyMapState.fromCoords}
+                    toCoords={journeyMapState.toCoords}
+                    onMapClick={journeyMapState.onMapClick}
+                    onSetMode={journeyMapState.onSetMode}
+                    selectingMode={journeyMapState.selectingMode}
+                    hideControls
+                  />
+                )}
+
+              </div>
+            )}
 
             {loading && (
               <div className="text-center mt-8">
-                <p className="text-gray-500 text-lg animate-pulse">
-                  Finding journeys... ⏳
-                </p>
+                <p className="text-gray-500 text-lg animate-pulse">Finding journeys... ⏳</p>
               </div>
             )}
 
@@ -3776,13 +3889,7 @@ function App() {
               </div>
             )}
 
-            {/* ── Live departure board — shown instead of journeys ── */}
-            {liveDepData && !loading && (
-              <LiveDepartureBoard data={liveDepData} />
-            )}
-
-            {/* ── Journey results — only shown when no live dep board ── */}
-            {!liveDepData && journeys.length > 0 && (
+            {journeys.length > 0 && (
               <div className="flex flex-col gap-4">
                 <p className="text-gray-500 text-sm text-center">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
@@ -3790,58 +3897,134 @@ function App() {
                   {cheapestFareInfo ? ' · 💰 cheaper fares available' : ''}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-
-                  {journeys.map((group, i) => {
-                    const groupIsCheapest = cheapestGroupIndex !== null && i === cheapestGroupIndex
-                    return (
-                      <JourneyGroup
-                        key={i}
-                        journeys={group}
-                        groupIndex={i}
-                        isCheapest={false}
-                        isAlsoCheapest={groupIsCheapest}
-                        extractedFares={extractedFares}
-                        onSelect={(journey, index) =>
-                          setSelectedJourney({ journey, index })
-                        }
-                      />
-                    )
-                  })}
-
+                  {journeys.map((group, i) => (
+                    <JourneyGroup
+                      key={i}
+                      journeys={group}
+                      groupIndex={i}
+                      isCheapest={false}
+                      isAlsoCheapest={cheapestGroupIndex !== null && i === cheapestGroupIndex}
+                      extractedFares={extractedFares}
+                      onSelect={(journey, index) => {
+                        setSelectedJourney({ journey, index })
+                        setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
+                      }}
+                    />
+                  ))}
                   {cheapestFareInfo && cheapestFareInfo.length > 0 && (
                     <CheapestFareCard
                       fares={cheapestFareInfo}
                       fareEndpointLabel={fareEndpointLabel}
                     />
                   )}
-
                 </div>
               </div>
             )}
 
-              {/* ── Platform tips results ── */}
-              {platformTipsSelection.station && !liveDepData && journeys.length === 0 && (
-                <PlatformTipsResults 
-                  selectedStation={platformTipsSelection.station}
-                />
-              )}
-
-            {/* ── Empty state — only when neither board nor journeys ── */}
-            {!liveDepData && !loading && !error && journeys.length === 0 && !platformTipsSelection.station && (
+            {!loading && !error && journeys.length === 0 && !journeyMapState?.showMap && (
               <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
-                <p className="text-5xl mb-4">🚇</p>
-                <p className="text-lg font-medium">
-                  Your journey options will appear here
-                </p>
-                <p className="text-sm mt-2">
-                  Search for a journey to get started!
-                </p>
+                <p className="text-5xl mb-4">🗺️</p>
+                <p className="text-lg font-medium">Your journey options will appear here</p>
+                <p className="text-sm mt-2">Search for a journey to get started!</p>
               </div>
             )}
 
           </div>
         </div>
+      )}
+
+        {/* ── Live Departures tab ── */}
+        {activeTab === 'departures' && (
+          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+
+            {/* LEFT — Search */}
+            <div className="flex flex-col gap-6">
+              <LiveDepartureSearch
+                onDeparturesChange={(data) => setLiveDepData(data)}
+              />
+            </div>
+
+            {/* RIGHT — Board */}
+            <div className="flex flex-col gap-6">
+              {liveDepData ? (
+                <LiveDepartureBoard data={liveDepData} />
+              ) : (
+                <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
+                  <p className="text-5xl mb-4">🕐</p>
+                  <p className="text-lg font-medium">Live departures will appear here</p>
+                  <p className="text-sm mt-2">Search for a station to get started!</p>
+                </div>
+              )}
+            </div>
+
+          </div>
+        )}
+
+        {/* ── Platform Tips tab ── */}
+        {activeTab === 'tips' && (
+          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+
+            {/* LEFT — Search */}
+            <div className="flex flex-col gap-6">
+              <PlatformTipsSearch
+                onSelection={(station) => {
+                  setPlatformTipsSelection({ station, line: null, direction: null, tips: [] })
+                }}
+              />
+            </div>
+
+            {/* RIGHT — Results */}
+            <div className="flex flex-col gap-6">
+              {platformTipsSelection.station ? (
+                <PlatformTipsResults
+                  selectedStation={platformTipsSelection.station}
+                />
+              ) : (
+                <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
+                  <p className="text-5xl mb-4">📍</p>
+                  <p className="text-lg font-medium">Platform tips will appear here</p>
+                  <p className="text-sm mt-2">Search for a station to get started!</p>
+                </div>
+              )}
+            </div>
+
+          </div>
+        )}
+
       </div>
+
+      {/* ── Mobile bottom tab bar — only visible below lg ── */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-40">
+        <div className="grid grid-cols-3 h-16">
+          {[
+            { id: 'journey',    icon: '🗺️', label: 'Journey' },
+            { id: 'departures', icon: '🕐', label: 'Departures' },
+            { id: 'tips',       icon: '📍', label: 'Platform Tips' },
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                activeTab === tab.id
+                  ? 'text-blue-600'
+                  : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              <span className="text-xl leading-none">{tab.icon}</span>
+              <span className={`text-xs font-medium ${
+                activeTab === tab.id ? 'text-blue-600' : 'text-gray-400'
+              }`}>
+                {tab.label}
+              </span>
+              {/* Active indicator dot */}
+              {activeTab === tab.id && (
+                <div className="w-1 h-1 rounded-full bg-blue-600 mt-0.5" />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Analytics />
     </div>
   )

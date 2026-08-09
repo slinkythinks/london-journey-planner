@@ -9,17 +9,25 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
 
-function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMode }) {
+function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMode, hideControls = false }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const fromMarkerRef = useRef(null)
   const toMarkerRef = useRef(null)
-  const selectingModeRef = useRef(selectingMode)
 
-  // Keep ref in sync with prop
+  // ── Keep both callback refs in sync with latest props ──
+  // Leaflet's click handler is registered once on mount and would
+  // otherwise capture stale closures
+  const selectingModeRef = useRef(selectingMode)
+  const onMapClickRef = useRef(onMapClick)
+
   useEffect(() => {
     selectingModeRef.current = selectingMode
   }, [selectingMode])
+
+  useEffect(() => {
+    onMapClickRef.current = onMapClick
+  }, [onMapClick])
 
   useEffect(() => {
     if (mapInstanceRef.current) return
@@ -30,11 +38,18 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
       attribution: '© OpenStreetMap contributors'
     }).addTo(mapInstanceRef.current)
 
-    // Use ref so always has latest selectingMode
     mapInstanceRef.current.on('click', (e) => {
       const { lat, lng } = e.latlng
-      onMapClick(lat, lng, selectingModeRef.current)
+      onMapClickRef.current(lat, lng, selectingModeRef.current)
     })
+
+    // ── Cleanup — remove map when component unmounts ──
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove()
+        mapInstanceRef.current = null
+      }
+    }
   }, [])
 
   // Update from marker
@@ -81,41 +96,44 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Mode selector */}
-      <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-lg">
-        <button
-          type="button"
-          onClick={() => onSetMode('from')}
-          className={`text-xs font-medium py-1.5 rounded-md transition-colors ${
-            selectingMode === 'from'
-              ? 'bg-green-500 text-white shadow'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          📍 Set From
-        </button>
-        <button
-          type="button"
-          onClick={() => onSetMode('to')}
-          className={`text-xs font-medium py-1.5 rounded-md transition-colors ${
-            selectingMode === 'to'
-              ? 'bg-red-500 text-white shadow'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          📍 Set To
-        </button>
-      </div>
-      <p className="text-xs text-gray-400 text-center">
-        {selectingMode === 'from'
-          ? '🟢 Click map to set departure point'
-          : '🔴 Click map to set destination'
-        }
-      </p>
+      {!hideControls && (
+        <>
+          <div className="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-lg">
+            <button
+              type="button"
+              onClick={() => onSetMode('from')}
+              className={`text-xs font-medium py-1.5 rounded-md transition-colors ${
+                selectingMode === 'from'
+                  ? 'bg-green-500 text-white shadow'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              📍 Set From
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetMode('to')}
+              className={`text-xs font-medium py-1.5 rounded-md transition-colors ${
+                selectingMode === 'to'
+                  ? 'bg-red-500 text-white shadow'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              📍 Set To
+            </button>
+          </div>
+          <p className="text-xs text-gray-400 text-center">
+            {selectingMode === 'from'
+              ? '🟢 Click map to set departure point'
+              : '🔴 Click map to set destination'
+            }
+          </p>
+        </>
+      )}
       <div
         ref={mapRef}
         className="w-full rounded-lg overflow-hidden border border-gray-200"
-        style={{ height: '200px' }}
+        style={{ height: hideControls ? '500px' : '400px' }}
       />
     </div>
   )

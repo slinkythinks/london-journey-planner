@@ -1976,6 +1976,23 @@
       "previousStop": "Barons Court",
       "alightAt": "Hammersmith (Dist&Picc Line)",
       "connection": {
+        "type": "interchange",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Cross-platform connection to all westbound Piccadilly line trains."
+    },
+    {
+      "id": "ham-dist-wb2",
+      "line": "district",
+      "previousStop": "Barons Court",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
         "type": "exit",
         "connectingLine": "exit"
       },
@@ -1986,6 +2003,40 @@
         "side": "right"
       },
       "reason": "Up stairs for main Hammersmith Broadway exit, upper bus station or interchange to Circle or Hammersmith & City lines"
+    },
+    {
+      "id": "ham-dist-eb3",
+      "line": "district",
+      "previousStop": "Ravenscourt Park",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "exit"
+      },
+      "position": {
+        "carriage": 5,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Up stairs for main Hammersmith Broadway exit, upper bus station or interchange to Circle or Hammersmith & City lines"
+    },
+    {
+      "id": "ham-dist-eb4",
+      "line": "district",
+      "previousStop": "Ravenscourt Park",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Cross-platform connection to all eastbound Piccadilly line trains."
     },
 
 
@@ -2580,13 +2631,23 @@
         "type": "exit",
         "connectingLine": null
       },
-      "position": {
+      "position": [
+      {
         "carriage": 4,
         "door": 1,
         "totalCarriages": 7,
-        "side": "left"
+        "side": "left",
+        "label": null
       },
-      "reason": "Towards middle of train - go up stairs for exit. There are also stairs by C5 D3 which lead to the same place."
+      {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left",
+        "label": null
+      }
+    ],
+      "reason": "Towards middle of train - go up either set of stairs for exit. "
     },
 
     {
@@ -3271,6 +3332,23 @@
     },
 
     {
+      "id": "hammpicc-wb2",
+      "line": "piccadilly",
+      "previousStop": "Barons Court",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "district"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 6,
+        "side": "left"
+      },
+      "reason": "Cross-platform interchange to all westbound District line trains."
+    },
+    {
       "id": "hammpicc-wb1",
       "line": "piccadilly",
       "previousStop": "Barons Court",
@@ -3286,6 +3364,40 @@
         "side": "left"
       },
       "reason": "Towards front of train - go up stairs for exit. Cross-platform interchange with westbound District line."
+    },
+    {
+      "id": "ham-dist-eb1",
+      "line": "piccadilly",
+      "previousStop": "Acton Town",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "district"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Cross-platform connection to all eastbound District line trains."
+    },
+    {
+      "id": "ham-dist-eb2",
+      "line": "piccadilly",
+      "previousStop": "Turnham Green",
+      "alightAt": "Hammersmith (Dist&Picc Line)",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "district"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Cross-platform connection to all eastbound District line trains."
     },
 
     {

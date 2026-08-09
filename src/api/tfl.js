@@ -216,191 +216,76 @@ export async function getLineRouteSequence(lineId) {
 // STATION SEARCH — Used for the dropdown autocomplete
 // ─────────────────────────────────────────────
 export async function searchStations(query) {
+
+  // ── Local scoring function ──
+  function scoreStationName(name, q) {
+    if (!name || !q) return 0
+    const nameLower = name
+      .replace(/ Underground Station$/i, '')
+      .replace(/ Rail Station$/i, '')
+      .replace(/ DLR Station$/i, '')
+      .replace(/ Overground Station$/i, '')
+      .replace(/ Elizabeth Line Station$/i, '')
+      .replace(/ Tram Stop$/i, '')
+      .replace(/ Bus Station$/i, '')
+      .replace(/ Station$/i, '')
+      .toLowerCase()
+      .trim()
+    const qLower = q.toLowerCase().trim()
+
+    if (nameLower === qLower) return 5
+    if (nameLower.startsWith(qLower)) return 4
+    const firstWord = nameLower.split(/\s+/)[0]
+    if (firstWord.startsWith(qLower)) return 3
+    const words = nameLower.split(/\s+/)
+    if (words.some(w => w.startsWith(qLower))) return 2
+    if (nameLower.includes(qLower)) return 1
+    return 0
+  }
+
+  // ── Sort helper — applied to all non-Heathrow station results ──
+  function sortStops(stops, q) {
+    return stops
+      .map(s => ({ station: s, score: scoreStationName(s.name, q) }))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score
+        const aIsBus = a.station.modes?.includes('bus') &&
+          !a.station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+        const bIsBus = b.station.modes?.includes('bus') &&
+          !b.station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+        if (aIsBus && !bIsBus) return 1
+        if (!aIsBus && bIsBus) return -1
+        return (a.station.name || '').localeCompare(b.station.name || '')
+      })
+      .map(s => s.station)
+  }
+
   const stopsResponse = await fetch(
-    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail,bus&app_key=${API_KEY}`
+    `${BASE_URL}/StopPoint/Search/${encodeURIComponent(query)}?modes=tube,elizabeth-line,overground,dlr,national-rail,bus,tram&app_key=${API_KEY}`
   )
   const stopsData = await stopsResponse.json()
-
-  // ── Heathrow terminal override ──
-  // TfL returns inconsistent results for Heathrow terminals
-  // (bus stops, street addresses, wrong NaPTANs)
-  // Always use the correct rail station NaPTANs for consistency
-  // Journey planning does dual searches to both tube and NR anyway
-  const HEATHROW_TERMINALS = [
-    { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3', keyword: 'terminal 2' },
-    { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3', keyword: 'terminals 2' },
-    { id: 'HUBHX4', name: 'Heathrow Terminal 4', keyword: 'terminal 4' },
-    { id: 'HUBHX5', name: 'Heathrow Terminal 5', keyword: 'terminal 5' },
-  ]
 
   const queryLower = query.toLowerCase()
   const isHeathrowSearch = queryLower.includes('heathr')
 
-  if (isHeathrowSearch) {
-    // ── Find which terminals match the query ──
-    const matchingTerminals = (() => {
-      const queryHasTerminal = queryLower.includes('terminal')
-
-      if (!queryHasTerminal) {
-        return [
-          { id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' },
-          { id: '940GZZLUHR4', name: 'Heathrow Terminal 4' },
-          { id: '940GZZLUHR5', name: 'Heathrow Terminal 5' },
-        ]
-      }
-
-    // Specific terminal matches:
-    if (queryLower.includes('terminal 2') || queryLower.includes('terminals 2')) {
-      matched.push({ id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' })
-    }
-    if (queryLower.includes('terminal 4')) {
-      matched.push({ id: '940GZZLUHR4', name: 'Heathrow Terminal 4' })
-    }
-    if (queryLower.includes('terminal 5')) {
-      matched.push({ id: '940GZZLUHR5', name: 'Heathrow Terminal 5' })
-    }
-    if (matched.length === 0) {
-      return [
-        { id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' },
-        { id: '940GZZLUHR4', name: 'Heathrow Terminal 4' },
-        { id: '940GZZLUHR5', name: 'Heathrow Terminal 5' },
-      ]
-    }
-
-      // "heathrow terminal..." — show matching terminals
-      const matched = []
-      if (queryLower.includes('terminal 2') || queryLower.includes('terminals 2')) {
-        matched.push({ id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' })
-      }
-      if (queryLower.includes('terminal 4')) {
-        matched.push({ id: 'HUBHX4', name: 'Heathrow Terminal 4' })
-      }
-      if (queryLower.includes('terminal 5')) {
-        matched.push({ id: 'HUBHX5', name: 'Heathrow Terminal 5' })
-      }
-      // If nothing specific matched, show all
-      if (matched.length === 0) {
-        return [
-          { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' },
-          { id: 'HUBHX4', name: 'Heathrow Terminal 4' },
-          { id: 'HUBHX5', name: 'Heathrow Terminal 5' },
-        ]
-      }
-      return matched
-    })()
-
-    // ── Build Heathrow terminal entries ──
-    const heathrowEntries = matchingTerminals.map(t => ({
-      id: t.id,
-      name: t.name,
-      modes: ['tube', 'elizabeth-line', 'national-rail'],
-      isAddress: false,
-    }))
-
-    // ── Filter out any Heathrow-related results from TfL ──
-    // to avoid duplicates and inconsistent entries
-    const seenNames = new Set()
-    const seenIds = new Set()
-    const EXCLUDED_STOP_NAMES = [
-      'heathrow airport terminal 4',
-      'heathrow airport terminal 5',
-      'heathrow airport terminals 1-3',
-      'heathrow airport terminal 1',
-    ]
-
-    const nonHeathrowResults = (stopsData.matches || []).filter(station => {
-      const nameLower = station.name?.toLowerCase() || ''
-      if (nameLower.includes('heathrow')) return false
-      if (EXCLUDED_STOP_NAMES.includes(nameLower)) return false
-      if (seenIds.has(station.id)) return false
-      seenIds.add(station.id)
-      const isBusStop = station.modes?.includes('bus') &&
-        !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-      if (isBusStop) return true
-      if (seenNames.has(station.name)) return false
-      seenNames.add(station.name)
-      return true
-    })
-
-    // ── Address search ──
-    let addressResults = []
+  // ── Address search — shared by both paths ──
+  async function fetchAddressResults(excludeHeathrow = false) {
     try {
       const addressResponse = await fetch(
         `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=3&bbox=-0.6,51.2,0.4,51.8&lang=en`
       )
-      if (addressResponse.ok) {
-        const addressData = await addressResponse.json()
-        addressResults = (addressData.features || [])
-          .filter(place => {
-            const [lon, lat] = place.geometry?.coordinates || []
-            // Exclude Heathrow area addresses — we have the terminals above
-            return lat && lon && lat > 51.2 && lat < 51.8 && lon > -0.6 && lon < 0.4
-          })
-          .filter(place => {
-            // Exclude addresses that mention Heathrow
-            const name = place.properties?.name || ''
-            return !name.toLowerCase().includes('heathrow')
-          })
-          .map(place => {
-            const [lon, lat] = place.geometry.coordinates
-            const props = place.properties
-            const nameParts = [
-              props.name,
-              props.street && props.housenumber
-                ? `${props.housenumber} ${props.street}`
-                : props.street,
-              props.district || props.suburb || props.city,
-              props.postcode,
-            ].filter(Boolean)
-            return {
-              id: `${lat.toFixed(6)},${lon.toFixed(6)}`,
-              name: nameParts.length > 0 ? [...new Set(nameParts)].join(', ') : query,
-              isAddress: true,
-            }
-          })
-      }
-    } catch (err) {
-      console.log('Address search unavailable:', err)
-    }
-
-    // ── Heathrow terminals first, then other results ──
-    return [...heathrowEntries, ...nonHeathrowResults, ...addressResults]
-  }
-
-  // ── Normal (non-Heathrow) search ──
-  const seenNames = new Set()
-  const seenIds = new Set()
-
-  const EXCLUDED_STOP_NAMES = [
-    'heathrow airport terminal 4',
-    'heathrow airport terminal 5',
-    'heathrow airport terminals 1-3',
-    'heathrow airport terminal 1',
-  ]
-
-  const stops = (stopsData.matches || []).filter(station => {
-    if (EXCLUDED_STOP_NAMES.includes(station.name?.toLowerCase())) return false
-    if (seenIds.has(station.id)) return false
-    seenIds.add(station.id)
-    const isBusStop = station.modes?.includes('bus') &&
-      !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-    if (isBusStop) return true
-    if (seenNames.has(station.name)) return false
-    seenNames.add(station.name)
-    return true
-  })
-
-  let addressResults = []
-  try {
-    const addressResponse = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=3&bbox=-0.6,51.2,0.4,51.8&lang=en`
-    )
-    if (addressResponse.ok) {
+      if (!addressResponse.ok) return []
       const addressData = await addressResponse.json()
-      addressResults = (addressData.features || [])
+      return (addressData.features || [])
         .filter(place => {
           const [lon, lat] = place.geometry?.coordinates || []
-          return lat && lon && lat > 51.2 && lat < 51.8 && lon > -0.6 && lon < 0.4
+          if (!lat || !lon) return false
+          if (lat < 51.2 || lat > 51.8 || lon < -0.6 || lon > 0.4) return false
+          if (excludeHeathrow) {
+            const name = place.properties?.name || ''
+            if (name.toLowerCase().includes('heathrow')) return false
+          }
+          return true
         })
         .map(place => {
           const [lon, lat] = place.geometry.coordinates
@@ -419,12 +304,116 @@ export async function searchStations(query) {
             isAddress: true,
           }
         })
+    } catch (err) {
+      console.log('Address search unavailable:', err)
+      return []
     }
-  } catch (err) {
-    console.log('Address search unavailable:', err)
   }
 
-  return [...stops, ...addressResults]
+  // ─────────────────────────────────────────────
+  // HEATHROW PATH
+  // ─────────────────────────────────────────────
+  if (isHeathrowSearch) {
+    const matchingTerminals = (() => {
+      const queryHasTerminal = queryLower.includes('terminal')
+
+      if (!queryHasTerminal) {
+        return [
+          { id: 'HUBH13',      name: 'Heathrow Terminals 2 & 3' },
+          { id: '940GZZLUHR4', name: 'Heathrow Terminal 4' },
+          { id: '940GZZLUHR5', name: 'Heathrow Terminal 5' },
+        ]
+      }
+
+      const matched = []
+      if (queryLower.includes('terminal 2') || queryLower.includes('terminals 2')) {
+        matched.push({ id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' })
+      }
+      if (queryLower.includes('terminal 4')) {
+        matched.push({ id: 'HUBHX4', name: 'Heathrow Terminal 4' })
+      }
+      if (queryLower.includes('terminal 5')) {
+        matched.push({ id: 'HUBHX5', name: 'Heathrow Terminal 5' })
+      }
+      if (matched.length === 0) {
+        return [
+          { id: 'HUBHXC', name: 'Heathrow Terminals 2 & 3' },
+          { id: 'HUBHX4', name: 'Heathrow Terminal 4' },
+          { id: 'HUBHX5', name: 'Heathrow Terminal 5' },
+        ]
+      }
+      return matched
+    })()
+
+    const heathrowEntries = matchingTerminals.map(t => ({
+      id: t.id,
+      name: t.name,
+      modes: ['tube', 'elizabeth-line', 'national-rail'],
+      isAddress: false,
+    }))
+
+    const EXCLUDED_STOP_NAMES = [
+      'heathrow airport terminal 4',
+      'heathrow airport terminal 5',
+      'heathrow airport terminals 1-3',
+      'heathrow airport terminal 1',
+    ]
+
+    const seenNames = new Set()
+    const seenIds = new Set()
+
+    const nonHeathrowResults = (stopsData.matches || []).filter(station => {
+      const nameLower = station.name?.toLowerCase() || ''
+      if (nameLower.includes('heathrow')) return false
+      if (EXCLUDED_STOP_NAMES.includes(nameLower)) return false
+      if (seenIds.has(station.id)) return false
+      seenIds.add(station.id)
+      const isBusStop = station.modes?.includes('bus') &&
+        !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+      if (isBusStop) return true
+      if (seenNames.has(station.name)) return false
+      seenNames.add(station.name)
+      return true
+    })
+
+    const addressResults = await fetchAddressResults(true)
+
+    // ── Heathrow terminals always first, then sorted non-Heathrow results ──
+    return [
+      ...heathrowEntries,
+      ...sortStops(nonHeathrowResults, query),
+      ...addressResults,
+    ]
+  }
+
+  // ─────────────────────────────────────────────
+  // NORMAL PATH
+  // ─────────────────────────────────────────────
+  const EXCLUDED_STOP_NAMES = [
+    'heathrow airport terminal 4',
+    'heathrow airport terminal 5',
+    'heathrow airport terminals 1-3',
+    'heathrow airport terminal 1',
+  ]
+
+  const seenNames = new Set()
+  const seenIds = new Set()
+
+  const stops = (stopsData.matches || []).filter(station => {
+    if (EXCLUDED_STOP_NAMES.includes(station.name?.toLowerCase())) return false
+    if (seenIds.has(station.id)) return false
+    seenIds.add(station.id)
+    const isBusStop = station.modes?.includes('bus') &&
+      !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+    if (isBusStop) return true
+    if (seenNames.has(station.name)) return false
+    seenNames.add(station.name)
+    return true
+  })
+
+  const addressResults = await fetchAddressResults(false)
+
+  return [...sortStops(stops, query), ...addressResults]
 }
 
 // ─────────────────────────────────────────────

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { searchStations, reverseGeocode } from '../api/tfl'
 import MapSelector from './MapSelector'
 
@@ -28,11 +28,9 @@ function cleanStationName(name) {
       .split(' ')
       .pop()
       ?.toLowerCase() || ''
-
     const isNonTransport = nonTransportWords.some(w =>
       wordBeforeStation.includes(w)
     )
-
     if (!isNonTransport) {
       cleaned = cleaned.replace(/ Station$/i, '')
     }
@@ -50,26 +48,16 @@ function getCurrentTime() {
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-// ─────────────────────────────────────────────
-// HOOK — Debounced value
-// Delays updating the value until the user
-// stops typing for the specified delay (ms)
-// ─────────────────────────────────────────────
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value)
-
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedValue(value)
-    }, delay)
-
+    const timer = setTimeout(() => setDebouncedValue(value), delay)
     return () => clearTimeout(timer)
   }, [value, delay])
-
   return debouncedValue
 }
 
-function JourneySearch({ onSearch, isExpanded = false }) {
+function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [fromId, setFromId] = useState('')
@@ -79,20 +67,31 @@ function JourneySearch({ onSearch, isExpanded = false }) {
   const [timeType, setTimeType] = useState('now')
   const [date, setDate] = useState(getTodayDate())
   const [time, setTime] = useState(getCurrentTime())
-  const [showMap, setShowMap] = useState(false)
+  const [showMap, setShowMap] = useState(true) 
   const [selectingMode, setSelectingMode] = useState('from')
   const [fromCoords, setFromCoords] = useState(null)
   const [toCoords, setToCoords] = useState(null)
 
-  // ── Raw input values for debouncing ──
   const [fromQuery, setFromQuery] = useState('')
   const [toQuery, setToQuery] = useState('')
-
-  // ── Debounced versions — only update 30ms after typing stops ──
   const debouncedFromQuery = useDebounce(fromQuery, 30)
   const debouncedToQuery = useDebounce(toQuery, 30)
 
-  // ── Fetch from suggestions when debounced query changes ──
+  // ── Notify parent whenever map state changes ──
+  // Parent uses this to render the map in the right panel on desktop
+  useEffect(() => {
+    if (onMapStateChange) {
+      onMapStateChange({
+        showMap,
+        fromCoords,
+        toCoords,
+        selectingMode,
+        onMapClick: handleMapClick,
+        onSetMode: handleSetMode,
+      })
+    }
+  }, [showMap, fromCoords, toCoords, selectingMode])
+
   useEffect(() => {
     if (debouncedFromQuery.length > 2) {
       searchStations(debouncedFromQuery).then(results => {
@@ -106,15 +105,12 @@ function JourneySearch({ onSearch, isExpanded = false }) {
           return true
         })
         setFromSuggestions(deduplicated)
-      }).catch(() => {
-        setFromSuggestions([])
-      })
+      }).catch(() => setFromSuggestions([]))
     } else {
       setFromSuggestions([])
     }
   }, [debouncedFromQuery])
 
-  // ── Fetch to suggestions when debounced query changes ──
   useEffect(() => {
     if (debouncedToQuery.length > 2) {
       searchStations(debouncedToQuery).then(results => {
@@ -128,9 +124,7 @@ function JourneySearch({ onSearch, isExpanded = false }) {
           return true
         })
         setToSuggestions(deduplicated)
-      }).catch(() => {
-        setToSuggestions([])
-      })
+      }).catch(() => setToSuggestions([]))
     } else {
       setToSuggestions([])
     }
@@ -179,7 +173,6 @@ function JourneySearch({ onSearch, isExpanded = false }) {
   async function handleMapClick(lat, lng, mode) {
     const result = await reverseGeocode(lat, lng)
     const locationId = result.naptanId || result.id
-
     if (mode === 'from') {
       setFrom(result.name)
       setFromId(locationId)
@@ -211,6 +204,8 @@ function JourneySearch({ onSearch, isExpanded = false }) {
             time: time.replace(':', ''),
           }
     onSearch(fromId, toId, timeOptions)
+    // ── Collapse map immediately when search begins ──
+    setShowMap(false)
   }
 
   return (
@@ -239,13 +234,10 @@ function JourneySearch({ onSearch, isExpanded = false }) {
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
                   <span>
-                    {station.isAddress
-                      ? '📍'
+                    {station.isAddress ? '📍'
                       : station.modes?.includes('bus') &&
                         !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                      ? '🚌'
-                      : '🚉'
-                    }
+                      ? '🚌' : '🚉'}
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -259,19 +251,11 @@ function JourneySearch({ onSearch, isExpanded = false }) {
           <button
             type="button"
             onClick={() => {
-              const tempName = from
-              setFrom(to)
-              setTo(tempName)
-              const tempId = fromId
-              setFromId(toId)
-              setToId(tempId)
-              const tempCoords = fromCoords
-              setFromCoords(toCoords)
-              setToCoords(tempCoords)
-              setFromSuggestions([])
-              setToSuggestions([])
-              setFromQuery('')
-              setToQuery('')
+              const tempName = from; setFrom(to); setTo(tempName)
+              const tempId = fromId; setFromId(toId); setToId(tempId)
+              const tempCoords = fromCoords; setFromCoords(toCoords); setToCoords(tempCoords)
+              setFromSuggestions([]); setToSuggestions([])
+              setFromQuery(''); setToQuery('')
             }}
             className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors"
             title="Swap stations"
@@ -298,13 +282,10 @@ function JourneySearch({ onSearch, isExpanded = false }) {
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
                   <span>
-                    {station.isAddress
-                      ? '📍'
+                    {station.isAddress ? '📍'
                       : station.modes?.includes('bus') &&
                         !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                      ? '🚌'
-                      : '🚉'
-                    }
+                      ? '🚌' : '🚉'}
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -313,26 +294,17 @@ function JourneySearch({ onSearch, isExpanded = false }) {
           )}
         </div>
 
-        {/* Map toggle button */}
-        {!isExpanded && (
-          <button
-            type="button"
-            onClick={() => setShowMap(!showMap)}
-            className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
-          >
-            🗺️ {showMap ? 'Hide map' : 'Use map to select locations'}
-          </button>
-        )}
-
-        {/* Map selector */}
+        {/* ── Map inline — mobile only (hidden on lg+) ── */}
         {showMap && !isExpanded && (
-          <MapSelector
-            fromCoords={fromCoords}
-            toCoords={toCoords}
-            onMapClick={handleMapClick}
-            onSetMode={handleSetMode}
-            selectingMode={selectingMode}
-          />
+          <div className="lg:hidden">
+            <MapSelector
+              fromCoords={fromCoords}
+              toCoords={toCoords}
+              onMapClick={handleMapClick}
+              onSetMode={handleSetMode}
+              selectingMode={selectingMode}
+            />
+          </div>
         )}
 
         {/* Time selector */}

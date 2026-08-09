@@ -677,8 +677,14 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
               </div>
             )}
 
+            {/* ── Any carriage ── */}
             {!isMultiple && isAny && (
-              <p className="text-xs text-gray-600">Any carriage</p>
+              <div className="text-left">
+                <p className="text-xs text-gray-600">Any carriage</p>
+                {sideLabel(firstPos) && (
+                  <p className="text-xs text-gray-600">{sideLabel(firstPos)}</p>
+                )}
+              </div>
             )}
 
             {isMultiple && (
