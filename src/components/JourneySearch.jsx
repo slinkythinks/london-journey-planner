@@ -173,6 +173,9 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   async function handleMapClick(lat, lng, mode) {
     const result = await reverseGeocode(lat, lng)
     const locationId = result.naptanId || result.id
+
+    setShowMap(true)
+
     if (mode === 'from') {
       setFrom(result.name)
       setFromId(locationId)
@@ -187,6 +190,7 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
 
   function handleSetMode(mode) {
     setSelectingMode(mode)
+    setShowMap(true)
   }
 
   function handleSubmit(e) {

@@ -1,18 +1,28 @@
-const HUXLEY_BASE = 'https://huxley2.azurewebsites.net'
-const TOKEN = import.meta.env.VITE_DARWIN_TOKEN
+export async function getDarwinBoard(crs) {
+  const safeCrs = String(crs || '').trim().toUpperCase();
 
-export async function getDarwinDepartures(crs, numRows = 10) {
-  const res = await fetch(
-    `${HUXLEY_BASE}/departures/${crs}/${numRows}?expand=true&accessToken=${TOKEN}`
-  )
-  if (!res.ok) throw new Error(`Darwin departures error: ${res.status}`)
-  return res.json()
-}
+  if (!/^[A-Z]{3}$/.test(safeCrs)) {
+    throw new Error('Invalid CRS. Expected a 3-letter CRS code.');
+  }
 
-export async function getDarwinService(serviceIdUrlSafe) {
-  const res = await fetch(
-    `${HUXLEY_BASE}/service/${serviceIdUrlSafe}?accessToken=${TOKEN}`
-  )
-  if (!res.ok) throw new Error(`Darwin service error: ${res.status}`)
-  return res.json()
+  const response = await fetch(`/api/darwin-departures?crs=${encodeURIComponent(safeCrs)}`);
+  const text = await response.text();
+
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!response.ok) {
+    const message = json?.details?.message || json?.error || `Darwin request failed with status ${response.status}`;
+    throw new Error(message);
+  }
+
+  if (!json) {
+    throw new Error('Darwin response was not valid JSON.');
+  }
+
+  return json;
 }

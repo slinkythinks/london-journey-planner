@@ -1,0 +1,439 @@
+import { useMemo, useState } from 'react';
+import { cleanStationName } from './departureUtils';
+import { LINE_COLOURS } from '../data/lineColours';
+
+function StatusPill({ departure }) {
+  const status = departure?.status || departure?.etd || '—';
+  const lowered = String(status).toLowerCase();
+
+  let className = 'bg-green-100 text-green-700';
+  if (lowered === 'cancelled') className = 'bg-red-100 text-red-700';
+  else if (lowered === 'delayed') className = 'bg-amber-100 text-amber-700';
+  else if (lowered !== 'on time' && lowered !== departure?.std?.toLowerCase()) className = 'bg-orange-100 text-orange-700';
+
+  return (
+    <span className={`rounded-full px-2 py-1 text-xs font-bold ${className}`}>
+      {status}
+    </span>
+  );
+}
+
+function getLoadingLabel(value) {
+  if (value == null) return 'Unknown';
+  if (value <= 20) return 'Low';
+  if (value <= 50) return 'Moderate';
+  if (value <= 80) return 'Busy';
+  return 'Very busy';
+}
+
+function LoadingPill({ value }) {
+  if (value == null) {
+    return (
+      <span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600">
+        Unknown
+      </span>
+    );
+  }
+
+  let className = 'bg-green-100 text-green-700';
+  if (value > 80) className = 'bg-red-100 text-red-700';
+  else if (value > 50) className = 'bg-orange-100 text-orange-700';
+  else if (value > 20) className = 'bg-amber-100 text-amber-700';
+
+  return (
+    <span className={`rounded-full px-2 py-1 text-xs font-medium ${className}`}>
+      {getLoadingLabel(value)}
+      {typeof value === 'number' ? ` (${value})` : ''}
+    </span>
+  );
+}
+
+function LinePill({ lineId, label }) {
+  const key = String(lineId || '').toLowerCase();
+  const colour = key === 'overground'
+    ? '#E86A10'
+    : LINE_COLOURS[key] || '#4e4e4e';
+
+  return (
+    <span
+      className="rounded-lg px-3 py-1.5 text-sm font-bold"
+      style={{
+        backgroundColor: colour,
+        color: '#ffffff',
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
+function getDarwinLineMeta(departure) {
+  const operatorCode = String(departure?.operatorCode || '').toUpperCase();
+  const operator = String(departure?.operator || '').toLowerCase();
+
+  if (operatorCode === 'XR' || operator.includes('elizabeth')) {
+    return { type: 'elizabeth', lineId: 'elizabeth', label: 'Elizabeth' };
+  }
+
+  if (operatorCode === 'LO' || operator.includes('overground')) {
+    return { type: 'overground', lineId: 'overground', label: 'London Overground' };
+  }
+
+  return { type: 'national-rail', lineId: 'national-rail', label: 'National Rail' };
+}
+
+function CallingPointsPanel({ departure }) {
+  const callingPoints = Array.isArray(departure?.callingPoints) ? departure.callingPoints : [];
+  const formation = departure?.formation || { coachCount: 0, coaches: [], hasLoadingData: false };
+  const coaches = Array.isArray(formation?.coaches) ? formation.coaches : [];
+
+  const cancellationStats = useMemo(() => {
+    const withCancellationInfo = callingPoints.filter((point) => point?.isCancelled || point?.cancelReason);
+    return {
+      total: callingPoints.length,
+      withCancellationInfo: withCancellationInfo.length,
+      allCancelledOrReasoned:
+        callingPoints.length > 0 && withCancellationInfo.length === callingPoints.length,
+    };
+  }, [callingPoints]);
+
+  return (
+    <div className="border-t border-gray-100 bg-gray-50 px-4 py-4">
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
+        <div className="flex flex-col gap-3">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Service details</div>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-600">
+              {departure?.serviceId ? (
+                <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
+                  ID: {departure.serviceId}
+                </span>
+              ) : null}
+              {departure?.rsid ? (
+                <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
+                  RSID: {departure.rsid}
+                </span>
+              ) : null}
+              {departure?.futureDelay ? (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">
+                  Future delay indicated
+                </span>
+              ) : null}
+              {departure?.futureCancellation ? (
+                <span className="rounded-full bg-red-100 px-2.5 py-1 text-red-700">
+                  Future cancellation indicated
+                </span>
+              ) : null}
+              {departure?.isReverseFormation ? (
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
+                  Reverse formation
+                </span>
+              ) : null}
+              {departure?.detachFront ? (
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
+                  Front portion detaches
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {departure?.cancelReason ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">
+              <div className="font-semibold">Cancellation reason</div>
+              <div className="mt-1 whitespace-pre-line break-words">{departure.cancelReason}</div>
+            </div>
+          ) : null}
+
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Calling points</div>
+            {callingPoints.length === 0 ? (
+              <div className="mt-2 rounded-xl bg-white px-3 py-3 text-sm text-gray-500 ring-1 ring-gray-200">
+                No calling points available for this service.
+              </div>
+            ) : (
+              <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
+                <div className="grid grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                  <span>Calling point</span>
+                  <span>ST</span>
+                  <span>Expected</span>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {callingPoints.map((point, index) => {
+                    const showPointReason = !cancellationStats.allCancelledOrReasoned && point?.cancelReason;
+
+                    return (
+                      <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 px-3 py-2.5 text-sm items-center">
+                        <div className="min-w-0">
+                          <div className="font-medium text-gray-800 truncate">
+                            {cleanStationName(point.name || 'Unknown')}
+                          </div>
+                          {showPointReason ? (
+                            <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">
+                              {point.cancelReason}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="font-medium text-gray-700">{point?.st || '—'}</div>
+                        <div>
+                          {point?.isCancelled ? (
+                            <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-700">
+                              Cancelled
+                            </span>
+                          ) : (
+                            <span className="text-gray-700">{point?.at || point?.et || '—'}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Formation</div>
+            <div className="mt-2 rounded-xl bg-white px-3 py-3 ring-1 ring-gray-200">
+              <div className="text-sm text-gray-700">
+                {formation?.coachCount > 0
+                  ? `${formation.coachCount} carriage${formation.coachCount !== 1 ? 's' : ''}`
+                  : departure?.length > 0
+                  ? `${departure.length} carriage${departure.length !== 1 ? 's' : ''}`
+                  : 'Carriage information unavailable'}
+              </div>
+            </div>
+          </div>
+
+          {coaches.length > 0 ? (
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Coach loading</div>
+              <div className="mt-2 flex flex-col gap-2">
+                {coaches.map((coach, index) => (
+                  <div key={`${coach.number || 'coach'}-${index}`} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 ring-1 ring-gray-200">
+                    <div>
+                      <div className="text-sm font-medium text-gray-800">
+                        Coach {coach?.number || index + 1}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {coach?.coachClass || 'Standard'}
+                      </div>
+                    </div>
+                    <LoadingPill value={coach?.loading} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TflLikeDarwinSection({ titleLineId, titleLabel, departures }) {
+  const byPlatform = departures.reduce((acc, departure) => {
+    const platform = departure?.platform || 'Unknown';
+    if (!acc[platform]) acc[platform] = [];
+    acc[platform].push(departure);
+    return acc;
+  }, {});
+
+  const sortedPlatforms = Object.keys(byPlatform).sort((a, b) => {
+    if (a === 'Unknown') return 1;
+    if (b === 'Unknown') return -1;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  });
+
+  return (
+    <div className="bg-white rounded-xl shadow-md overflow-hidden">
+      <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
+        <div className="flex flex-wrap gap-2">
+          <LinePill lineId={titleLineId} label={titleLabel} />
+        </div>
+      </div>
+
+      <div className={`grid gap-0 divide-x divide-gray-100 ${
+        sortedPlatforms.length === 1 ? 'grid-cols-1'
+        : sortedPlatforms.length === 2 ? 'grid-cols-2'
+        : 'grid-cols-3'
+      }`}>
+        {sortedPlatforms.map((platform) => {
+          const platformDepartures = byPlatform[platform]
+            .slice()
+            .sort((a, b) => String(a?.std || '').localeCompare(String(b?.std || '')));
+
+          return (
+            <div key={platform} className="p-3">
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 pb-1.5 border-b border-gray-100">
+                {platform === 'Unknown' ? 'Platform unknown' : `Platform ${platform}`}
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {platformDepartures.slice(0, 8).map((departure) => (
+                  <div key={departure.id} className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-gray-800 text-sm truncate">
+                        {cleanStationName(departure.destination || 'Unknown destination')}
+                      </div>
+                      {departure.via ? (
+                        <div className="text-xs text-gray-500 truncate">{departure.via}</div>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-sm font-bold text-gray-800">{departure.std || '—'}</span>
+                      <StatusPill departure={departure} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DepartureRow({ departure, expanded, onToggle }) {
+  return (
+    <div>
+      <div className="grid grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 px-4 py-3 items-center">
+        <div className="min-w-0">
+          <div className="font-semibold text-gray-800 truncate">
+            {cleanStationName(departure.destination || 'Unknown destination')}
+          </div>
+          {departure.via ? (
+            <div className="text-xs text-gray-500 truncate">{departure.via}</div>
+          ) : null}
+        </div>
+
+        <div className="text-sm font-bold text-gray-800">{departure.std || '—'}</div>
+
+        <div>
+          <StatusPill departure={departure} />
+        </div>
+
+        <div className="text-sm font-medium text-gray-700">
+          {departure.platform || '—'}
+        </div>
+
+        <div className="text-sm text-gray-600 truncate">
+          {departure.operator || '—'}
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Hide service details' : 'Show service details'}
+          title={expanded ? 'Hide service details' : 'Show service details'}
+        >
+          <span className={`text-sm transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}>
+            ▼
+          </span>
+        </button>
+      </div>
+
+      {expanded ? <CallingPointsPanel departure={departure} /> : null}
+    </div>
+  );
+}
+
+function DarwinDepartureBoard({ data }) {
+  const [expandedIds, setExpandedIds] = useState([]);
+
+  if (!data) return null;
+
+  const departures = Array.isArray(data?.departures) ? data.departures : [];
+
+  function toggleExpanded(id) {
+    setExpandedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id]
+    );
+  }
+
+  if (data?.empty || departures.length === 0) {
+    return (
+      <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
+        <p className="text-3xl mb-3">🚉</p>
+        <p className="text-lg font-medium">No Darwin rail departures found</p>
+        <p className="text-sm mt-1">for {data?.stationName}</p>
+      </div>
+    );
+  }
+
+  const elizabethDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'elizabeth');
+  const overgroundDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'overground');
+  const nationalRailDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'national-rail');
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-gray-500 text-sm text-center">
+        🚉 Darwin departures from <span className="font-semibold">{data?.stationName}</span>
+        {data?.crs ? <span className="ml-1">({data.crs})</span> : null}
+      </p>
+
+      {Array.isArray(data?.nrccMessages) && data.nrccMessages.length > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="font-semibold">National Rail disruption message</div>
+          <div
+            className="mt-1 [&_a]:underline"
+            dangerouslySetInnerHTML={{ __html: data.nrccMessages[0]?.Value || '' }}
+          />
+        </div>
+      ) : null}
+
+      {elizabethDepartures.length > 0 ? (
+        <TflLikeDarwinSection
+          titleLineId="elizabeth"
+          titleLabel="Elizabeth"
+          departures={elizabethDepartures}
+        />
+      ) : null}
+
+      {overgroundDepartures.length > 0 ? (
+        <TflLikeDarwinSection
+          titleLineId="overground"
+          titleLabel="London Overground"
+          departures={overgroundDepartures}
+        />
+      ) : null}
+
+      {nationalRailDepartures.length > 0 ? (
+        <div className="bg-white rounded-xl shadow-md overflow-hidden">
+          <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
+            <div className="flex flex-wrap gap-2">
+              <LinePill lineId="national-rail" label="National Rail" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 bg-gray-200 px-4 py-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+            <span>Destination</span>
+            <span>STD</span>
+            <span>Status</span>
+            <span>Platform</span>
+            <span>Operator</span>
+            <span></span>
+          </div>
+
+          <div className="divide-y divide-gray-100">
+            {nationalRailDepartures.map((departure) => (
+              <DepartureRow
+                key={departure.id}
+                departure={departure}
+                expanded={expandedIds.includes(departure.id)}
+                onToggle={() => toggleExpanded(departure.id)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default DarwinDepartureBoard;

@@ -11,6 +11,7 @@ import PlatformTipsResults from './components/PlatformTipsResults'
 import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
+import DarwinDepartureBoard from './components/DarwinDepartureBoard'
 
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
@@ -1278,10 +1279,8 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
         console.log('Through fare not valid for:', fromStationRaw, '→', toStationRaw)
         console.log('Breaking into segments...')
         
-        // Find intermediate station (last stop before the gap)
         const intermediateStation = lastLeg?.departurePoint?.commonName || ''
         
-        // Charge origin → intermediate
         if (fromStationRaw !== intermediateStation) {
           try {
             const segmentFromNaptan = resolveNaptanFromName(
@@ -1312,7 +1311,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
               )
 
               if (segmentFare) {
-                console.log(`Segment fare ${cleanStationName(fromStation)} → ${cleanStationName(intermediateStation)}: ${formatFare(segmentFare)}`)
+                console.log(`Segment fare ${cleanStationName(fromStationRaw)} → ${cleanStationName(intermediateStation)}: ${formatFare(segmentFare)}`)
                 totalFare += segmentFare
               } else {
                 console.log('No segment fare found')
@@ -1325,9 +1324,8 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
           }
         }
         
-        // Intermediate → destination is free walking (skip)
-        console.log(`${cleanStationName(intermediateStation)} → ${cleanStationName(toStation)} is free walking`)
-        continue
+        //console.log(`${cleanStationName(intermediateStation)} → ${cleanStationName(toStationRaw)} is free walking`)
+        //continue
       }
           
 
@@ -3947,7 +3945,30 @@ function App() {
             {/* RIGHT — Board */}
             <div className="flex flex-col gap-6">
               {liveDepData ? (
-                <LiveDepartureBoard data={liveDepData} />
+                liveDepData.empty ? (
+                  <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
+                    <p className="text-5xl mb-4">🕐</p>
+                    <p className="text-lg font-medium">No departures found</p>
+                    <p className="text-sm mt-2">for {liveDepData.stationName}</p>
+                  </div>
+                ) : (
+                  <>
+                    {liveDepData.hasDarwin ? (
+                      <DarwinDepartureBoard data={liveDepData.darwinBoard} />
+                    ) : null}
+
+                    {liveDepData.hasTfl ? (
+                      <LiveDepartureBoard
+                        data={{
+                          stationName: liveDepData.stationName,
+                          stationId: liveDepData.stationId,
+                          departures: liveDepData.tflDepartures,
+                          empty: !liveDepData.tflDepartures?.length,
+                        }}
+                      />
+                    ) : null}
+                  </>
+                )
               ) : (
                 <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
                   <p className="text-5xl mb-4">🕐</p>

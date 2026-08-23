@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react'
 import { searchStations } from '../api/tfl'
+import { getDarwinBoard } from '../api/darwin'
+import { normaliseDarwinBoard } from '../utils/normaliseDarwinBoard'
+import { resolveCrs } from '../data/naptanToCrs'
 import { cleanStationName, formatTime, cleanPlatformName } from './departureUtils'
 
 const API_KEY = import.meta.env.VITE_TFL_API_KEY
@@ -14,8 +17,60 @@ function useDebounce(value, delay) {
   return debouncedValue
 }
 
+function isBusStopId(id) {
+  return String(id || '').startsWith('490')
+}
 
-// ── New: resolve multiple station IDs (for merged entries) ──
+function isTramStopId(id) {
+  return String(id || '').startsWith('940GZZCR')
+}
+
+function isRailLikeMode(mode) {
+  return ['national-rail', 'overground', 'elizabeth-line'].includes(String(mode || '').toLowerCase())
+}
+
+function hasDarwinEligibleModes(modes = []) {
+  return (Array.isArray(modes) ? modes : []).some(isRailLikeMode)
+}
+
+async function fetchTflArrivals(stopIds) {
+  if (!Array.isArray(stopIds) || stopIds.length === 0) {
+    return []
+  }
+
+  const allArrivals = await Promise.all(
+    stopIds.map(id =>
+      fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
+        .then(r => r.ok ? r.json() : [])
+        .then(arrivals => arrivals.map(a => ({ ...a, _stopId: id })))
+        .catch(() => [])
+    )
+  )
+
+  const byVehiclePlatform = {}
+  allArrivals.flat().forEach(arr => {
+    const key = `${arr.vehicleId}-${arr.platformName}`
+    if (!byVehiclePlatform[key]) byVehiclePlatform[key] = []
+    byVehiclePlatform[key].push(arr)
+  })
+
+  const deduped = Object.values(byVehiclePlatform).map(group => {
+    if (group.length === 1) return group[0]
+    const metro = group.find(a => a.lineId === 'metropolitan')
+    return metro || group[0]
+  })
+
+  const seen = new Set()
+  return deduped
+    .filter(arr => {
+      const key = `${arr.vehicleId}-${arr.lineId}-${arr.destinationNaptanId}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => a.timeToStation - b.timeToStation)
+}
+
 async function resolveAllStops(stationIds) {
   const allStops = await Promise.all(
     stationIds.map(id => resolveToChildStops(id))
@@ -35,7 +90,7 @@ async function resolveToChildStops(stationId) {
 
     const hasTramNaptan =
       stationId.startsWith('940GZZCR') ||
-      data.naptanId?.startsWith('940GZZCR') 
+      data.naptanId?.startsWith('940GZZCR')
 
     const isTramOnly =
       data.modes?.includes('tram') &&
@@ -52,13 +107,11 @@ async function resolveToChildStops(stationId) {
         .map(c => c.id)
 
       if (tramChildren.length > 0) {
-        console.log('Resolved to tram child stops:', tramChildren)
         return tramChildren
       }
 
       const selfId = data.naptanId || stationId
       if (selfId.startsWith('940GZZCR')) {
-        console.log('Using tram stop directly:', selfId)
         return [selfId]
       }
 
@@ -93,7 +146,6 @@ async function resolveToChildStops(stationId) {
 
       const busStops = collectBusStops(children)
       if (busStops.length > 0) {
-        console.log('Resolved to bus child stops:', busStops)
         return [...new Set(busStops)]
       }
 
@@ -123,7 +175,6 @@ async function resolveToChildStops(stationId) {
           )
 
         if (nestedStops.length > 0) {
-          console.log('Resolved to nested bus stops:', nestedStops)
           return [...new Set(nestedStops)]
         }
       }
@@ -136,7 +187,6 @@ async function resolveToChildStops(stationId) {
       .map(c => c.id)
 
     if (railChildren.length > 0) {
-      console.log('Resolved to rail child stops:', railChildren)
       return railChildren
     }
 
@@ -150,10 +200,25 @@ async function resolveToChildStops(stationId) {
   }
 }
 
+function getTflOnlyStopIds(stopIds, modes = []) {
+  const modeSet = new Set((Array.isArray(modes) ? modes : []).map(m => String(m || '').toLowerCase()))
+  const hasTubeOrDlr = modeSet.has('tube') || modeSet.has('dlr')
+  const hasBus = modeSet.has('bus')
+  const hasTram = modeSet.has('tram')
+
+  return stopIds.filter(id => {
+    if (isBusStopId(id)) return hasBus
+    if (isTramStopId(id)) return hasTram
+    if (String(id || '').startsWith('940G')) return hasTubeOrDlr
+    return false
+  })
+}
+
 function LiveDepartureSearch({ onDeparturesChange }) {
   const [query, setQuery] = useState('')
   const [stationId, setStationId] = useState('')
   const [stationName, setStationName] = useState('')
+  const [selectedStationModes, setSelectedStationModes] = useState([])
   const [suggestions, setSuggestions] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -173,9 +238,6 @@ function LiveDepartureSearch({ onDeparturesChange }) {
             )
           )
 
-          // ── Merge entries with the same cleaned name ──
-          // e.g. "Wimbledon" (tube) and "Wimbledon" (tram) become one entry
-          // with both IDs stored, shown with a special interchange emoji
           const mergedMap = new Map()
 
           transitOnly.forEach(s => {
@@ -183,9 +245,7 @@ function LiveDepartureSearch({ onDeparturesChange }) {
 
             if (mergedMap.has(cleaned)) {
               const existing = mergedMap.get(cleaned)
-              // Add this station's ID to the merged entry
               existing.allIds.push(s.id)
-              // Merge modes
               existing.modes = [...new Set([...existing.modes, ...(s.modes || [])])]
               existing.isMerged = true
             } else {
@@ -211,13 +271,15 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     const value = e.target.value
     setQuery(value)
     setStationId('')
+    setStationName('')
+    setSelectedStationModes([])
     onDeparturesChange(null)
   }
 
   function selectStation(station) {
     setQuery(cleanStationName(station.name))
     setStationName(cleanStationName(station.name))
-    // ── Store all IDs for merged entries ──
+    setSelectedStationModes(station.modes || [])
     setStationId(station.allIds ? station.allIds.join(',') : station.id)
     setSuggestions([])
   }
@@ -228,64 +290,55 @@ function LiveDepartureSearch({ onDeparturesChange }) {
       alert('Please select a station from the dropdown!')
       return
     }
+
     setLoading(true)
     setError(null)
     setSearched(true)
     onDeparturesChange(null)
 
     try {
-      // ── Split comma-separated IDs for merged entries ──
       const stationIds = stationId.split(',')
       const stopIds = await resolveAllStops(stationIds)
-      console.log('Fetching arrivals for stops:', stopIds)
 
-      const allArrivals = await Promise.all(
-        stopIds.map(id =>
-          fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
-            .then(r => r.ok ? r.json() : [])
-            .then(arrivals => arrivals.map(a => ({ ...a, _stopId: id })))
-            .catch(() => [])
-        )
-      )
+      const shouldTryDarwin = hasDarwinEligibleModes(selectedStationModes)
+      const crsResolution = shouldTryDarwin
+        ? resolveCrs({ stopIds, stationName, query })
+        : { crs: null, matchedBy: null, matchedValue: null }
 
-      const byVehiclePlatform = {}
-      allArrivals.flat().forEach(arr => {
-        const key = `${arr.vehicleId}-${arr.platformName}`
-        if (!byVehiclePlatform[key]) byVehiclePlatform[key] = []
-        byVehiclePlatform[key].push(arr)
+      const crs = crsResolution?.crs || null
+
+      const tflStopIds = shouldTryDarwin
+        ? getTflOnlyStopIds(stopIds, selectedStationModes)
+        : stopIds
+
+      const [tflDepartures, darwinPayload] = await Promise.all([
+        fetchTflArrivals(tflStopIds),
+        shouldTryDarwin && crs
+          ? getDarwinBoard(crs).catch(err => {
+              console.error('Darwin fetch failed:', err)
+              return null
+            })
+          : Promise.resolve(null),
+      ])
+
+      const darwinBoard = darwinPayload ? normaliseDarwinBoard(darwinPayload) : null
+
+      const hasTfl = tflDepartures.length > 0
+      const hasDarwin = Boolean(darwinBoard && !darwinBoard.empty)
+
+      onDeparturesChange({
+        stationName,
+        stationId,
+        stopIds,
+        empty: !hasTfl && !hasDarwin,
+        tflDepartures,
+        darwinBoard,
+        hasTfl,
+        hasDarwin,
+        crs,
+        crsMatchedBy: crsResolution?.matchedBy || null,
+        crsMatchedValue: crsResolution?.matchedValue || null,
       })
-
-      const deduped = Object.values(byVehiclePlatform).map(group => {
-        if (group.length === 1) return group[0]
-        const metro = group.find(a => a.lineId === 'metropolitan')
-        return metro || group[0]
-      })
-
-      const seen = new Set()
-      const flat = deduped
-        .filter(arr => {
-          const key = `${arr.vehicleId}-${arr.lineId}-${arr.destinationNaptanId}`
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
-        })
-        .sort((a, b) => a.timeToStation - b.timeToStation)
-
-      console.log('Total arrivals found:', flat.length)
-      console.log('RAW ARRIVALS SAMPLE:', flat.slice(0, 5).map(a => ({
-        lineId: a.lineId,
-        lineName: a.lineName,
-        platformName: a.platformName,
-        destinationName: a.destinationName,
-        vehicleId: a.vehicleId,
-        _stopId: a._stopId,
-      })))
-
-      if (flat.length === 0) {
-        onDeparturesChange({ stationName, stationId, departures: [], empty: true })
-      } else {
-        onDeparturesChange({ stationName, stationId, departures: flat, empty: false })
-      }
     } catch (err) {
       setError('Could not load departures. Please try again!')
       console.error(err)
@@ -295,7 +348,6 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     }
   }
 
-  // ── Helper — get emoji for a station in the dropdown ──
   function stationEmoji(station) {
     if (station.isMerged) return '🔀'
     const modes = station.modes || []
