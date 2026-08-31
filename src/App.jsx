@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
+import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
-import { planJourney, getFaresBetweenStops, reverseGeocode } from './api/tfl'
+import { planJourney, getFaresBetweenStops, reverseGeocode, searchStations } from './api/tfl'
 import osiData from './data/osiPairs.json'
+import { findPinkFareRoute } from './utils/pinkFareRouteFinder'
 import JourneyMap from './components/JourneyMap'
 import PlatformTipsSearch from './components/PlatformTipsSearch'
 import PlatformTipsResults from './components/PlatformTipsResults'
@@ -12,6 +14,8 @@ import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
 import DarwinDepartureBoard from './components/DarwinDepartureBoard'
+
+import JourneyApiDebugPanel from './components/JourneyApiDebugPanel'
 
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
@@ -1946,9 +1950,12 @@ function PlatformTip({ tip }) {
   // Human readable carriage label for single position
   function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
-    if (pos.carriage === 1) return 'Front carriage'
-    if (pos.carriage === pos.totalCarriages) return 'Rear carriage'
-    return `Carriage ${pos.carriage} of ${pos.totalCarriages}`
+    const positionHint = pos.carriage === 1
+      ? 'front'
+      : pos.carriage === pos.totalCarriages
+      ? 'rear'
+      : null
+    return `Carriage ${pos.carriage} of ${pos.totalCarriages}${positionHint ? ` (${positionHint})` : ''}`
   }
 
   // Human readable side label
@@ -1978,47 +1985,47 @@ function PlatformTip({ tip }) {
 
         {/* ── Single position ── */}
         {!isMultiple && !isAny && (
-          <>
-            <p className="text-xs text-gray-600">
+          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+            <p className="text-base font-bold text-gray-800 leading-tight">
               {carriageLabel(firstPos)}
             </p>
-            <p className="text-xs text-gray-600">
+            <p className="mt-1.5 text-sm font-semibold text-blue-700">
               Door {firstPos.door}
-              {sideLabel(firstPos) ? ` · ${sideLabel(firstPos)}` : ''}
+              {sideLabel(firstPos) ? <span className="font-medium text-gray-500"> · {sideLabel(firstPos)}</span> : ''}
             </p>
-          </>
+          </div>
         )}
 
         {/* ── Any carriage ── */}
         {!isMultiple && isAny && (
-          <div className="text-left">
-            <p className="text-xs text-gray-600">Any carriage</p>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+            <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
             {sideLabel(firstPos) && (
-              <p className="text-xs text-gray-600">{sideLabel(firstPos)}</p>
+              <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
             )}
           </div>
         )}
 
         {/* ── Multiple positions ── */}
         {isMultiple && (
-          <div className="flex flex-col gap-1.5 mt-1">
+          <div className="flex flex-col gap-2 mt-1">
             {positions.map((pos, i) => (
               <div
                 key={i}
-                className="bg-white border border-gray-200 rounded-lg px-2 py-1.5 text-left"
+                className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
               >
                 {/* Option label */}
                 {pos.label && (
-                  <p className="text-xs font-semibold text-blue-600 mb-0.5">
+                  <p className="text-xs font-semibold text-blue-600 mb-1">
                     {pos.label}
                   </p>
                 )}
-                <p className="text-xs text-gray-600">
+                <p className="text-base font-bold text-gray-800 leading-tight">
                   {carriageLabel(pos)}
                 </p>
-                <p className="text-xs text-gray-600">
+                <p className="mt-1.5 text-sm font-semibold text-blue-700">
                   Door {pos.door}
-                  {sideLabel(pos) ? ` · ${sideLabel(pos)}` : ''}
+                  {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
                 </p>
               </div>
             ))}
@@ -2531,7 +2538,13 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
 // shown when we found a cheaper fare but
 // couldn't find a matching journey itinerary
 // ─────────────────────────────────────────────
-function CheapestFareCard({ fares, fareEndpointLabel }) {
+function CheapestFareCard({
+  fares,
+  fareEndpointLabel,
+  onFindPinkFareRoute,
+  pinkRouteResults = {},
+  onOpenGeneratedJourney,
+}) {
   if (!fares || fares.length === 0) return null
 
   const lowestCost = fares[0].offPeakCost || fares[0].cost
@@ -2543,6 +2556,8 @@ function CheapestFareCard({ fares, fareEndpointLabel }) {
   )
 
     function FareEntry({ fare, small = false }) {
+      const fareKey = `${fare.routeDescription}|${fare.validatorInformation || ''}|${fare.ticketTime || ''}`
+      const pinkRouteState = pinkRouteResults[fareKey] || null
     // ── Detect anytime fare — peak and off peak are identical ──
     const isAnytime = fare.offPeakCost && fare.peakCost &&
       fare.offPeakCost === fare.peakCost
@@ -2645,6 +2660,72 @@ function CheapestFareCard({ fares, fareEndpointLabel }) {
               </div>
             )}
           </>
+        )}
+
+                {!fare.heathrowLabel && onFindPinkFareRoute && (
+          <div className="pt-1">
+            {!pinkRouteState && (
+              <button
+                type="button"
+                onClick={() => onFindPinkFareRoute(fare)}
+                className={`rounded-lg bg-pink-500 px-3 py-2 font-semibold text-white hover:bg-pink-600 transition-colors ${
+                  small ? 'text-xs' : 'text-sm'
+                }`}
+              >
+                Find route for this fare
+              </button>
+            )}
+
+            {pinkRouteState?.status === 'loading' && (
+              <div className="rounded-lg bg-pink-50 px-3 py-2 text-sm text-pink-700 border border-pink-100">
+                Finding route… ⏳
+              </div>
+            )}
+
+            {pinkRouteState?.status === 'failed' && (
+              <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 border border-red-100">
+                {pinkRouteState.error || 'Could not find a valid itinerary for this fare.'}
+              </div>
+            )}
+
+            {pinkRouteState?.status === 'success' && pinkRouteState.journey && (
+              <div className="rounded-xl border border-green-200 bg-green-50 p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div>
+                    <p className="text-sm font-bold text-green-800">
+                      Route found
+                    </p>
+                    <p className="text-xs text-green-700">
+                      {formatTime(pinkRouteState.journey.startDateTime)} → {formatTime(pinkRouteState.journey.arrivalDateTime)} · {pinkRouteState.journey.duration} mins
+                    </p>
+                  </div>
+
+                  {onOpenGeneratedJourney && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenGeneratedJourney(pinkRouteState.journey)}
+                      className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 transition-colors"
+                    >
+                      Open route
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {pinkRouteState.journey.legs
+                    ?.filter(leg => leg.mode?.name !== 'walking')
+                    ?.map((leg, index) => (
+                      <span
+                        key={`${leg.departurePoint?.commonName || 'leg'}-${index}`}
+                        className="rounded-full bg-white px-2 py-1 text-xs text-green-700 border border-green-200"
+                      >
+                        {leg.routeOptions?.[0]?.name || leg.mode?.name || 'Leg'}: {cleanStationName(leg.departurePoint?.commonName || '')} → {cleanStationName(leg.arrivalPoint?.commonName || '')}
+                      </span>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
       </div>
@@ -3143,6 +3224,9 @@ function App() {
   })
   const [activeTab, setActiveTab] = useState('journey')
   const [journeyMapState, setJourneyMapState] = useState(null)
+  const [lastSearchContext, setLastSearchContext] = useState(null)
+  const [pinkRouteResults, setPinkRouteResults] = useState({})
+  
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -3174,6 +3258,8 @@ function App() {
     setFareEndpointLabel(null)
     setLiveDepData(null)
     setPlatformTipsSelection({ station: null, line: null, direction: null, tips: [] })
+    setPinkRouteResults({})
+    setLastSearchContext({ from, to, timeOptions })
 
     try {
       // Step 1 — get main journeys
@@ -3716,6 +3802,64 @@ function App() {
     }
   }
 
+  async function handleFindPinkFareRoute(fare) {
+    if (!lastSearchContext?.from || !lastSearchContext?.to) return
+
+    const fareKey = `${fare.routeDescription}|${fare.validatorInformation || ''}|${fare.ticketTime || ''}`
+
+    setPinkRouteResults(prev => ({
+      ...prev,
+      [fareKey]: {
+        status: 'loading',
+        journey: null,
+        error: null,
+      }
+    }))
+
+    try {
+      const result = await findPinkFareRoute({
+        fare,
+        from: lastSearchContext.from,
+        to: lastSearchContext.to,
+        timeOptions: lastSearchContext.timeOptions,
+        planJourney,
+        searchStations,
+        debug: true,
+      })
+
+      console.log('Pink fare route debug:', result.debug)
+
+      if (result?.success && result.journey) {
+        setPinkRouteResults(prev => ({
+          ...prev,
+          [fareKey]: {
+            status: 'success',
+            journey: result.journey,
+            error: null,
+          }
+        }))
+      } else {
+        setPinkRouteResults(prev => ({
+          ...prev,
+          [fareKey]: {
+            status: 'failed',
+            journey: null,
+            error: result?.reason || 'Could not find a valid itinerary for this fare.',
+          }
+        }))
+      }
+    } catch (err) {
+      setPinkRouteResults(prev => ({
+        ...prev,
+        [fareKey]: {
+          status: 'failed',
+          journey: null,
+          error: err instanceof Error ? err.message : 'Could not find a valid itinerary for this fare.',
+        }
+      }))
+    }
+  }
+
     return (
     <div className="min-h-screen bg-gray-100">
 
@@ -3735,15 +3879,16 @@ function App() {
           <div className="flex items-stretch gap-1 h-14">
 
             {/* App title */}
-            <span className="text-lg font-bold text-blue-800 mr-6 flex items-center">
-              🚇 London Journey Planner
+            <span className="text-lg font-bold text-blue-700 mr-6 flex items-center">
+              <TrainFront size={21} strokeWidth={2.25} className="mr-2" aria-hidden="true" />
+              London Journey Planner
             </span>
 
             {/* Tab buttons */}
             {[
-              { id: 'journey',    label: '🗺️ Journey Planner' },
-              { id: 'departures', label: '🕐 Live Departures' },
-              { id: 'tips',       label: '📍 Platform Tips' },
+              { id: 'journey',    label: 'Journey Planner', Icon: MapPinned },
+              { id: 'departures', label: 'Live Departures', Icon: Clock3 },
+              { id: 'tips',       label: 'Platform Tips', Icon: Lightbulb },
             ].map(tab => (
               <button
                 key={tab.id}
@@ -3754,6 +3899,7 @@ function App() {
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
                 }`}
               >
+                <tab.Icon size={18} className="mr-2" aria-hidden="true" />
                 {tab.label}
               </button>
             ))}
@@ -3767,10 +3913,10 @@ function App() {
 
         {/* ── Mobile page title — only on small screens ── */}
         <div className="lg:hidden mb-4">
-          <h1 className="text-2xl font-bold text-blue-800">
-            {activeTab === 'journey'    && '🗺️ Journey Planner'}
-            {activeTab === 'departures' && '🕐 Live Departures'}
-            {activeTab === 'tips'       && '📍 Platform Tips'}
+          <h1 className="text-2xl font-bold text-blue-700 flex items-center gap-2">
+            {activeTab === 'journey'    && <><MapPinned size={25} aria-hidden="true" />Journey Planner</>}
+            {activeTab === 'departures' && <><Clock3 size={25} aria-hidden="true" />Live Departures</>}
+            {activeTab === 'tips'       && <><Lightbulb size={25} aria-hidden="true" />Platform Tips</>}
           </h1>
         </div>
 
@@ -3913,6 +4059,12 @@ function App() {
                     <CheapestFareCard
                       fares={cheapestFareInfo}
                       fareEndpointLabel={fareEndpointLabel}
+                      onFindPinkFareRoute={handleFindPinkFareRoute}
+                      pinkRouteResults={pinkRouteResults}
+                      onOpenGeneratedJourney={(journey) => {
+                        setSelectedJourney({ journey, index: 0 })
+                        setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
+                      }}
                     />
                   )}
                 </div>
@@ -3921,11 +4073,18 @@ function App() {
 
             {!loading && !error && journeys.length === 0 && !journeyMapState?.showMap && (
               <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
-                <p className="text-5xl mb-4">🗺️</p>
+                <MapPinned size={40} className="mx-auto mb-4 text-gray-400" aria-hidden="true" />
                 <p className="text-lg font-medium">Your journey options will appear here</p>
                 <p className="text-sm mt-2">Search for a journey to get started!</p>
               </div>
             )}
+
+            {/* <JourneyApiDebugPanel
+              journeys={journeys}
+              extractedFares={extractedFares}
+              fareEndpointLabel={fareEndpointLabel}
+              visible={journeys.length > 0}
+            /> */}
 
           </div>
         </div>
@@ -3947,7 +4106,7 @@ function App() {
               {liveDepData ? (
                 liveDepData.empty ? (
                   <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
-                    <p className="text-5xl mb-4">🕐</p>
+                    <Clock3 size={40} className="mx-auto mb-4 text-gray-400" aria-hidden="true" />
                     <p className="text-lg font-medium">No departures found</p>
                     <p className="text-sm mt-2">for {liveDepData.stationName}</p>
                   </div>
@@ -3971,7 +4130,7 @@ function App() {
                 )
               ) : (
                 <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
-                  <p className="text-5xl mb-4">🕐</p>
+                  <Clock3 size={40} className="mx-auto mb-4 text-gray-400" aria-hidden="true" />
                   <p className="text-lg font-medium">Live departures will appear here</p>
                   <p className="text-sm mt-2">Search for a station to get started!</p>
                 </div>
@@ -4002,7 +4161,7 @@ function App() {
                 />
               ) : (
                 <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
-                  <p className="text-5xl mb-4">📍</p>
+                <Lightbulb size={40} className="mx-auto mb-4 text-gray-400" aria-hidden="true" />
                   <p className="text-lg font-medium">Platform tips will appear here</p>
                   <p className="text-sm mt-2">Search for a station to get started!</p>
                 </div>
@@ -4018,9 +4177,9 @@ function App() {
       <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-40">
         <div className="grid grid-cols-3 h-16">
           {[
-            { id: 'journey',    icon: '🗺️', label: 'Journey' },
-            { id: 'departures', icon: '🕐', label: 'Departures' },
-            { id: 'tips',       icon: '📍', label: 'Platform Tips' },
+            { id: 'journey',    Icon: MapPinned, label: 'Journey' },
+            { id: 'departures', Icon: Clock3, label: 'Departures' },
+            { id: 'tips',       Icon: Lightbulb, label: 'Platform Tips' },
           ].map(tab => (
             <button
               key={tab.id}
@@ -4031,7 +4190,7 @@ function App() {
                   : 'text-gray-400 hover:text-gray-600'
               }`}
             >
-              <span className="text-xl leading-none">{tab.icon}</span>
+              <tab.Icon size={21} strokeWidth={2} aria-hidden="true" />
               <span className={`text-xs font-medium ${
                 activeTab === tab.id ? 'text-blue-600' : 'text-gray-400'
               }`}>

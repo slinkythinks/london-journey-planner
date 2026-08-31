@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Lightbulb, Search } from 'lucide-react'
 import { searchStations } from '../api/tfl'
 import platformTipsData from '../data/platformTips.json'
 
@@ -97,7 +98,7 @@ function PlatformTipsSearch({ onSelection }) {
 
       {/* Header */}
       <div className="bg-purple-600 text-white px-4 py-3 rounded-t-xl">
-        <p className="font-bold text-lg">🚇 Platform Tips</p>
+        <p className="font-bold text-lg flex items-center gap-2"><Lightbulb size={20} aria-hidden="true" />Platform Tips</p>
         <p className="text-purple-100 text-sm">Find the best carriage position</p>
       </div>
 
@@ -132,7 +133,8 @@ function PlatformTipsSearch({ onSelection }) {
           type="submit"
           className="bg-purple-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-purple-700 transition-colors"
         >
-          Show Platform Tips 📍
+          <Search size={17} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
+          Show Platform Tips
         </button>
 
       </form>

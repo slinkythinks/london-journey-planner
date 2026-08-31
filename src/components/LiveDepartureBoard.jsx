@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Bus, Columns2, List } from 'lucide-react'
 import { cleanPlatformName, cleanStationName, formatTime } from './departureUtils'
 import { LINE_COLOURS } from '../data/lineColours'
 
@@ -402,6 +404,8 @@ const PLATFORM_CARVEOUTS = {
 }
 
 function LiveDepartureBoard({ data }) {
+  const [busView, setBusView] = useState('grouped')
+
   if (!data) return null
 
   const { stationName, stationId, departures, empty } = data
@@ -537,6 +541,7 @@ function LiveDepartureBoard({ data }) {
 
     const stops = Object.entries(byStop).map(([stopId, stopDeps]) => {
       const platformLetter = stopDeps[0]?.platformName || '?'
+      const stopTowards = stopDeps[0]?._stopTowards || ''
 
       const byRoute = stopDeps.reduce((acc, dep) => {
         const route = dep.lineId || dep.lineName || 'Unknown'
@@ -556,20 +561,92 @@ function LiveDepartureBoard({ data }) {
         return a.localeCompare(b)
       })
 
-      return { stopId, platformLetter, byRoute, sortedRoutes }
+      return { stopId, platformLetter, stopTowards, byRoute, sortedRoutes }
     })
 
     stops.sort((a, b) => a.platformLetter.localeCompare(b.platformLetter))
 
+    if (busView === 'chronological') {
+      return (
+        <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+          {stops.map(({ stopId, platformLetter, stopTowards, byRoute }) => {
+            const chronologicalDepartures = Object.values(byRoute)
+              .flat()
+              .sort((a, b) => a.timeToStation - b.timeToStation)
+
+            return (
+              <div key={stopId} className="w-full bg-white rounded-xl shadow-md overflow-hidden">
+                <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
+                  <p className="font-bold text-gray-700 text-base">
+                    Bus Stop {platformLetter}
+                    {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setBusView('grouped')}
+                    className="w-8 h-8 rounded-lg border border-gray-300 bg-white text-gray-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center justify-center"
+                    title="Group departures by route"
+                    aria-label="Group departures by route"
+                    aria-pressed="true"
+                  >
+                    <Columns2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {chronologicalDepartures.map((dep, index) => {
+                    const route = dep.lineId || dep.lineName || 'Unknown'
+                    const destination = cleanStationName(dep.destinationName || dep.towards || 'Unknown destination')
+                    const minsAway = Math.max(0, Math.round(dep.timeToStation / 60))
+
+                    return (
+                      <div
+                        key={`${dep.vehicleId || route}-${dep.expectedArrival || index}`}
+                        className="px-3 py-2 flex items-center gap-2"
+                      >
+                        <LinePill lineId="bus" label={route} />
+                        <div className="ml-auto min-w-0 flex items-center justify-end gap-3">
+                          <span className="text-sm text-gray-600 truncate text-right">{destination}</span>
+                          <span className={`text-xs font-bold px-2 py-1 rounded-full shrink-0 ${
+                            minsAway <= 2
+                              ? 'bg-red-100 text-red-600'
+                              : minsAway <= 5
+                              ? 'bg-orange-100 text-orange-600'
+                              : 'bg-green-100 text-green-600'
+                          }`}>
+                            {minsAway === 0 ? 'Due' : `${minsAway}m`}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )
+    }
+
     return (
-      <>
-        {stops.map(({ stopId, platformLetter, byRoute, sortedRoutes }) => (
-          <div key={stopId} className="bg-white rounded-xl shadow-md overflow-hidden">
-            <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center gap-2">
-              <span className="text-base">🚌</span>
-              <p className="font-bold text-gray-700 text-base">
+      <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+        {stops.map(({ stopId, platformLetter, stopTowards, byRoute, sortedRoutes }) => (
+          <div key={stopId} className="w-full bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
+              <Bus size={18} aria-hidden="true" />
+              <p className="font-bold text-gray-700 text-base mr-auto">
                 Bus Stop {platformLetter}
+                {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
               </p>
+              <button
+                type="button"
+                onClick={() => setBusView('chronological')}
+                className="w-8 h-8 rounded-lg border border-gray-300 bg-white text-gray-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center justify-center"
+                title="Show departures in time order"
+                aria-label="Show departures in time order"
+                aria-pressed="false"
+              >
+                <List size={16} aria-hidden="true" />
+              </button>
             </div>
             <div className={`grid gap-0 divide-x divide-gray-100 ${
               sortedRoutes.length === 1 ? 'grid-cols-1'
@@ -584,11 +661,11 @@ function LiveDepartureBoard({ data }) {
 
                 return (
                   <div key={route} className="p-3">
-                    <div className="flex items-center gap-2 mb-2 pb-1.5 border-b border-gray-100">
+                    <div className="flex items-start gap-2 mb-2 pb-1.5 border-b border-gray-100">
                       <LinePill lineId="bus" label={route} />
                       {towards && (
-                        <span className="text-xs text-gray-500 truncate">
-                          → {cleanStationName(towards)}
+                        <span className="flex-1 min-w-0 text-xs text-gray-500 leading-snug break-words">
+                          {cleanStationName(towards)}
                         </span>
                       )}
                     </div>
@@ -603,7 +680,7 @@ function LiveDepartureBoard({ data }) {
             </div>
           </div>
         ))}
-      </>
+      </div>
     )
   }
 

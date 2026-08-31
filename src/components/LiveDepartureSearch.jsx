@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Bus, Clock3, Repeat2, Search, TrainFront, TramFront } from 'lucide-react'
 import { searchStations } from '../api/tfl'
 import { getDarwinBoard } from '../api/darwin'
 import { normaliseDarwinBoard } from '../utils/normaliseDarwinBoard'
@@ -33,18 +34,42 @@ function hasDarwinEligibleModes(modes = []) {
   return (Array.isArray(modes) ? modes : []).some(isRailLikeMode)
 }
 
+function getBusStopTowards(stopPoint) {
+  if (!stopPoint) return ''
+
+  const directValue = stopPoint.towards || stopPoint.towardsName
+  const propertyValue = (stopPoint.additionalProperties || []).find(property =>
+    ['towards', 'direction', 'onwarddestination'].includes(
+      String(property.key || property.name || '').toLowerCase()
+    )
+  )?.value
+
+  return String(directValue || propertyValue || '')
+    .replace(/^towards\s+/i, '')
+    .trim()
+}
+
 async function fetchTflArrivals(stopIds) {
   if (!Array.isArray(stopIds) || stopIds.length === 0) {
     return []
   }
 
   const allArrivals = await Promise.all(
-    stopIds.map(id =>
-      fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
-        .then(r => r.ok ? r.json() : [])
-        .then(arrivals => arrivals.map(a => ({ ...a, _stopId: id })))
-        .catch(() => [])
-    )
+    stopIds.map(async id => {
+      const [arrivals, stopPoint] = await Promise.all([
+        fetch(`${BASE_URL}/StopPoint/${id}/Arrivals?app_key=${API_KEY}`)
+          .then(r => r.ok ? r.json() : [])
+          .catch(() => []),
+        isBusStopId(id)
+          ? fetch(`${BASE_URL}/StopPoint/${id}?app_key=${API_KEY}`)
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+          : Promise.resolve(null),
+      ])
+
+      const stopTowards = getBusStopTowards(stopPoint)
+      return arrivals.map(arrival => ({ ...arrival, _stopId: id, _stopTowards: stopTowards }))
+    })
   )
 
   const byVehiclePlatform = {}
@@ -348,8 +373,8 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     }
   }
 
-  function stationEmoji(station) {
-    if (station.isMerged) return '🔀'
+  function StationIcon({ station }) {
+    if (station.isMerged) return <Repeat2 size={17} aria-hidden="true" />
     const modes = station.modes || []
     const isTramOnly = modes.includes('tram') &&
       !modes.some(m => ['tube', 'elizabeth-line', 'overground',
@@ -357,15 +382,16 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     const isBusOnly = modes.includes('bus') &&
       !modes.some(m => ['tube', 'elizabeth-line', 'overground',
         'dlr', 'national-rail'].includes(m))
-    if (isTramOnly) return '🚊'
-    if (isBusOnly) return '🚌'
-    return '🚉'
+    if (isTramOnly) return <TramFront size={17} aria-hidden="true" />
+    if (isBusOnly) return <Bus size={17} aria-hidden="true" />
+    return <TrainFront size={17} aria-hidden="true" />
   }
 
   return (
     <div className="p-4 bg-white rounded-xl shadow-md">
-      <h2 className="text-lg font-bold mb-3 text-blue-700">
-        🕐 Live Departures
+      <h2 className="text-lg font-bold mb-3 text-blue-700 flex items-center gap-2">
+        <Clock3 size={20} aria-hidden="true" />
+        Live Departures
       </h2>
 
       <form onSubmit={handleSearch} className="flex flex-col gap-3">
@@ -385,7 +411,7 @@ function LiveDepartureSearch({ onDeparturesChange }) {
                   onClick={() => selectStation(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
-                  <span>{stationEmoji(station)}</span>
+                  <span><StationIcon station={station} /></span>
                   <span>{cleanStationName(station.name)}</span>
                 </li>
               ))}
@@ -397,7 +423,8 @@ function LiveDepartureSearch({ onDeparturesChange }) {
           type="submit"
           className="bg-blue-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-blue-700 transition-colors"
         >
-          Show Departures 🔍
+          <Search size={17} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
+          Show Departures
         </button>
       </form>
 

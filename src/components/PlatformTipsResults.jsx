@@ -592,9 +592,12 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
 
   function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
-    if (pos.carriage === 1) return 'Front carriage'
-    if (pos.carriage === pos.totalCarriages) return 'Rear carriage'
-    return `Carriage ${pos.carriage} of ${pos.totalCarriages}`
+    const positionHint = pos.carriage === 1
+      ? 'front'
+      : pos.carriage === pos.totalCarriages
+      ? 'rear'
+      : null
+    return `Carriage ${pos.carriage} of ${pos.totalCarriages}${positionHint ? ` (${positionHint})` : ''}`
   }
 
   function sideLabel(pos) {
@@ -668,21 +671,21 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
             <p className="text-xs font-bold text-gray-700 mb-2">📍 Best position</p>
 
             {!isMultiple && !isAny && (
-              <div className="text-left">
-                <p className="text-xs text-gray-600">{carriageLabel(positions[0])}</p>
-                <p className="text-xs text-gray-600">
+              <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+                <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(positions[0])}</p>
+                <p className="mt-1.5 text-sm font-semibold text-blue-700">
                   Door {positions[0].door}
-                  {sideLabel(positions[0]) ? ` · ${sideLabel(positions[0])}` : ''}
+                  {sideLabel(positions[0]) ? <span className="font-medium text-gray-500"> · {sideLabel(positions[0])}</span> : ''}
                 </p>
               </div>
             )}
 
             {/* ── Any carriage ── */}
             {!isMultiple && isAny && (
-              <div className="text-left">
-                <p className="text-xs text-gray-600">Any carriage</p>
+              <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+                <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
                 {sideLabel(firstPos) && (
-                  <p className="text-xs text-gray-600">{sideLabel(firstPos)}</p>
+                  <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
                 )}
               </div>
             )}
@@ -690,14 +693,14 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
             {isMultiple && (
               <div className="flex flex-col gap-2">
                 {positions.map((pos, i) => (
-                  <div key={`pos-${i}`} className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-left">
+                  <div key={`pos-${i}`} className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
                     {pos.label && (
-                      <p className="text-xs font-semibold text-blue-600 mb-0.5">{pos.label}</p>
+                      <p className="text-xs font-semibold text-blue-600 mb-1">{pos.label}</p>
                     )}
-                    <p className="text-xs text-gray-600">{carriageLabel(pos)}</p>
-                    <p className="text-xs text-gray-600">
+                    <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(pos)}</p>
+                    <p className="mt-1.5 text-sm font-semibold text-blue-700">
                       Door {pos.door}
-                      {sideLabel(pos) ? ` · ${sideLabel(pos)}` : ''}
+                      {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
                     </p>
                   </div>
                 ))}

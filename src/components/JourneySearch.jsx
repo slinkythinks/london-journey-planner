@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ArrowUpDown, Bus, MapPin, Search, TrainFront } from 'lucide-react'
 import { searchStations, reverseGeocode } from '../api/tfl'
 import MapSelector from './MapSelector'
 
@@ -214,8 +215,9 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
 
   return (
     <div className="p-4 bg-white rounded-xl shadow-md">
-      <h2 className="text-lg font-bold mb-3 text-blue-700">
-        🚇 Plan Your Journey
+      <h2 className="text-lg font-bold mb-3 text-blue-700 flex items-center gap-2">
+        <TrainFront size={20} aria-hidden="true" />
+        Plan Your Journey
       </h2>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -238,10 +240,10 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
                   <span>
-                    {station.isAddress ? '📍'
+                    {station.isAddress ? <MapPin size={17} aria-hidden="true" />
                       : station.modes?.includes('bus') &&
                         !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                      ? '🚌' : '🚉'}
+                      ? <Bus size={17} aria-hidden="true" /> : <TrainFront size={17} aria-hidden="true" />}
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -264,7 +266,7 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
             className="bg-white border border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-500 hover:text-blue-600 rounded-full w-8 h-8 flex items-center justify-center shadow-sm transition-colors"
             title="Swap stations"
           >
-            ⇅
+            <ArrowUpDown size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -286,10 +288,10 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >
                   <span>
-                    {station.isAddress ? '📍'
+                    {station.isAddress ? <MapPin size={17} aria-hidden="true" />
                       : station.modes?.includes('bus') &&
                         !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
-                      ? '🚌' : '🚉'}
+                      ? <Bus size={17} aria-hidden="true" /> : <TrainFront size={17} aria-hidden="true" />}
                   </span>
                   <span>{station.isAddress ? station.name : cleanStationName(station.name)}</span>
                 </li>
@@ -315,9 +317,9 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
             {[
-              { value: 'now', label: '🕐 Leave now' },
-              { value: 'departing', label: '🚉 Departing' },
-              { value: 'arriving', label: '🏁 Arriving' },
+              { value: 'now', label: 'Leave now' },
+              { value: 'departing', label: 'Departing' },
+              { value: 'arriving', label: 'Arriving' },
             ].map((option) => (
               <button
                 key={option.value}
@@ -363,7 +365,8 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
           type="submit"
           className="bg-blue-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-blue-700 transition-colors"
         >
-          Find Journeys 🔍
+          <Search size={17} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
+          Find Journeys
         </button>
 
       </form>
