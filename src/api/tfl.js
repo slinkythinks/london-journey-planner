@@ -166,6 +166,20 @@ export async function planJourney(from, to, timeOptions = {}) {
   return { ambiguous: false, journeys: cleanedJourneys }
 }
 
+export async function planJourneyWithPreference(from, to, timeOptions = {}, preference = null) {
+  const resolvedFrom = await resolveStationId(from)
+  const resolvedTo = await resolveStationId(to)
+
+  const journeys = await fetchJourneys(resolvedFrom, resolvedTo, preference, timeOptions)
+
+  if (!journeys.length) {
+    return { ambiguous: false, journeys: [] }
+  }
+
+  const cleanedJourneys = removeGatwickSpuriousWalks(journeys)
+  return { ambiguous: false, journeys: cleanedJourneys }
+}
+
 // ─────────────────────────────────────────────
 // LINE ROUTE SEQUENCE — Used for realistic maps and stop lists
 // ─────────────────────────────────────────────

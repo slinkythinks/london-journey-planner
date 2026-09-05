@@ -4,7 +4,7 @@ import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
-import { planJourney, getFaresBetweenStops, reverseGeocode, searchStations } from './api/tfl'
+import { planJourney, planJourneyWithPreference, getFaresBetweenStops, reverseGeocode, searchStations } from './api/tfl'
 import osiData from './data/osiPairs.json'
 import { findPinkFareRoute } from './utils/pinkFareRouteFinder'
 import JourneyMap from './components/JourneyMap'
@@ -2662,7 +2662,9 @@ function CheapestFareCard({
           </>
         )}
 
-                {!fare.heathrowLabel && onFindPinkFareRoute && (
+                  {!fare.heathrowLabel &&
+                    onFindPinkFareRoute &&
+                    !String(fare.routeDescription || '').toLowerCase().includes('default route') && (
           <div className="pt-1">
             {!pinkRouteState && (
               <button
@@ -2739,9 +2741,6 @@ function CheapestFareCard({
       <div className="w-full bg-pink-400 text-white px-4 py-3 flex items-center justify-between">
         <div className="text-left">
           <p className="font-bold text-lg">💰 Other fares available</p>
-          <p className="text-pink-100 text-sm">
-            No itinerary — plan your own route
-          </p>
           {/* ── Show fare endpoint stations when context is ambiguous ── */}
           {fareEndpointLabel && (
             <p className="text-pink-100 text-xs mt-0.5 font-medium">
@@ -2785,11 +2784,6 @@ function CheapestFareCard({
             ))}
           </div>
         )}
-
-        {/* Footer note */}
-        <p className="text-xs text-gray-400 leading-tight border-t border-gray-100 pt-2">
-          Plan your own route using these fares — no itinerary could be found automatically
-        </p>
 
       </div>
     </div>
@@ -3823,6 +3817,7 @@ function App() {
         to: lastSearchContext.to,
         timeOptions: lastSearchContext.timeOptions,
         planJourney,
+        planJourneyWithPreference,
         searchStations,
         debug: true,
       })
@@ -4079,12 +4074,12 @@ function App() {
               </div>
             )}
 
-            {/* <JourneyApiDebugPanel
+            <JourneyApiDebugPanel
               journeys={journeys}
               extractedFares={extractedFares}
               fareEndpointLabel={fareEndpointLabel}
               visible={journeys.length > 0}
-            /> */}
+            />
 
           </div>
         </div>

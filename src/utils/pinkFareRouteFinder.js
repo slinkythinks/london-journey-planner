@@ -34,6 +34,21 @@ const ZONE1_STATIONS = [
   'waterloo', 'westminster'
 ];
 
+const NATIONAL_RAIL_MODES = [
+  'national-rail', 'thameslink', 'southeastern', 'west midlands trains',
+  'southern', 'c2c', 'great northern', 'south western railway',
+  'chiltern railways', 'great western railway', 'overground',
+  'elizabeth-line', 'elizabeth'
+];
+
+const TUBE_LIKE_MODES = [
+  'tube', 'dlr', 'overground', 'elizabeth-line', 'elizabeth',
+  'windrush', 'lioness', 'mildmay', 'weaver', 'suffragette',
+  'liberty', 'northern', 'piccadilly', 'district', 'circle',
+  'victoria', 'bakerloo', 'jubilee', 'metropolitan',
+  'hammersmith-city', 'waterloo-city', 'waterloo & city', 'central'
+];
+
 function normaliseStation(value) {
   return cleanStationName(value || '').toLowerCase().trim();
 }
@@ -129,7 +144,52 @@ function parseSinglePattern(viaText) {
   return { groups };
 }
 
-function parseRouteDescription(routeDescription) {
+function makeNewCrossSpecialPatterns(text) {
+  const lowered = text.toLowerCase();
+  if (!lowered.includes('new cross gate/new cross')) return null;
+
+  const patterns = [
+    {
+      groups: [['New Cross Gate'], ['New Cross']],
+      meta: {
+        type: 'new-cross-gate-new-cross-walk',
+        forbidPreviousStop: { station: 'New Cross Gate', previous: 'Surrey Quays' },
+      },
+    },
+  ];
+
+  if (lowered.includes('canada water')) {
+    patterns.push({ groups: [['Canada Water']], meta: { type: 'canada-water-branch' } });
+  }
+  if (lowered.includes('shadwell')) {
+    patterns.push({ groups: [['Shadwell']], meta: { type: 'shadwell-branch' } });
+  }
+  if (lowered.includes('whitechapel')) {
+    patterns.push({ groups: [['Whitechapel']], meta: { type: 'whitechapel-branch' } });
+  }
+
+  return patterns;
+}
+
+function makeClaphamJunctionShepherdsBushPatterns(text) {
+  const lowered = text.toLowerCase();
+  if (!lowered.includes("clapham junction") || !lowered.includes("shepherd's bush") || !lowered.includes("west brompton") || !lowered.includes("earl's court")) {
+    return null;
+  }
+
+  return [
+    {
+      groups: [['Clapham Junction'], ["Shepherd's Bush"]],
+      meta: { type: 'clapham-junction-shepherds-bush-branch' },
+    },
+    {
+      groups: [['Clapham Junction'], ['West Brompton'], ["Earl's Court"]],
+      meta: { type: 'clapham-junction-west-brompton-earls-court-branch' },
+    },
+  ];
+}
+
+function parsePinkRouteDescription(routeDescription) {
   const text = String(routeDescription || '').trim();
   const lowered = text.toLowerCase();
 
@@ -139,6 +199,16 @@ function parseRouteDescription(routeDescription) {
 
   const viaIndex = lowered.indexOf('via ');
   const viaText = text.slice(viaIndex + 4).trim();
+
+  const specialNewCrossPatterns = makeNewCrossSpecialPatterns(viaText);
+  if (specialNewCrossPatterns?.length) {
+    return { valid: true, patterns: specialNewCrossPatterns };
+  }
+
+  const claphamShepherdsBushPatterns = makeClaphamJunctionShepherdsBushPatterns(viaText);
+  if (claphamShepherdsBushPatterns?.length) {
+    return { valid: true, patterns: claphamShepherdsBushPatterns };
+  }
 
   if (viaText.includes(' or via ')) {
     const routeOptions = viaText.split(/\s+or\s+via\s+/i).map((part) => part.trim());
@@ -155,6 +225,139 @@ function parseRouteDescription(routeDescription) {
   };
 }
 
+function parseNrLuChangeRouteDescription(routeDescription) {
+  const text = String(routeDescription || '').trim();
+  const lowered = text.toLowerCase();
+
+  const isPlainChange =
+    lowered.includes('changing between national rail and london underground at') ||
+    lowered.includes('changing between london underground and national rail at');
+
+  const isZone1Change =
+    lowered.includes('travelling on national rail and london underground in zone 1 changing at') ||
+    lowered.includes('travelling on london underground and national rail in zone 1 changing at');
+
+  if (!isPlainChange && !isZone1Change) {
+    return { valid: false, patterns: [] };
+  }
+
+  if (isZone1Change) {
+    const anchorText = text.replace(/^.*?changing at\s+/i, '').trim();
+    const stations = anchorText
+      .replace(/[()]/g, '')
+      .split(/,\s*|\s+or\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    return {
+      valid: true,
+      patterns: stations.map((station) => ({
+        groups: [[station]],
+        meta: { type: 'nr-lu-zone1-change', modeChangeAt: station },
+      })),
+    };
+  }
+
+  const afterAt = text.replace(/^.*?at\s+/i, '').trim();
+  const afterAtLower = afterAt.toLowerCase();
+
+  if (
+    afterAtLower.includes('london bridge or victoria') ||
+    afterAtLower.includes('victoria or london bridge')
+  ) {
+    const stations = [
+      'London Bridge',
+      'Victoria',
+      'Blackfriars',
+      'Cannon Street',
+      'Charing Cross',
+      'Waterloo',
+      'Waterloo East',
+    ];
+
+    return {
+      valid: true,
+      patterns: stations.map((station) => ({
+        groups: [[station]],
+        meta: { type: 'nr-lu-change-single', modeChangeAt: station },
+      })),
+    };
+  }
+
+  if (
+    afterAtLower.includes('battersea park/battersea power station') ||
+    afterAtLower.includes('battersea power station/battersea park')
+  ) {
+    return {
+      valid: true,
+      patterns: [
+        {
+          groups: [['Battersea Park'], ['Battersea Power Station']],
+          meta: {
+            type: 'nr-lu-change-corridor',
+            modeChangePair: ['Battersea Park', 'Battersea Power Station'],
+          },
+        },
+        {
+          groups: [['Elephant & Castle']],
+          meta: {
+            type: 'nr-lu-change-single',
+            modeChangeAt: 'Elephant & Castle',
+          },
+        },
+      ],
+    };
+  }
+
+  if (afterAtLower.includes('elephant & castle')) {
+    return {
+      valid: true,
+      patterns: [{
+        groups: [['Elephant & Castle']],
+        meta: { type: 'nr-lu-change-single', modeChangeAt: 'Elephant & Castle' },
+      }],
+    };
+  }
+
+  if (afterAtLower.includes('balham')) {
+    return {
+      valid: true,
+      patterns: [{
+        groups: [['Balham']],
+        meta: { type: 'nr-lu-change-single', modeChangeAt: 'Balham' },
+      }],
+    };
+  }
+
+  const stations = afterAt
+    .replace(/[()]/g, '')
+    .split(/,\s*|\s+or\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return {
+    valid: true,
+    patterns: stations.map((station) => ({
+      groups: [[station]],
+      meta: { type: 'nr-lu-change-single', modeChangeAt: station },
+    })),
+  };
+}
+
+function parseFareRouteDescription(routeDescription) {
+  const pink = parsePinkRouteDescription(routeDescription);
+  if (pink.valid) return pink;
+
+  const nrLu = parseNrLuChangeRouteDescription(routeDescription);
+  if (nrLu.valid) return nrLu;
+
+  return { valid: false, patterns: [] };
+}
+
+function reverseGroups(groups) {
+  return [...groups].reverse();
+}
+
 async function resolveAnchorId(searchStations, anchorName) {
   const results = await searchStations(anchorName);
   const transitOnly = (Array.isArray(results) ? results : []).filter(
@@ -165,13 +368,15 @@ async function resolveAnchorId(searchStations, anchorName) {
       )
   );
 
-  if (!transitOnly.length) return null;
-
   const exact = transitOnly.find(
     (station) => normaliseStation(station.name) === normaliseStation(anchorName)
   );
 
-  return (exact || transitOnly[0])?.id || null;
+  return {
+    anchorName,
+    candidateCount: transitOnly.length,
+    chosen: exact || transitOnly[0] || null,
+  };
 }
 
 function makeTimeOptionsAfter(isoString) {
@@ -221,45 +426,194 @@ function stitchJourneys(parts, fare) {
   };
 }
 
-async function getBestJourneyBetween(planJourney, from, to, timeOptions) {
-  const result = await planJourney(from, to, timeOptions);
-  if (!result?.journeys?.length) return null;
-
-  const valid = result.journeys.filter((journey) => !journeyUsesBus(journey));
-  if (!valid.length) return null;
-
-  return [...valid].sort((a, b) => a.duration - b.duration)[0] || null;
-}
-
-function chooseAnchorNames(groups) {
-  if (!groups.length) return [];
-  if (groups.length === 1) return [groups[0][0]];
-  if (groups.length === 2) return [groups[0][0], groups[1][0]];
-  return groups.map((group) => group[0]).filter(Boolean);
-}
-
 function journeyLikelyValidForPattern(journey, pattern) {
   if (!journey) return false;
   if (journeyUsesBus(journey)) return false;
-  if (journeyPassesZone1(journey)) return false;
-  return routeGroupsSatisfied(journey, pattern.groups);
+  if (pattern?.meta?.type !== 'nr-lu-zone1-change' && pattern?.meta?.type !== 'nr-lu-change-single' && pattern?.meta?.type !== 'nr-lu-change-corridor') {
+    if (journeyPassesZone1(journey)) return false;
+  }
+  if (!routeGroupsSatisfied(journey, pattern.groups)) return false;
+
+  if (pattern?.meta?.type === 'new-cross-gate-new-cross-walk') {
+    return validateNewCrossWalkPattern(journey, pattern.meta);
+  }
+
+  if (pattern?.meta?.type === 'nr-lu-zone1-change' || pattern?.meta?.type === 'nr-lu-change-single') {
+    return hasModalChangeAt(pattern.meta.modeChangeAt, journey?.legs || []);
+  }
+
+  if (pattern?.meta?.type === 'nr-lu-change-corridor') {
+    return hasModalChangeAcrossPair(pattern.meta.modeChangePair, journey?.legs || []);
+  }
+
+  return true;
 }
 
-function makeDebugBase(fare, parsed) {
-  return {
-    fare: {
-      routeDescription: fare?.routeDescription || null,
-      validatorInformation: fare?.validatorInformation || null,
-      ticketTime: fare?.ticketTime || null,
-      cost: fare?.cost ?? fare?.offPeakCost ?? null,
-    },
-    parsed,
-    attempts: [],
-  };
+function chooseAnchorPlans(groups) {
+  if (!groups.length) return [];
+
+  const firstLast = groups.length === 1
+    ? [groups[0][0]]
+    : [groups[0][0], groups[groups.length - 1][0]];
+
+  const allAnchors = groups.map((group) => group[0]).filter(Boolean);
+
+  const middleIndex = Math.floor(groups.length / 2);
+  const firstMiddleLast = groups.length >= 3
+    ? [groups[0][0], groups[middleIndex][0], groups[groups.length - 1][0]].filter(Boolean)
+    : firstLast;
+
+  const seen = new Set();
+  return [firstLast, allAnchors, firstMiddleLast].filter((plan) => {
+    const key = plan.join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
-function addAttempt(debug, attempt) {
-  debug.attempts.push(attempt);
+async function getJourneyCandidates(planJourneyWithPreference, planJourney, from, to, timeOptions) {
+  const least = await planJourneyWithPreference(from, to, timeOptions, 'leastinterchange');
+  const fastest = await planJourneyWithPreference(from, to, timeOptions, null);
+  const fallbackMerged = await planJourney(from, to, timeOptions);
+
+  return [
+    ...(least?.journeys || []),
+    ...(fastest?.journeys || []),
+    ...(fallbackMerged?.journeys || []),
+  ].filter(Boolean);
+}
+
+async function getBestSegmentJourney({
+  planJourneyWithPreference,
+  planJourney,
+  from,
+  to,
+  timeOptions,
+  debugAttempt,
+  toName,
+  allowZone1 = false,
+}) {
+  const candidates = await getJourneyCandidates(
+    planJourneyWithPreference,
+    planJourney,
+    from,
+    to,
+    timeOptions
+  );
+
+  const validCandidates = candidates
+    .filter((journey) => !journeyUsesBus(journey))
+    .map((journey) => ({
+      journey,
+      usesBus: journeyUsesBus(journey),
+      passesZone1: journeyPassesZone1(journey),
+      orderedStops: buildOrderedStops(journey),
+    }));
+
+  debugAttempt.segmentSearches.push({
+    from,
+    to,
+    toName,
+    requestedTime: timeOptions,
+    candidateCount: validCandidates.length,
+    candidates: validCandidates.map((item) => ({
+      duration: item.journey.duration,
+      startDateTime: item.journey.startDateTime,
+      arrivalDateTime: item.journey.arrivalDateTime,
+      passesZone1: item.passesZone1,
+      usesBus: item.usesBus,
+      orderedStops: item.orderedStops,
+    })),
+  });
+
+  const filtered = allowZone1
+    ? validCandidates
+    : validCandidates.filter((item) => !item.passesZone1);
+
+  const selected = (filtered.length ? filtered : validCandidates)
+    .sort((a, b) => a.journey.duration - b.journey.duration)[0];
+
+  return selected?.journey || null;
+}
+
+function getModalBucket(modeName) {
+  const lowered = String(modeName || '').toLowerCase();
+  if (NATIONAL_RAIL_MODES.includes(lowered)) return 'rail';
+  if (TUBE_LIKE_MODES.includes(lowered)) return 'tube';
+  return 'other';
+}
+
+function hasModalChangeAt(stationName, legs) {
+  const stationLower = normaliseStation(stationName);
+  const nonWalkingLegs = (Array.isArray(legs) ? legs : []).filter((leg) => leg?.mode?.name !== 'walking');
+
+  for (let i = 0; i < nonWalkingLegs.length - 1; i++) {
+    const current = nonWalkingLegs[i];
+    const next = nonWalkingLegs[i + 1];
+
+    const currentArrival = normaliseStation(current?.arrivalPoint?.commonName);
+    const nextDeparture = normaliseStation(next?.departurePoint?.commonName);
+
+    const sameStation = stationMatches(currentArrival, stationLower) || stationMatches(nextDeparture, stationLower);
+    if (!sameStation) continue;
+
+    const currentBucket = getModalBucket(current?.mode?.name);
+    const nextBucket = getModalBucket(next?.mode?.name);
+
+    if ((currentBucket === 'rail' && nextBucket === 'tube') || (currentBucket === 'tube' && nextBucket === 'rail')) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasModalChangeAcrossPair(pair, legs) {
+  const [left, right] = Array.isArray(pair) ? pair : [];
+  if (!left || !right) return false;
+
+  const nonWalkingLegs = (Array.isArray(legs) ? legs : []).filter((leg) => leg?.mode?.name !== 'walking');
+
+  for (let i = 0; i < nonWalkingLegs.length - 1; i++) {
+    const current = nonWalkingLegs[i];
+    const next = nonWalkingLegs[i + 1];
+
+    const currentArrival = normaliseStation(current?.arrivalPoint?.commonName);
+    const nextDeparture = normaliseStation(next?.departurePoint?.commonName);
+
+    const pairMatched =
+      (stationMatches(currentArrival, left) && stationMatches(nextDeparture, right)) ||
+      (stationMatches(currentArrival, right) && stationMatches(nextDeparture, left));
+
+    if (!pairMatched) continue;
+
+    const currentBucket = getModalBucket(current?.mode?.name);
+    const nextBucket = getModalBucket(next?.mode?.name);
+
+    if ((currentBucket === 'rail' && nextBucket === 'tube') || (currentBucket === 'tube' && nextBucket === 'rail')) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function validateNewCrossWalkPattern(journey, meta) {
+  const orderedStops = buildOrderedStops(journey);
+  const gateIndex = orderedStops.findIndex((stop) => stationMatches(stop, 'New Cross Gate'));
+  const newCrossIndex = orderedStops.findIndex((stop, idx) => idx > gateIndex && stationMatches(stop, 'New Cross'));
+
+  if (gateIndex === -1 || newCrossIndex === -1) return false;
+
+  if (meta?.forbidPreviousStop) {
+    const previousStop = orderedStops[gateIndex - 1] || '';
+    if (stationMatches(previousStop, meta.forbidPreviousStop.previous)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 export async function findPinkFareRoute({
@@ -268,26 +622,51 @@ export async function findPinkFareRoute({
   to,
   timeOptions,
   planJourney,
+  planJourneyWithPreference,
   searchStations,
   debug = false,
 }) {
-  const parsed = parseRouteDescription(fare?.routeDescription || '');
-  const debugInfo = makeDebugBase(fare, parsed);
+  const parsed = parseFareRouteDescription(fare?.routeDescription || '');
+  const debugInfo = {
+    fare: {
+      cost: fare?.cost ?? fare?.offPeakCost ?? null,
+      routeDescription: fare?.routeDescription || null,
+      validatorInformation: fare?.validatorInformation || null,
+      ticketTime: fare?.ticketTime || null,
+    },
+    parsed,
+    attempts: [],
+  };
 
-  try {
-    if (!parsed.valid || !parsed.patterns.length) {
-      const result = { success: false, reason: 'Could not interpret route description.' };
-      if (debug) result.debug = debugInfo;
-      return result;
-    }
+  if (!parsed.valid || !parsed.patterns.length) {
+    return {
+      success: false,
+      reason: 'Could not interpret route description.',
+      debug: debug ? debugInfo : undefined,
+    };
+  }
 
-    for (let patternIndex = 0; patternIndex < parsed.patterns.length; patternIndex += 1) {
-      const pattern = parsed.patterns[patternIndex];
-      const anchorNames = chooseAnchorNames(pattern.groups);
+  const patternVariants = parsed.patterns.flatMap((pattern, patternIndex) => {
+    const shouldReverse = !(pattern?.meta?.type === 'nr-lu-zone1-change' || pattern?.meta?.type === 'nr-lu-change-single' || pattern?.meta?.type === 'nr-lu-change-corridor');
+    return shouldReverse
+      ? [
+          { patternIndex, groups: pattern.groups, reversed: false, meta: pattern.meta || null },
+          { patternIndex, groups: reverseGroups(pattern.groups), reversed: true, meta: pattern.meta || null },
+        ]
+      : [
+          { patternIndex, groups: pattern.groups, reversed: false, meta: pattern.meta || null },
+        ];
+  });
+
+  for (const variant of patternVariants) {
+    const anchorPlans = chooseAnchorPlans(variant.groups);
+
+    for (const anchorPlan of anchorPlans) {
       const attempt = {
-        patternIndex,
-        groups: pattern.groups,
-        chosenAnchorNames: anchorNames,
+        patternIndex: variant.patternIndex,
+        reversed: variant.reversed,
+        groups: variant.groups,
+        chosenAnchorNames: anchorPlan,
         resolvedAnchors: [],
         segmentSearches: [],
         stitchedStops: [],
@@ -295,161 +674,103 @@ export async function findPinkFareRoute({
         failure: null,
       };
 
-      if (!anchorNames.length) {
-        attempt.failure = 'No anchors selected for pattern.';
-        addAttempt(debugInfo, attempt);
-        continue;
-      }
+      debugInfo.attempts.push(attempt);
 
       const resolvedAnchors = [];
-      let anchorResolutionFailed = false;
+      let failedResolution = false;
 
-      for (const anchorName of anchorNames) {
-        const results = await searchStations(anchorName);
-        const transitOnly = (Array.isArray(results) ? results : []).filter(
-          (station) =>
-            !station.isAddress &&
-            station.modes?.some((mode) =>
-              ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'tram'].includes(mode)
-            )
-        );
-
-        const exact = transitOnly.find(
-          (station) => normaliseStation(station.name) === normaliseStation(anchorName)
-        );
-
-        const resolved = exact || transitOnly[0] || null;
-
-        attempt.resolvedAnchors.push({
-          anchorName,
-          candidateCount: transitOnly.length,
-          chosen: resolved
-            ? {
-                id: resolved.id,
-                name: resolved.name,
-                modes: resolved.modes || [],
-              }
-            : null,
-        });
-
-        if (!resolved?.id) {
-          anchorResolutionFailed = true;
+      for (const anchorName of anchorPlan) {
+        const resolved = await resolveAnchorId(searchStations, anchorName);
+        attempt.resolvedAnchors.push(resolved);
+        if (!resolved?.chosen?.id) {
+          failedResolution = true;
           attempt.failure = `Could not resolve anchor: ${anchorName}`;
           break;
         }
-
-        resolvedAnchors.push({ name: anchorName, id: resolved.id, displayName: resolved.name });
+        resolvedAnchors.push(resolved);
       }
 
-      if (anchorResolutionFailed) {
-        addAttempt(debugInfo, attempt);
-        continue;
-      }
+      if (failedResolution) continue;
 
       const parts = [];
       let currentFrom = from;
       let currentTime = timeOptions;
-      let segmentFailed = false;
+      let failedSegment = false;
+      const allowZone1 = variant.meta?.type === 'nr-lu-zone1-change' || variant.meta?.type === 'nr-lu-change-single' || variant.meta?.type === 'nr-lu-change-corridor';
 
       for (const anchor of resolvedAnchors) {
-        const part = await getBestJourneyBetween(planJourney, currentFrom, anchor.id, currentTime);
-        attempt.segmentSearches.push({
+        const part = await getBestSegmentJourney({
+          planJourneyWithPreference,
+          planJourney,
           from: currentFrom,
-          to: anchor.id,
-          toName: anchor.displayName || anchor.name,
-          requestedTime: currentTime,
-          found: !!part,
-          duration: part?.duration ?? null,
-          startDateTime: part?.startDateTime ?? null,
-          arrivalDateTime: part?.arrivalDateTime ?? null,
-          busFree: part ? !journeyUsesBus(part) : null,
-          stops: part ? buildOrderedStops(part) : [],
+          to: anchor.chosen.id,
+          toName: anchor.chosen.name || anchor.anchorName,
+          timeOptions: currentTime,
+          debugAttempt: attempt,
+          allowZone1,
         });
 
         if (!part) {
-          segmentFailed = true;
-          attempt.failure = `No segment found from ${currentFrom} to ${anchor.displayName || anchor.name}`;
+          attempt.failure = `No valid segment found to ${anchor.anchorName}`;
+          failedSegment = true;
           break;
         }
 
         parts.push(part);
-        currentFrom = anchor.id;
+        currentFrom = anchor.chosen.id;
         currentTime = makeTimeOptionsAfter(part.arrivalDateTime);
       }
 
-      if (segmentFailed) {
-        addAttempt(debugInfo, attempt);
-        continue;
-      }
+      if (failedSegment) continue;
 
-      const finalPart = await getBestJourneyBetween(planJourney, currentFrom, to, currentTime);
-      attempt.segmentSearches.push({
+      const finalPart = await getBestSegmentJourney({
+        planJourneyWithPreference,
+        planJourney,
         from: currentFrom,
         to,
         toName: 'destination',
-        requestedTime: currentTime,
-        found: !!finalPart,
-        duration: finalPart?.duration ?? null,
-        startDateTime: finalPart?.startDateTime ?? null,
-        arrivalDateTime: finalPart?.arrivalDateTime ?? null,
-        busFree: finalPart ? !journeyUsesBus(finalPart) : null,
-        stops: finalPart ? buildOrderedStops(finalPart) : [],
+        timeOptions: currentTime,
+        debugAttempt: attempt,
+        allowZone1,
       });
 
       if (!finalPart) {
-        attempt.failure = 'No final segment found to destination.';
-        addAttempt(debugInfo, attempt);
+        attempt.failure = 'No valid final segment found to destination.';
         continue;
       }
 
       parts.push(finalPart);
 
       const stitched = stitchJourneys(parts, fare);
-      const stitchedStops = buildOrderedStops(stitched);
-      const usesBus = journeyUsesBus(stitched);
-      const passesZone1 = journeyPassesZone1(stitched);
-      const groupsSatisfied = routeGroupsSatisfied(stitched, pattern.groups);
+      attempt.stitchedStops = buildOrderedStops(stitched);
 
-      attempt.stitchedStops = stitchedStops;
       attempt.validation = {
-        usesBus,
-        passesZone1,
-        groupsSatisfied,
-        duration: stitched?.duration ?? null,
-        startDateTime: stitched?.startDateTime ?? null,
-        arrivalDateTime: stitched?.arrivalDateTime ?? null,
+        usesBus: journeyUsesBus(stitched),
+        passesZone1: journeyPassesZone1(stitched),
+        groupsSatisfied: routeGroupsSatisfied(stitched, variant.groups),
+        startDateTime: stitched?.startDateTime || null,
+        arrivalDateTime: stitched?.arrivalDateTime || null,
+        duration: stitched?.duration || null,
+        metaType: variant.meta?.type || null,
       };
 
-      if (journeyLikelyValidForPattern(stitched, pattern)) {
-        const result = {
-          success: true,
-          journey: stitched,
-          patternUsed: pattern,
-          anchors: resolvedAnchors,
-        };
-        if (debug) {
-          addAttempt(debugInfo, attempt);
-          result.debug = debugInfo;
-        }
-        return result;
+      if (!journeyLikelyValidForPattern(stitched, { groups: variant.groups, meta: variant.meta })) {
+        attempt.failure = 'Stitched journey failed validation.';
+        continue;
       }
 
-      attempt.failure = 'Stitched journey failed validation.';
-      addAttempt(debugInfo, attempt);
+      return {
+        success: true,
+        journey: stitched,
+        patternUsed: { groups: variant.groups, reversed: variant.reversed, meta: variant.meta || null },
+        debug: debug ? debugInfo : undefined,
+      };
     }
-
-    const result = { success: false, reason: 'Could not find a valid itinerary for this fare.' };
-    if (debug) result.debug = debugInfo;
-    return result;
-  } catch (error) {
-    const result = {
-      success: false,
-      reason: error instanceof Error ? error.message : 'Could not find a valid itinerary for this fare.',
-    };
-    if (debug) {
-      debugInfo.unhandledError = error instanceof Error ? error.message : String(error);
-      result.debug = debugInfo;
-    }
-    return result;
   }
+
+  return {
+    success: false,
+    reason: 'Could not find a valid itinerary for this fare.',
+    debug: debug ? debugInfo : undefined,
+  };
 }
