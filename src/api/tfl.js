@@ -400,6 +400,67 @@ export async function searchStations(query) {
     ]
   }
 
+
+  // ── King's Cross / St Pancras carveout ──
+// TfL returns HUBKGX which mixes everything together
+// Inject explicit separate entries for NR stations
+const queryLowerKGX = query.toLowerCase()
+const isKGXSearch = queryLowerKGX.includes('king') || queryLowerKGX.includes('st pancras')
+if (isKGXSearch) {
+  const kgxEntries = []
+
+  // ── Tube entry — always show when searching kings cross or st pancras ──
+  kgxEntries.push({
+    id: '940GZZLUKSX',
+    name: "King's Cross St. Pancras (Underground)",
+    modes: ['tube'],
+    isAddress: false,
+    modeCategory: 'tube',
+  })
+
+  // ── King's Cross NR + buses ──
+  kgxEntries.push({
+    id: ['910GKNGX', '490000129D', '490000129E', '490000129R'].join(','),
+    name: "King's Cross",
+    modes: ['national-rail', 'bus'],
+    isAddress: false,
+    modeCategory: 'rail',
+  })
+
+  // ── St Pancras International NR + buses ──
+  kgxEntries.push({
+    id: ['910GSTPX', '490001276S', '490004722A', '490004722M'].join(','),
+    name: 'St Pancras International',
+    modes: ['national-rail', 'bus'],
+    isAddress: false,
+    modeCategory: 'rail',
+  })
+
+  // ── Filter out HUBKGX and any KGX/STP related results from TfL ──
+  const nonKGXResults = (stopsData.matches || []).filter(s => {
+    const nameLower = (s.name || '').toLowerCase()
+    return !nameLower.includes("king's cross") &&
+           !nameLower.includes('kings cross') &&
+           !nameLower.includes('st pancras') &&
+           s.id !== 'HUBKGX'
+  })
+
+  const seenNames = new Set()
+  const seenIds = new Set()
+  const filteredOthers = nonKGXResults.filter(station => {
+    if (seenIds.has(station.id)) return false
+    seenIds.add(station.id)
+    const isBusStop = station.modes?.includes('bus') &&
+      !station.modes?.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
+    if (isBusStop) return true
+    if (seenNames.has(station.name)) return false
+    seenNames.add(station.name)
+    return true
+  })
+
+  return [...kgxEntries, ...filteredOthers, ...addressResults]
+}
+
   // ─────────────────────────────────────────────
   // NORMAL PATH
   // ─────────────────────────────────────────────
@@ -850,3 +911,12 @@ function deduplicateJourneys(journeys) {
     return true
   })
 }
+
+
+
+
+
+
+
+
+

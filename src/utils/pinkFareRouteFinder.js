@@ -141,7 +141,7 @@ function parseSinglePattern(viaText) {
     return splitAlternatives(part);
   });
 
-  return { groups };
+  return { groups, meta: null };
 }
 
 function makeNewCrossSpecialPatterns(text) {
@@ -161,11 +161,11 @@ function makeNewCrossSpecialPatterns(text) {
   if (lowered.includes('canada water')) {
     patterns.push({ groups: [['Canada Water']], meta: { type: 'canada-water-branch' } });
   }
-  if (lowered.includes('shadwell')) {
-    patterns.push({ groups: [['Shadwell']], meta: { type: 'shadwell-branch' } });
-  }
   if (lowered.includes('whitechapel')) {
     patterns.push({ groups: [['Whitechapel']], meta: { type: 'whitechapel-branch' } });
+  }
+  if (lowered.includes('shadwell')) {
+    patterns.push({ groups: [['Shadwell']], meta: { type: 'shadwell-branch' } });
   }
 
   return patterns;
@@ -173,7 +173,7 @@ function makeNewCrossSpecialPatterns(text) {
 
 function makeClaphamJunctionShepherdsBushPatterns(text) {
   const lowered = text.toLowerCase();
-  if (!lowered.includes("clapham junction") || !lowered.includes("shepherd's bush") || !lowered.includes("west brompton") || !lowered.includes("earl's court")) {
+  if (!lowered.includes('clapham junction') || !lowered.includes("shepherd's bush") || !lowered.includes('west brompton') || !lowered.includes("earl's court")) {
     return null;
   }
 
@@ -189,6 +189,29 @@ function makeClaphamJunctionShepherdsBushPatterns(text) {
   ];
 }
 
+function makeCanadaWaterWhitechapelShadwellPriorityPatterns(text) {
+  const lowered = text.toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
+  const accepted = new Set([
+    'canada water, shadwell or whitechapel',
+    'canada water or shadwell or whitechapel',
+    'canada water, whitechapel or shadwell',
+    'canada water or whitechapel or shadwell',
+    'whitechapel or canada water or shadwell',
+    'whitechapel, canada water or shadwell',
+    'shadwell or canada water or whitechapel',
+    'shadwell, canada water or whitechapel',
+  ]);
+
+  if (!accepted.has(lowered)) return null;
+
+  return [
+    { groups: [['Canada Water']], meta: { type: 'canada-water-priority-branch', hardAnchor: true } },
+    { groups: [['Whitechapel']], meta: { type: 'whitechapel-priority-branch', hardAnchor: true } },
+    { groups: [['Shadwell']], meta: { type: 'shadwell-priority-branch', hardAnchor: true } },
+  ];
+}
+
+
 function parsePinkRouteDescription(routeDescription) {
   const text = String(routeDescription || '').trim();
   const lowered = text.toLowerCase();
@@ -202,27 +225,60 @@ function parsePinkRouteDescription(routeDescription) {
 
   const specialNewCrossPatterns = makeNewCrossSpecialPatterns(viaText);
   if (specialNewCrossPatterns?.length) {
-    return { valid: true, patterns: specialNewCrossPatterns };
+    return { valid: true, patterns: decoratePatternsWithWillesdenJunctionCheckOnly(specialNewCrossPatterns) };
   }
 
   const claphamShepherdsBushPatterns = makeClaphamJunctionShepherdsBushPatterns(viaText);
   if (claphamShepherdsBushPatterns?.length) {
-    return { valid: true, patterns: claphamShepherdsBushPatterns };
+    return { valid: true, patterns: decoratePatternsWithWillesdenJunctionCheckOnly(claphamShepherdsBushPatterns) };
+  }
+
+  const canadaWhitechapelShadwellPatterns = makeCanadaWaterWhitechapelShadwellPriorityPatterns(viaText);
+  if (canadaWhitechapelShadwellPatterns?.length) {
+    return { valid: true, patterns: decoratePatternsWithWillesdenJunctionCheckOnly(canadaWhitechapelShadwellPatterns) };
   }
 
   if (viaText.includes(' or via ')) {
     const routeOptions = viaText.split(/\s+or\s+via\s+/i).map((part) => part.trim());
+    const patterns = routeOptions.map(parseSinglePattern).filter(Boolean);
+
     return {
       valid: true,
-      patterns: routeOptions.map(parseSinglePattern).filter(Boolean),
+      patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
     };
   }
 
   const parsed = parseSinglePattern(viaText);
+  const patterns = parsed ? [parsed] : [];
+
   return {
     valid: true,
-    patterns: parsed ? [parsed] : [],
+    patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
   };
+}
+
+function decoratePatternsWithWillesdenJunctionCheckOnly(patterns) {
+  return (patterns || []).map((pattern) => {
+    const groups = Array.isArray(pattern?.groups) ? pattern.groups : [];
+    const containsWillesdenJunction = groups.some((group) =>
+      (Array.isArray(group) ? group : []).some((candidate) =>
+        normaliseStation(candidate) === 'willesden junction'
+      )
+    );
+
+    if (!containsWillesdenJunction) {
+      return pattern;
+    }
+
+    return {
+      ...pattern,
+      meta: {
+        ...(pattern?.meta || {}),
+        checkOnlyStationsFirst: ['Willesden Junction'],
+        fallbackAnchorStations: ['Willesden Junction'],
+      },
+    };
+  });
 }
 
 function parseNrLuChangeRouteDescription(routeDescription) {
@@ -344,18 +400,72 @@ function parseNrLuChangeRouteDescription(routeDescription) {
   };
 }
 
-function parseFareRouteDescription(routeDescription) {
-  const pink = parsePinkRouteDescription(routeDescription);
-  if (pink.valid) return pink;
-
-  const nrLu = parseNrLuChangeRouteDescription(routeDescription);
-  if (nrLu.valid) return nrLu;
-
-  return { valid: false, patterns: [] };
+function parseRouteDescription(routeDescription) {
+  const nrLuParsed = parseNrLuChangeRouteDescription(routeDescription);
+  if (nrLuParsed.valid) return nrLuParsed;
+  return parsePinkRouteDescription(routeDescription);
 }
 
 function reverseGroups(groups) {
   return [...groups].reverse();
+}
+
+function chooseAnchorPlans(groups) {
+  if (!groups.length) return [];
+
+  const firstLast = groups.length === 1
+    ? [groups[0][0]]
+    : [groups[0][0], groups[groups.length - 1][0]];
+
+  const allAnchors = groups.map((group) => group[0]).filter(Boolean);
+
+  const middleIndex = Math.floor(groups.length / 2);
+  const firstMiddleLast = groups.length >= 3
+    ? [groups[0][0], groups[middleIndex][0], groups[groups.length - 1][0]].filter(Boolean)
+    : firstLast;
+
+  const seen = new Set();
+  return [firstLast, allAnchors, firstMiddleLast].filter((plan) => {
+    const key = plan.join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function chooseAnchorPlansForPattern(pattern) {
+  const meta = pattern?.meta || {};
+  const groups = pattern?.groups || [];
+
+  if (meta.checkOnlyStationsFirst?.length) {
+    const checkOnlySet = new Set(meta.checkOnlyStationsFirst.map((s) => normaliseStation(s)));
+
+    const withoutCheckOnly = groups
+      .map((group) => group.filter((candidate) => !checkOnlySet.has(normaliseStation(candidate))))
+      .filter((group) => group.length > 0);
+
+    const withFallbackAnchors = groups;
+
+    const plans = [];
+
+    for (const plan of chooseAnchorPlans(withoutCheckOnly)) {
+      plans.push({ plan, strategy: 'without-check-only' });
+    }
+
+    for (const plan of chooseAnchorPlans(withFallbackAnchors)) {
+      plans.push({ plan, strategy: 'with-check-only-fallback' });
+    }
+
+    const seen = new Set();
+    return plans.filter(({ plan, strategy }) => {
+      const key = `${strategy}|${plan.join('|')}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  return chooseAnchorPlans(groups).map((plan) => ({ plan, strategy: 'default' }));
 }
 
 async function resolveAnchorId(searchStations, anchorName) {
@@ -426,50 +536,109 @@ function stitchJourneys(parts, fare) {
   };
 }
 
-function journeyLikelyValidForPattern(journey, pattern) {
-  if (!journey) return false;
-  if (journeyUsesBus(journey)) return false;
-  if (pattern?.meta?.type !== 'nr-lu-zone1-change' && pattern?.meta?.type !== 'nr-lu-change-single' && pattern?.meta?.type !== 'nr-lu-change-corridor') {
-    if (journeyPassesZone1(journey)) return false;
-  }
-  if (!routeGroupsSatisfied(journey, pattern.groups)) return false;
+function hasNrLuModeChangeAt(stationName, journey) {
+  const stationLower = normaliseStation(stationName);
+  const nonWalkingLegs = (journey?.legs || []).filter((leg) => leg?.mode?.name !== 'walking');
 
-  if (pattern?.meta?.type === 'new-cross-gate-new-cross-walk') {
-    return validateNewCrossWalkPattern(journey, pattern.meta);
+  const arrivingLegs = nonWalkingLegs.filter((leg) =>
+    normaliseStation(leg?.arrivalPoint?.commonName).includes(stationLower)
+  );
+
+  const departingLegs = nonWalkingLegs.filter((leg) =>
+    normaliseStation(leg?.departurePoint?.commonName).includes(stationLower)
+  );
+
+  if (!arrivingLegs.length || !departingLegs.length) return false;
+
+  const allModes = [...arrivingLegs, ...departingLegs].map((leg) =>
+    String(leg?.mode?.name || '').toLowerCase()
+  );
+
+  const hasNationalRail = allModes.some((mode) => NATIONAL_RAIL_MODES.includes(mode));
+  const hasTubeLike = allModes.some((mode) => TUBE_LIKE_MODES.includes(mode));
+  const allNationalRail = allModes.every((mode) => NATIONAL_RAIL_MODES.includes(mode));
+
+  if (allNationalRail) return false;
+  return hasNationalRail && hasTubeLike;
+}
+
+function hasNrLuModeChangeAcrossPair(pair, journey) {
+  const [left, right] = pair;
+  if (!left || !right) return false;
+
+  const nonWalkingLegs = (journey?.legs || []).filter((leg) => leg?.mode?.name !== 'walking');
+  const orderedStops = buildOrderedStops(journey);
+
+  const leftSeen = orderedStops.some((stop) => stationMatches(stop, left));
+  const rightSeen = orderedStops.some((stop) => stationMatches(stop, right));
+  if (!leftSeen || !rightSeen) return false;
+
+  const leftModes = new Set();
+  const rightModes = new Set();
+
+  for (const leg of nonWalkingLegs) {
+    const dep = normaliseStation(leg?.departurePoint?.commonName);
+    const arr = normaliseStation(leg?.arrivalPoint?.commonName);
+    const mode = String(leg?.mode?.name || '').toLowerCase();
+
+    if (stationMatches(dep, left) || stationMatches(arr, left)) leftModes.add(mode);
+    if (stationMatches(dep, right) || stationMatches(arr, right)) rightModes.add(mode);
   }
 
-  if (pattern?.meta?.type === 'nr-lu-zone1-change' || pattern?.meta?.type === 'nr-lu-change-single') {
-    return hasModalChangeAt(pattern.meta.modeChangeAt, journey?.legs || []);
-  }
+  const leftHasNr = [...leftModes].some((mode) => NATIONAL_RAIL_MODES.includes(mode));
+  const leftHasTube = [...leftModes].some((mode) => TUBE_LIKE_MODES.includes(mode));
+  const rightHasNr = [...rightModes].some((mode) => NATIONAL_RAIL_MODES.includes(mode));
+  const rightHasTube = [...rightModes].some((mode) => TUBE_LIKE_MODES.includes(mode));
 
-  if (pattern?.meta?.type === 'nr-lu-change-corridor') {
-    return hasModalChangeAcrossPair(pattern.meta.modeChangePair, journey?.legs || []);
+  return (leftHasNr && rightHasTube) || (rightHasNr && leftHasTube) ||
+    (leftHasTube && rightHasNr) || (rightHasTube && leftHasNr);
+}
+
+function previousStopConstraintSatisfied(journey, constraint) {
+  if (!constraint?.station || !constraint?.previous) return true;
+
+  const orderedStops = buildOrderedStops(journey);
+  const target = normaliseStation(constraint.station);
+  const forbiddenPrevious = normaliseStation(constraint.previous);
+
+  for (let i = 1; i < orderedStops.length; i++) {
+    if (stationMatches(orderedStops[i], target) && stationMatches(orderedStops[i - 1], forbiddenPrevious)) {
+      return false;
+    }
   }
 
   return true;
 }
 
-function chooseAnchorPlans(groups) {
-  if (!groups.length) return [];
+function journeyLikelyValidForPattern(journey, pattern) {
+  if (!journey) return false;
+  if (journeyUsesBus(journey)) return false;
+  if (journeyPassesZone1(journey)) return false;
+  if (!routeGroupsSatisfied(journey, pattern.groups)) return false;
 
-  const firstLast = groups.length === 1
-    ? [groups[0][0]]
-    : [groups[0][0], groups[groups.length - 1][0]];
+  const meta = pattern?.meta || {};
 
-  const allAnchors = groups.map((group) => group[0]).filter(Boolean);
+  if (meta.forbidPreviousStop && !previousStopConstraintSatisfied(journey, meta.forbidPreviousStop)) {
+    return false;
+  }
 
-  const middleIndex = Math.floor(groups.length / 2);
-  const firstMiddleLast = groups.length >= 3
-    ? [groups[0][0], groups[middleIndex][0], groups[groups.length - 1][0]].filter(Boolean)
-    : firstLast;
+  if (meta.modeChangeAt && !hasNrLuModeChangeAt(meta.modeChangeAt, journey)) {
+    return false;
+  }
 
-  const seen = new Set();
-  return [firstLast, allAnchors, firstMiddleLast].filter((plan) => {
-    const key = plan.join('|');
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  if (meta.modeChangePair && !hasNrLuModeChangeAcrossPair(meta.modeChangePair, journey)) {
+    return false;
+  }
+
+  if (meta.checkOnlyStationsFirst?.length) {
+    const orderedStops = buildOrderedStops(journey);
+    const allPresent = meta.checkOnlyStationsFirst.every((station) =>
+      orderedStops.some((stop) => stationMatches(stop, station))
+    );
+    if (!allPresent) return false;
+  }
+
+  return true;
 }
 
 async function getJourneyCandidates(planJourneyWithPreference, planJourney, from, to, timeOptions) {
@@ -492,7 +661,6 @@ async function getBestSegmentJourney({
   timeOptions,
   debugAttempt,
   toName,
-  allowZone1 = false,
 }) {
   const candidates = await getJourneyCandidates(
     planJourneyWithPreference,
@@ -527,93 +695,11 @@ async function getBestSegmentJourney({
     })),
   });
 
-  const filtered = allowZone1
-    ? validCandidates
-    : validCandidates.filter((item) => !item.passesZone1);
-
-  const selected = (filtered.length ? filtered : validCandidates)
+  const nonZone1 = validCandidates.filter((item) => !item.passesZone1);
+  const selected = (nonZone1.length ? nonZone1 : validCandidates)
     .sort((a, b) => a.journey.duration - b.journey.duration)[0];
 
   return selected?.journey || null;
-}
-
-function getModalBucket(modeName) {
-  const lowered = String(modeName || '').toLowerCase();
-  if (NATIONAL_RAIL_MODES.includes(lowered)) return 'rail';
-  if (TUBE_LIKE_MODES.includes(lowered)) return 'tube';
-  return 'other';
-}
-
-function hasModalChangeAt(stationName, legs) {
-  const stationLower = normaliseStation(stationName);
-  const nonWalkingLegs = (Array.isArray(legs) ? legs : []).filter((leg) => leg?.mode?.name !== 'walking');
-
-  for (let i = 0; i < nonWalkingLegs.length - 1; i++) {
-    const current = nonWalkingLegs[i];
-    const next = nonWalkingLegs[i + 1];
-
-    const currentArrival = normaliseStation(current?.arrivalPoint?.commonName);
-    const nextDeparture = normaliseStation(next?.departurePoint?.commonName);
-
-    const sameStation = stationMatches(currentArrival, stationLower) || stationMatches(nextDeparture, stationLower);
-    if (!sameStation) continue;
-
-    const currentBucket = getModalBucket(current?.mode?.name);
-    const nextBucket = getModalBucket(next?.mode?.name);
-
-    if ((currentBucket === 'rail' && nextBucket === 'tube') || (currentBucket === 'tube' && nextBucket === 'rail')) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function hasModalChangeAcrossPair(pair, legs) {
-  const [left, right] = Array.isArray(pair) ? pair : [];
-  if (!left || !right) return false;
-
-  const nonWalkingLegs = (Array.isArray(legs) ? legs : []).filter((leg) => leg?.mode?.name !== 'walking');
-
-  for (let i = 0; i < nonWalkingLegs.length - 1; i++) {
-    const current = nonWalkingLegs[i];
-    const next = nonWalkingLegs[i + 1];
-
-    const currentArrival = normaliseStation(current?.arrivalPoint?.commonName);
-    const nextDeparture = normaliseStation(next?.departurePoint?.commonName);
-
-    const pairMatched =
-      (stationMatches(currentArrival, left) && stationMatches(nextDeparture, right)) ||
-      (stationMatches(currentArrival, right) && stationMatches(nextDeparture, left));
-
-    if (!pairMatched) continue;
-
-    const currentBucket = getModalBucket(current?.mode?.name);
-    const nextBucket = getModalBucket(next?.mode?.name);
-
-    if ((currentBucket === 'rail' && nextBucket === 'tube') || (currentBucket === 'tube' && nextBucket === 'rail')) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function validateNewCrossWalkPattern(journey, meta) {
-  const orderedStops = buildOrderedStops(journey);
-  const gateIndex = orderedStops.findIndex((stop) => stationMatches(stop, 'New Cross Gate'));
-  const newCrossIndex = orderedStops.findIndex((stop, idx) => idx > gateIndex && stationMatches(stop, 'New Cross'));
-
-  if (gateIndex === -1 || newCrossIndex === -1) return false;
-
-  if (meta?.forbidPreviousStop) {
-    const previousStop = orderedStops[gateIndex - 1] || '';
-    if (stationMatches(previousStop, meta.forbidPreviousStop.previous)) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 export async function findPinkFareRoute({
@@ -626,7 +712,7 @@ export async function findPinkFareRoute({
   searchStations,
   debug = false,
 }) {
-  const parsed = parseFareRouteDescription(fare?.routeDescription || '');
+  const parsed = parseRouteDescription(fare?.routeDescription || '');
   const debugInfo = {
     fare: {
       cost: fare?.cost ?? fare?.offPeakCost ?? null,
@@ -647,24 +733,24 @@ export async function findPinkFareRoute({
   }
 
   const patternVariants = parsed.patterns.flatMap((pattern, patternIndex) => {
-    const shouldReverse = !(pattern?.meta?.type === 'nr-lu-zone1-change' || pattern?.meta?.type === 'nr-lu-change-single' || pattern?.meta?.type === 'nr-lu-change-corridor');
-    return shouldReverse
-      ? [
-          { patternIndex, groups: pattern.groups, reversed: false, meta: pattern.meta || null },
-          { patternIndex, groups: reverseGroups(pattern.groups), reversed: true, meta: pattern.meta || null },
-        ]
-      : [
-          { patternIndex, groups: pattern.groups, reversed: false, meta: pattern.meta || null },
-        ];
+    if (pattern?.meta?.type?.includes('priority-branch') || pattern?.meta?.type?.includes('new-cross') || pattern?.meta?.type?.includes('nr-lu')) {
+      return [{ patternIndex, groups: pattern.groups, meta: pattern.meta || null, reversed: false }];
+    }
+
+    return [
+      { patternIndex, groups: pattern.groups, meta: pattern.meta || null, reversed: false },
+      { patternIndex, groups: reverseGroups(pattern.groups), meta: pattern.meta || null, reversed: true },
+    ];
   });
 
   for (const variant of patternVariants) {
-    const anchorPlans = chooseAnchorPlans(variant.groups);
+    const anchorPlans = chooseAnchorPlansForPattern({ groups: variant.groups, meta: variant.meta });
 
-    for (const anchorPlan of anchorPlans) {
+    for (const { plan: anchorPlan, strategy } of anchorPlans) {
       const attempt = {
         patternIndex: variant.patternIndex,
         reversed: variant.reversed,
+        anchorStrategy: strategy,
         groups: variant.groups,
         chosenAnchorNames: anchorPlan,
         resolvedAnchors: [],
@@ -696,7 +782,6 @@ export async function findPinkFareRoute({
       let currentFrom = from;
       let currentTime = timeOptions;
       let failedSegment = false;
-      const allowZone1 = variant.meta?.type === 'nr-lu-zone1-change' || variant.meta?.type === 'nr-lu-change-single' || variant.meta?.type === 'nr-lu-change-corridor';
 
       for (const anchor of resolvedAnchors) {
         const part = await getBestSegmentJourney({
@@ -707,7 +792,6 @@ export async function findPinkFareRoute({
           toName: anchor.chosen.name || anchor.anchorName,
           timeOptions: currentTime,
           debugAttempt: attempt,
-          allowZone1,
         });
 
         if (!part) {
@@ -731,7 +815,6 @@ export async function findPinkFareRoute({
         toName: 'destination',
         timeOptions: currentTime,
         debugAttempt: attempt,
-        allowZone1,
       });
 
       if (!finalPart) {
@@ -748,10 +831,10 @@ export async function findPinkFareRoute({
         usesBus: journeyUsesBus(stitched),
         passesZone1: journeyPassesZone1(stitched),
         groupsSatisfied: routeGroupsSatisfied(stitched, variant.groups),
+        metaType: variant.meta?.type || null,
         startDateTime: stitched?.startDateTime || null,
         arrivalDateTime: stitched?.arrivalDateTime || null,
         duration: stitched?.duration || null,
-        metaType: variant.meta?.type || null,
       };
 
       if (!journeyLikelyValidForPattern(stitched, { groups: variant.groups, meta: variant.meta })) {
@@ -762,7 +845,7 @@ export async function findPinkFareRoute({
       return {
         success: true,
         journey: stitched,
-        patternUsed: { groups: variant.groups, reversed: variant.reversed, meta: variant.meta || null },
+        patternUsed: { groups: variant.groups, meta: variant.meta || null, reversed: variant.reversed },
         debug: debug ? debugInfo : undefined,
       };
     }

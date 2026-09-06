@@ -267,19 +267,45 @@ function LiveDepartureSearch({ onDeparturesChange }) {
 
           transitOnly.forEach(s => {
             const cleaned = cleanStationName(s.name).toLowerCase().trim()
+            const modes = s.modes || []
 
-            if (mergedMap.has(cleaned)) {
-              const existing = mergedMap.get(cleaned)
+            // ── Determine if this is primarily a NR station ──
+            const isNROnly = modes.some(m => isRailLikeMode(m)) &&
+              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'tram', 'bus'].includes(m))
+
+            const isTubeOnly = modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground'].includes(m)) &&
+              !modes.some(m => isRailLikeMode(m)) &&
+              !modes.some(m => ['bus', 'tram'].includes(m))
+
+            const isBusOnly = modes.some(m => m === 'bus') &&
+              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'tram'].includes(m))
+
+            const isTramOnly = modes.some(m => m === 'tram') &&
+              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'bus'].includes(m))
+
+            // ── Use name + mode category as merge key ──
+            // This keeps NR and tube entries separate at the same station
+            const modeCategory = isNROnly ? 'rail'
+              : isTubeOnly ? 'tube'
+              : isBusOnly ? 'bus'
+              : isTramOnly ? 'tram'
+              : 'mixed'
+
+            const mergeKey = `${cleaned}|${modeCategory}`
+
+            if (mergedMap.has(mergeKey)) {
+              const existing = mergedMap.get(mergeKey)
               existing.allIds.push(s.id)
-              existing.modes = [...new Set([...existing.modes, ...(s.modes || [])])]
+              existing.modes = [...new Set([...existing.modes, ...modes])]
               existing.isMerged = true
             } else {
-              mergedMap.set(cleaned, {
+              mergedMap.set(mergeKey, {
                 id: s.id,
                 allIds: [s.id],
                 name: s.name,
-                modes: s.modes || [],
+                modes,
                 isMerged: false,
+                modeCategory,
               })
             }
           })
@@ -321,23 +347,47 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     setSearched(true)
     onDeparturesChange(null)
 
+    console.log('=== DEPARTURE SEARCH DEBUG ===', {
+  stationId,
+  stationName,
+  selectedStationModes,
+  query,
+})
+
     try {
       const stationIds = stationId.split(',')
       const stopIds = await resolveAllStops(stationIds)
 
       const shouldTryDarwin = hasDarwinEligibleModes(selectedStationModes)
-      const crsResolution = shouldTryDarwin
+
+      // ── Determine if this is a pure NR station ──
+      // Pure NR stations have no tube/DLR/overground/bus/tram modes
+      // TfL Arrivals API doesn't serve NR — only Darwin does
+      // ── Pure NR station — use Darwin only, no TfL arrivals ──
+     const isPureNR = selectedStationModes.length > 0 &&
+        selectedStationModes.every(m => m === 'national-rail')
+
+      const tflStopIds = isPureNR
+        ? []  // Darwin handles NR, TfL Arrivals doesn't
+        : stopIds.filter(id => {
+            const idStr = String(id || '')
+            if (idStr.startsWith('910G')) return false  // exclude NR from TfL
+            return true  // include 940G tube, 490 bus, tram
+          })
+
+      // ── For pure NR, resolve CRS from the station ID directly ──
+      const crsResolution = (shouldTryDarwin || isPureNR)
         ? resolveCrs({ stopIds, stationName, query })
         : { crs: null, matchedBy: null, matchedValue: null }
 
+
       const crs = crsResolution?.crs || null
 
-      const tflStopIds = shouldTryDarwin
-        ? getTflOnlyStopIds(stopIds, selectedStationModes)
-        : stopIds
 
       const [tflDepartures, darwinPayload] = await Promise.all([
-        fetchTflArrivals(tflStopIds),
+        tflStopIds.length > 0
+          ? fetchTflArrivals(tflStopIds)
+          : Promise.resolve([]),
         shouldTryDarwin && crs
           ? getDarwinBoard(crs).catch(err => {
               console.error('Darwin fetch failed:', err)
@@ -350,6 +400,12 @@ function LiveDepartureSearch({ onDeparturesChange }) {
 
       const hasTfl = tflDepartures.length > 0
       const hasDarwin = Boolean(darwinBoard && !darwinBoard.empty)
+
+      
+      console.log('=== RESOLVED STOP IDs ===', stopIds)
+console.log('=== CRS RESOLUTION ===', crsResolution)
+console.log('=== TFL STOP IDs ===', tflStopIds)
+
 
       onDeparturesChange({
         stationName,
@@ -375,13 +431,12 @@ function LiveDepartureSearch({ onDeparturesChange }) {
 
   function StationIcon({ station }) {
     if (station.isMerged) return <Repeat2 size={17} aria-hidden="true" />
+    if (station.modeCategory === 'rail') return <TrainFront size={17} aria-hidden="true" />
     const modes = station.modes || []
     const isTramOnly = modes.includes('tram') &&
-      !modes.some(m => ['tube', 'elizabeth-line', 'overground',
-        'dlr', 'national-rail', 'bus'].includes(m))
+      !modes.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'bus'].includes(m))
     const isBusOnly = modes.includes('bus') &&
-      !modes.some(m => ['tube', 'elizabeth-line', 'overground',
-        'dlr', 'national-rail'].includes(m))
+      !modes.some(m => ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m))
     if (isTramOnly) return <TramFront size={17} aria-hidden="true" />
     if (isBusOnly) return <Bus size={17} aria-hidden="true" />
     return <TrainFront size={17} aria-hidden="true" />

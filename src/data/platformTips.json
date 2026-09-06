@@ -300,6 +300,43 @@
 
 
 
+
+    {
+      "id": "elizabeth-ealing-wb1",
+      "line": "elizabeth",
+      "previousStop": "London Paddington",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "left"
+      },
+      "reason": "Near front of train - go up stairs for any interchange or exit."
+    },
+    {
+      "id": "elizabeth-ealing-wb2",
+      "line": "elizabeth",
+      "previousStop": "Acton Main Line",
+      "alightAt": "Ealing Broadway",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "left"
+      },
+      "reason": "Near front of train - go up stairs for any interchange or exit."
+    },
+
+
     {
       "id": "elizabeth-ealingbroadwayeb1",
       "line": "elizabeth",
@@ -350,6 +387,41 @@
         "side": "left"
       },
       "reason": "Near middle/back of train - for any interchange or exit."
+    },
+
+    {
+      "id": "elizabeth-aml-eb1",
+      "line": "elizabeth",
+      "previousStop": "Ealing Broadway",
+      "alightAt": "Acton Main Line",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "left"
+      },
+      "reason": "Near front of train - go up stairs/lift for exit."
+    },
+    {
+      "id": "elizabeth-aml-wb1",
+      "line": "elizabeth",
+      "previousStop": "London Paddington",
+      "alightAt": "Acton Main Line",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "left"
+      },
+      "reason": "Near back of train - go up stairs/lift for exit."
     },
 
     {
