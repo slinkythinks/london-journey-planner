@@ -14,6 +14,7 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
   const mapInstanceRef = useRef(null)
   const fromMarkerRef = useRef(null)
   const toMarkerRef = useRef(null)
+  const selectionLineRef = useRef(null)
 
   // ── Keep both callback refs in sync with latest props ──
   // Leaflet's click handler is registered once on mount and would
@@ -83,6 +84,21 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
       }).addTo(mapInstanceRef.current).bindPopup('To')
     }
   }, [toCoords])
+
+  // Draw a direct connection once both map points have been selected.
+  useEffect(() => {
+    if (!mapInstanceRef.current) return
+    if (selectionLineRef.current) selectionLineRef.current.remove()
+
+    if (fromCoords && toCoords) {
+      selectionLineRef.current = L.polyline([fromCoords, toCoords], {
+        color: '#2563eb',
+        weight: 3,
+        opacity: 0.8,
+        dashArray: '8 6',
+      }).addTo(mapInstanceRef.current)
+    }
+  }, [fromCoords, toCoords])
 
   // Fit bounds when both markers set
   useEffect(() => {

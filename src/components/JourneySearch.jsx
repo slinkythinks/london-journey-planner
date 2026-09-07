@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ArrowUpDown, Bus, MapPin, Search, TrainFront } from 'lucide-react'
+import { ArrowUpDown, Bus, MapPin, Search, TrainFront, X } from 'lucide-react'
 import { searchStations, reverseGeocode } from '../api/tfl'
 import MapSelector from './MapSelector'
 
@@ -56,6 +56,10 @@ function useDebounce(value, delay) {
     return () => clearTimeout(timer)
   }, [value, delay])
   return debouncedValue
+}
+
+function getJourneyStationId(station) {
+  return String(station?.id || '').split(',')[0]
 }
 
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
@@ -145,9 +149,25 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
     setToQuery(value)
   }
 
+  function clearFrom() {
+    setFrom('')
+    setFromId('')
+    setFromQuery('')
+    setFromSuggestions([])
+    setFromCoords(null)
+  }
+
+  function clearTo() {
+    setTo('')
+    setToId('')
+    setToQuery('')
+    setToSuggestions([])
+    setToCoords(null)
+  }
+
   function selectFrom(station) {
     setFrom(station.isAddress ? station.name : cleanStationName(station.name))
-    setFromId(station.id)
+    setFromId(getJourneyStationId(station))
     setFromSuggestions([])
     setFromQuery('')
     if (station.isAddress) {
@@ -160,7 +180,7 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
 
   function selectTo(station) {
     setTo(station.isAddress ? station.name : cleanStationName(station.name))
-    setToId(station.id)
+    setToId(getJourneyStationId(station))
     setToSuggestions([])
     setToQuery('')
     if (station.isAddress) {
@@ -229,8 +249,19 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
             placeholder="From — station, address or postcode..."
             value={from}
             onChange={handleFromChange}
-            className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${from ? 'pr-10' : ''}`}
           />
+          {from && (
+            <button
+              type="button"
+              onClick={clearFrom}
+              aria-label="Clear from location"
+              title="Clear from location"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border-0 bg-transparent p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {fromSuggestions.length > 0 && (
             <ul className="absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto">
               {fromSuggestions.map((station) => (
@@ -277,8 +308,19 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
             placeholder="To — station, address or postcode..."
             value={to}
             onChange={handleToChange}
-            className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${to ? 'pr-10' : ''}`}
           />
+          {to && (
+            <button
+              type="button"
+              onClick={clearTo}
+              aria-label="Clear to location"
+              title="Clear to location"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border-0 bg-transparent p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {toSuggestions.length > 0 && (
             <ul className="absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto">
               {toSuggestions.map((station) => (

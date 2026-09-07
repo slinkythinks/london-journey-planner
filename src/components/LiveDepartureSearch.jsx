@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Bus, Clock3, Repeat2, Search, TrainFront, TramFront } from 'lucide-react'
+import { Bus, Clock3, Repeat2, Search, TrainFront, TramFront, X } from 'lucide-react'
 import { searchStations } from '../api/tfl'
 import { getDarwinBoard } from '../api/darwin'
 import { normaliseDarwinBoard } from '../utils/normaliseDarwinBoard'
@@ -561,6 +561,16 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     setSuggestions([])
   }
 
+  function clearSearch() {
+    setQuery('')
+    setStationId('')
+    setStationName('')
+    setSelectedStationModes([])
+    setSelectedSelectionType(null)
+    setSuggestions([])
+    onDeparturesChange(null)
+  }
+
   async function handleSearch(e) {
     e.preventDefault()
     if (!stationId) {
@@ -672,8 +682,19 @@ function LiveDepartureSearch({ onDeparturesChange }) {
             placeholder="Search station, tram stop or bus stop..."
             value={query}
             onChange={handleQueryChange}
-            className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${query ? 'pr-10' : ''}`}
           />
+          {query && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Clear station search"
+              title="Clear station search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border-0 bg-transparent p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {suggestions.length > 0 && (
             <ul className="absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto">
               {suggestions.map((station) => (

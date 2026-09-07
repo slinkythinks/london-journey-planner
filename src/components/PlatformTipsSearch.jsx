@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Lightbulb, Search } from 'lucide-react'
+import { Lightbulb, Search, X } from 'lucide-react'
 import { searchStations } from '../api/tfl'
 import platformTipsData from '../data/platformTips.json'
 
@@ -81,6 +81,12 @@ function PlatformTipsSearch({ onSelection }) {
     setSearchResults([])
   }
 
+  const clearSearch = () => {
+    setSearchQuery('')
+    setSearchResults([])
+    setSelectedStation(null)
+  }
+
   // ── Submit — show platform tips ──
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -111,8 +117,19 @@ function PlatformTipsSearch({ onSelection }) {
             value={searchQuery}
             onChange={(e) => handleStationSearch(e.target.value)}
             placeholder="Search station..."
-            className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+            className={`w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 ${searchQuery ? 'pr-10' : ''}`}
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Clear station search"
+              title="Clear station search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border-0 bg-transparent p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {searchResults.length > 0 && (
             <ul className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 z-50 max-h-48 overflow-y-auto">
               {searchResults.map((station, i) => (
