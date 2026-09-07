@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { ArrowUpDown, Bus, MapPin, Search, TrainFront, X } from 'lucide-react'
 import { searchStations, reverseGeocode } from '../api/tfl'
-import MapSelector from './MapSelector'
 
 function cleanStationName(name) {
   if (!name) return ''
@@ -341,19 +340,6 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
             </ul>
           )}
         </div>
-
-        {/* ── Map inline — mobile only (hidden on lg+) ── */}
-        {showMap && !isExpanded && (
-          <div className="lg:hidden">
-            <MapSelector
-              fromCoords={fromCoords}
-              toCoords={toCoords}
-              onMapClick={handleMapClick}
-              onSetMode={handleSetMode}
-              selectingMode={selectingMode}
-            />
-          </div>
-        )}
 
         {/* Time selector */}
         <div className="flex flex-col gap-2">

@@ -87,6 +87,11 @@
     display: flex;
   }
 
+  /* Adjust this value to change the mobile map height. */
+  .journey-map-selector {
+    height: 300px !important;
+  }
+
   .journey-leg-card .px-4 {
     padding-left: 0.75rem;
     padding-right: 0.75rem;

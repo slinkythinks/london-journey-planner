@@ -148,7 +148,7 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
       )}
       <div
         ref={mapRef}
-        className="w-full rounded-lg overflow-hidden border border-gray-200"
+        className="journey-map-selector w-full rounded-lg overflow-hidden border border-gray-200"
         style={{ height: hideControls ? '500px' : '400px' }}
       />
     </div>

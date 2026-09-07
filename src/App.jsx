@@ -4063,7 +4063,7 @@ function App() {
 
         {/* ── Journey Planner tab ── */}
         {activeTab === 'journey' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-2 lg:gap-6">
 
           {/* LEFT — Search */}
           <div className="flex flex-col gap-6">
@@ -4079,7 +4079,7 @@ function App() {
 
             {/* ── Desktop map — shown in right panel when map is toggled ── */}
             {journeyMapState?.showMap !== undefined && journeyMapState?.showMap !== null && (
-              <div className="hidden lg:block bg-white rounded-xl shadow-md overflow-hidden">
+              <div className="bg-white rounded-xl shadow-md overflow-hidden">
 
                 {/* ── Header — always visible, acts as toggle when collapsed ── */}
                 <div
@@ -4089,8 +4089,11 @@ function App() {
                   className="w-full px-4 py-3 border-b border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-semibold text-gray-700">
+                    <span className="hidden lg:inline text-sm font-semibold text-gray-700">
                       🗺️ Map selector - Click on the map to set locations
+                    </span>
+                    <span className="lg:hidden text-sm font-semibold text-gray-700">
+                      🗺️ View map
                     </span>
                     {/* ── Show set locations as pills when collapsed ── */}
                     {!journeyMapState.showMap && (
