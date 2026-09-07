@@ -36,79 +36,31 @@ import newOverEndImg from './assets/710_end.png'
 import piccFrontImg from './assets/picc_front.jpeg'
 import piccMiddleImg from './assets/picc_middle.jpeg'
 import piccEndImg from './assets/picc_end.jpeg'
-import busImg from './assets/bus.png'
+import busImg from './assets/bus.jpg'
 import superloopImg from './assets/superloop.png'
 import bakerloopImg from './assets/bakerloop.png'
 import streetdeckImg from './assets/streetdeck.png'
+import geminiDdImg from './assets/geminidd.png'
+import enviro200SdImg from './assets/enviro200sd.png'
+import electric200MmcImg from './assets/electric200mmc.png'
+import singleDeckImg from './assets/singledeck.jpg'
+import enviro400CityImg from './assets/enviro400city.jpg'
+import enviro400MmcImg from './assets/enviro400mmc.jpg'
+import newRoutemasterImg from './assets/newroutemaster.jpg'
 import dlrImg from './assets/dlr.png'
 import southernElectroFront from './assets/southern377_front.png'
 import southernElectroMiddle from './assets/southern377_middle.png'
 import southernElectroEnd from './assets/southern377_end.png'
 import tramImg from './assets/tram.png'
 
-// Bus numbers that use the StreetDeck image in expanded journey view.
-// Add more route numbers here as required.
-
-/*
-B5LH/Eclipse Gemini 2D = ['29', '52', '139', '436']
-B5LH/Enviro400H MMC 2D = ['47', '91', '177']
-B5LH/Gemini 2 2D = ['96', '102', '186', '263', '280', '328', '335', '368', '432']
-B5LH/Gemini 3 2D = ['1', '2', '6', '18', '34', '52', '71', '74', '79', '85', '92', '95', '105', '107', '114', '116', '120', '135', '140', '144', '155', '171', '182', '203', '220', '221', '222', '237', '249', '260', '302', '340', '370', '406', '423', '430', '460', '468', '481', 'E9']
-B5LH 10.5m/EvoSeti 2D = ['4', '7', '13', '22', '30', '37', '78', '90', '144', '147', '274', '308', '333', '452', 'SL8']
-B9TL 10.4m/Gemini 2 2D = ['28', '81', '83', '89', '127', '231', '258', '476', '483', '486', 'E1', 'E2', 'E8', 'SL7']
-BYD B11E02 10.9m 2D = ['7', '60', '101', '129', '141', '188', '210', '292', '320', '321', '405', '412', '466', '473', 'SL2', 'SL4', 'SL5']
-BZL (dd) 10.9m/MCV 2D = ['58', '242', '251', '276']
-BZL (sd)/MCV 2D = ['187', '487', '314', '228', '251', '276', '316', '384']
-Citaro K 10.5m 2D = ['117']
-D8UR 10.2m/Enviro200MMC EV 2D = ['152', '214', '290', '366', '398', 'D3', 'H9', 'H10']
-D8UR 10.8m/Enviro200MMC EV 2D = ['39', '46', '70', '108', '163', '164', '184', '219', '226', '235', '265', '325', '339', '359', '371', '376', '396', '413', 'C1', 'SCS', 'W15']
-D8UR 9.7m/Enviro200 MMC EV 2D = ['100', '439', '450', 'B13', 'S2']
-D9UR 12m/Enviro200 MMC EV 2D = ['108', '444']
-DB300 10.4m/Gemini 2 2D = ['41', '121', '158', '175', '191', '194', '217', '592']
-DD 10.9m/E400MMC EV = ['157']
-DD 10.9m/Enviro400EV 2D = ['357']
-DD 10.9m/Enviro400EV City 2D = ['40', '43', '49', '57', '63', '69', '80', '93', '94', '106', '125', '132', '142', '154', '160', '173', '174', '183', '212', '213', '262', '264', '281', '292', '295', '319', '353', '357', '371', '381', 'BL1', 'SL9', 'SL10', 'U5']
-E100EV/Enviro100EV 8.5m = ['146', '233', '322', 'B14', 'G1', 'R3', 'R8', 'W12']
-E20D 10.5m/Enviro200 2D = ['299', '389', '399']
-E20D 10.5m/Enviro200 MMC 2D = ['167', '284', '326', '380', '440', 'P12', 'U10']
-E20D 10.9m/Enviro200 2D = ['126', '201', '206', '225', '226', '331', '346', '382', '410', '488', '490', 'H25', 'W13']
-E20D 10.9m/Enviro200 MMC 2D = ['72', '110', '112', '130', '181', '190', '195', '209', '216', '223', '224', '272', '288', '303', '309', '350', '362', '364', '411', '465', '469', '499', 'D6', 'H11', 'H17', 'H18', 'H19', 'H22', 'K2', 'K3', 'R68']
-E20D 11.5m/Enviro200 MMC 2D = ['293', 'H28', 'H37']
-E20D 9.0m/Enviro200 1D = ['124', '315', '318', '354', '383', '434', 'K1', 'K4', 'K5', 'R1', 'R4', 'R5', 'R10', 'S4', 'W4']
-E20D 9.0m/Enviro200 MMC 1D = ['192', '273', '336', '356', '367', '394', '404', '462', '464', 'E5', 'E10', 'H26', 'S3', 'U9']
-E20D 9.8m/Enviro200 2D = ['234', '327', '346', 'R2', 'R11', 'W6']
-E20D 9.8m/Enviro200 MMC 2D = ['193', '309', '393', '395', '397', 'D6', 'P13', 'W16', 'W19']
-E200Dart 10.2m/Enviro200 1D = ['312']
-E200Dart 10.2m/Enviro200 2D = ['166', '244', '246', '296', '300', '312', '324', '326', '336', '346', '372', '375', '386', '398', '407', '419', 'A10', 'B11', 'H13', 'P13', 'S1', 'U1', 'U2', 'U7', 'W9']
-E200Dart 10.8m/Enviro200 2D = ['170', '246', '300', '323', 'H22']
-E200Dart 8.9m/Enviro200 1D = ['162', '385']
-E200Dart 9.3m/Enviro200 2D = ['309', '386', 'P13', 'S1']
-E40D 10.2m/Enviro400 2D = ['36', '62', '75', '89', '104', '128', '136', '147', '178', '179', '207', '208', '220', '238', '241', '252', '256', '275', '278', '285', '291', '298', '304', '372', '403', '418', '422', '496', 'W3']
-E40D 10.2m/Enviro400 MMC 2D = ['54', '62', '75', '136', '208', '285', '294', '498']
-E40D 10.2m/Enviro400H MMC 2D = ['278']
-E40H 10.2m/Enviro400H 2D = ['31', '45', '56', '88', '156', '180', '205', '282', '345', '407']
-E40H 10.2m/Enviro400H City 2D = ['20', '26', '198', '388']
-E40H 10.2m/Enviro400H MMC 2D = ['5', '14', '25', '35', '37', '42', '53', '77', '78', '109', '115', '122', '145', '156', '161', '171', '172', '185', '197', '202', '205', '207', '241', '265', '278', '343', '344', '363', '425', '427', '482', 'C10', 'E3', 'E6', 'H12', 'H14', 'P5', 'SL1']
-E40H/Enviro400H MMC 2D = ['202']
-E400EV 10.5m = ['SL3']
-Enviro400EV 10.5m 2D = ['196', 'SL6']
-Kite Electroliner = ['143', '153', '155', '218', '255', '268', '355', '360', '378', '485', 'C11', 'E6', 'E7', 'R70', '33', 'B16']
-MetroCity EV = ['379', 'W5', 'W11', '339', '377']
-MetroDecker EV 10.5m 2D = ['23', '134', '200', '317']
-New Bus for London 3D = ['3', '8', '9', '11', '12', '15', '16', '17', '21', '27', '32', '38', '55', '59', '67', '68', '73', '76', '87', '137', '148', '149', '159', '176', '189', '211', '215', '248', '253', '254', '259', '267', '313', '390', '415', '453', 'EL1', 'EL2', 'EL3', 'H32', 'H91', 'H98', 'SL11']
-Solo SR 7.9m 1D = ['H2', 'H3']
-Streetdeck/Gemini 3 2D = ['44', '452']
-Streetlite DF 10.8m 2D = ['232', '236', '276', '286', 'P4']
-Streetlite DF 11.5m 2D = ['227']
-Streetlite DF 9.7m 2D = ['410']
-Streetlite WF 8.8m 1D = ['352', '354', '383', '424', '456', '463']
-Trident 10.5m/Enviro400 2D = ['61']
-Trident 9.9m/Enviro400 2D = ['51', '66', '99', '103', '127', '150', '165', '174', '252', '256', '289', '329', '330', '365', '401', '422', '428', '467', '474', '486', 'E3', 'U3', 'U4', 'W8']
-e.City Gold 10.7m = ['433', 'C10', 'P5']
-ie-Tram 12m 2D = ['358']
-? = ['301', '310', '493', 'SL12']
-*/
-const STREETDECK_BUS_NUMBERS = ['245', '97', '123', '50', '64', '86', '98', '111', '113', '119', '131', '133', '142', '151', '169', '199', '204', '230', '240', '242', '243', '247', '257', '261', '266', '269', '270', '277', '287', '297', '306', '307', '317', '337', '341', 'C3', 'D7', 'W7']
+const STREETDECK_BUS_NUMBERS = ['N263', 'N266', 'N277', 'N279', 'N242', 'N140', 'N155', 'N113', 'N98', 'N74', 'N83', 'N86', 'N22', 'N18', 'N7','N5', 'N2', '174', '89', '26', '198', '134', '200', '317', '61', '196', '103', '44', '58', '242', '473', '7', '60', '101', '129', '141', '188', '210', '320', '321', '405', '412', '466', '4', '13', '22', '30', '90', '144', '274', '308', '333', '452', '1', '2', '6', '18', '34', '52', '71', '74', '79', '85', '92', '95', '105', '107', '114', '116', '120', '135', '140',  '155', '182', '203', '220', '221', '222', '237', '249', '260', '302', '340', '370', '406', '423', '430', '460', '468', '481', 'E9','245', '97', '123', '50', '64', '86', '98', '111', '113', '119', '131', '133', '151', '169', '199', '204', '230', '240', '242', '243', '247', '257', '261', '266', '269', '270', '277', '287', '297', '306', '307', '337', '341', 'C3', 'D7', 'W7']
+const GEMINI_DD_BUS_NUMBERS = [ 'N65', 'N41', 'N28', 'N29', 'W3', '29', '139', '96', '102', '186', '263', '280', '328', '335', '368', '432','41', '121', '158', '175', '191', '194', '217', '592', '28', '81', '83', '231', '258', '476', '483', '486', 'E1', 'E2', 'E8']
+const ENVIRO200_SD_BUS_NUMBERS = ['146', '386',  '233', '322', 'B14', 'G1', 'R3', 'R8', 'W12', '192', '273', '336', '356', '367', '394', '404', '462', '464', 'E5', 'E10', 'H26', 'S3', 'U9', '162', '385', '470', 'H2', 'H3', '124', '315', '318', '354', '383', '434', 'K1', 'K4', 'K5', 'R1', 'R4', 'R5', 'R10', 'S4', 'W4']
+const ELECTRIC200_MMC_BUS_NUMBERS = ['N72', 'N33', '170', '246', '300', '323', 'H22', '166', '244', '246', '296', '300', '312', '324', '326', '346', '375', '386', '398',  '419', 'A10', 'B11', 'H13',  'S1', 'U1', 'U2', 'U7', 'W9', '193', '393', '395', '397', 'D6', 'W16', 'W19', '234', '327',  'R2', 'R11', 'W6', '126', '201', '206', '225', '226', '331', '382',  '488', '490', 'H25', 'W13', '167', '284', '326', '380', '440', 'P12', 'U10', '293', 'H28', 'H37', '72', '110', '112', '130', '181', '190', '195', '209', '216', '223', '224', '272', '288', '303', '309', '350', '362', '364', '411', '465', '469', '499', 'D6', 'H11', 'H17', 'H18', 'H19', 'H22', 'K2', 'K3', 'R68', '456','310', '493', '358', 'P13', 'S1', '299', '389', '399', '379', 'W5', 'W11', '339', '377', '152', '214', '290', '366', '398', 'D3', 'H9', 'H10', '39', '46', '70', '108', '163', '164', '184', '219', '226', '235', '265', '325', '339', '359', '371', '376', '396', '413', 'C1', 'SCS', 'W15', '100', '439', '450', 'B13', 'S2', '108', '444', '433', 'C10', 'P5', '143', '153', '218', '255', '268', '355', '360', '378', '485', 'C11', 'E6', 'E7', 'R70', '33', 'B16', '187', '487', '314', '228', '251', '276', '316', '384', '312']
+const SINGLEDECK_BUS_NUMBERS = ['117', '227', '410', '232', '236', '286', 'P4', '352', '424', '463']
+const ENVIRO400_CITY_BUS_NUMBERS = ['N550', 'N551', 'N381', 'N133', 'N26', '47', '91', '177', '157', '301', '357', '388', '40', '43', '49', '57', '63', '69', '80', '93', '94', '106', '125', '132', '142', '154', '160', '173', '183', '212', '213', '262', '264', '281', '292', '295', '319', '353', '357', '381', 'U5']
+const ENVIRO400_MMC_BUS_NUMBERS = ['N343', 'N199', 'N205', 'N207', 'N250', 'N171', 'N136', 'N118', 'N109', 'N97', 'N89', 'N91','N68', 'N63', 'N44', 'N53', 'N31', 'N25', 'N21', 'N11', 'N1','20', '23', '51', '66', '99', '127', '150', '165', '252', '256', '289', '329', '330', '365', '401', '422', '428', '467', '474', 'U3', 'U4', 'W8', '104', '128', '136', '147', '178', '179', '207', '208', '238', '241', '252', '256', '275', '278', '285', '291', '298', '304', '372', '403', '418', '422', '496','62','36','75','31', '45', '56', '88', '156', '180', '205', '282', '345', '407', '5', '14', '25', '35', '37', '42', '53', '77', '78', '109', '115', '122', '145', '156', '161', '171', '172', '185', '197', '202', '205', '207', '241', '278', '343', '344', '363', '425', '427', '482', 'E3', 'H12', 'H14', '54', '62', '75', '136', '208', '285', '294', '498', '278', '436', '202']
+const NEW_ROUTEMASTER_BUS_NUMBERS = ['N472', 'N253', 'N137', 'N87', 'N73', 'N55', 'N38', 'N27', 'N32', 'N19', 'N20', 'N15', 'N8', 'N9', 'N3','3', '8', '9', '11', '12', '15', '16', '17', '21', '27', '32', '38', '55', '59', '67', '68', '73', '76', '87', '137', '148', '149', '159', '176', '189', '211', '215', '248', '253', '254', '259', '267', '313', '390', '415', '453', 'EL1', 'EL2', 'EL3', 'H32', 'H91', 'H98']
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -2208,7 +2160,7 @@ function PlatformTip({ tip }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, showTip = false }) {
+function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, isGeminiDd, isEnviro200Sd, isElectric200Mmc, isSingleDeck, isEnviro400City, isEnviro400Mmc, isNewRoutemaster, showTip = false }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
@@ -2373,8 +2325,8 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
           <div className="w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center">
             {showBusImage ? (
               <img
-                src={isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
-                alt={isStreetdeck ? 'StreetDeck bus' : isBakerloop ? 'Bakerloop bus' : isSuperloop ? 'Superloop bus' : 'Bus'}
+                src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
+                alt={isNewRoutemaster ? 'New Routemaster bus' : isEnviro400Mmc ? 'Enviro400 MMC bus' : isEnviro400City ? 'Enviro400 City bus' : isSingleDeck ? 'Single-decker bus' : isElectric200Mmc ? 'Electric 200 MMC bus' : isEnviro200Sd ? 'Enviro200 single-decker bus' : isGeminiDd ? 'Gemini DD bus' : isStreetdeck ? 'StreetDeck bus' : isBakerloop ? 'Bakerloop bus' : isSuperloop ? 'Superloop bus' : 'Bus'}
                 className="w-full max-w-[180px] object-contain"
               />
             ) : showTramImage ? (
@@ -2511,6 +2463,13 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
                 const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
                 const isBakerloopLeg = isBusLeg && lineId.trim().toUpperCase() === 'BL1'
                 const isStreetdeckLeg = isBusLeg && STREETDECK_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isGeminiDdLeg = isBusLeg && GEMINI_DD_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isEnviro200SdLeg = isBusLeg && ENVIRO200_SD_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isElectric200MmcLeg = isBusLeg && ELECTRIC200_MMC_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isSingleDeckLeg = isBusLeg && SINGLEDECK_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isEnviro400CityLeg = isBusLeg && ENVIRO400_CITY_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isEnviro400MmcLeg = isBusLeg && ENVIRO400_MMC_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                const isNewRoutemasterLeg = isBusLeg && NEW_ROUTEMASTER_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
                 const tip = leg.mode?.name !== 'walking' && !isBusLeg
                   ? findPlatformTip(leg, nextLeg)
                   : null
@@ -2525,6 +2484,13 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
                     isSuperloop={isSuperloopLeg}
                     isBakerloop={isBakerloopLeg}
                     isStreetdeck={isStreetdeckLeg}
+                    isGeminiDd={isGeminiDdLeg}
+                    isEnviro200Sd={isEnviro200SdLeg}
+                    isElectric200Mmc={isElectric200MmcLeg}
+                    isSingleDeck={isSingleDeckLeg}
+                    isEnviro400City={isEnviro400CityLeg}
+                    isEnviro400Mmc={isEnviro400MmcLeg}
+                    isNewRoutemaster={isNewRoutemasterLeg}
                     showTip={true}
                   />
                 )
