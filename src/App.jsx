@@ -2166,6 +2166,9 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
   const isBus = leg.mode?.name === 'bus'
+  const isTube = ['tube', 'underground'].includes(
+    (leg.mode?.name || leg.mode?.id || '').toLowerCase()
+  )
 
   const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
   const lineName = rawLineName.replace(/^tramway\s*/i, '').trim() || 'Tram'
@@ -2202,7 +2205,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
     leg.mode?.name
     )
   return (
-    <div className="rounded-lg border border-gray-200 overflow-hidden">
+    <div className="journey-leg-card rounded-lg border border-gray-200 overflow-hidden">
 
       {/* Colour bar at top */}
       <div
@@ -2211,7 +2214,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
       />
 
       {/* Leg header */}
-      <div className="flex items-center justify-between p-4 bg-white">
+      <div className="journey-leg-header flex items-center justify-between p-4 bg-white">
         <div className="flex items-center gap-3">
           <span className="text-2xl">
             {isBus ? '🚌' : '🚇'}
@@ -2220,7 +2223,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
             <p className="font-bold text-gray-800">
               {lineName}
               {direction ? (
-                <span className="font-normal text-gray-500 text-sm ml-2">
+                <span className={`font-normal text-gray-500 text-sm ml-2 ${isTube ? 'journey-tube-destination' : ''}`}>
                   → towards {cleanStationName(direction)}
                 </span>
               ) : null}
@@ -2269,7 +2272,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
           }`}>
 
     {/* Departure station */}
-    <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
+    <div className="journey-station-detail flex items-center gap-3 px-4 py-2 bg-gray-50">
       <div className="flex flex-col items-center">
         <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow" />
         <div className="w-0.5 h-4 bg-gray-300" />
@@ -2282,6 +2285,16 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
           <p className="text-xs text-gray-400">Depart {departureTime}</p>
         )}
       </div>
+    </div>
+
+    <div className="journey-mobile-route px-3 py-1.5 bg-gray-50 items-center gap-1 min-w-0">
+      <span className="font-semibold text-gray-800 text-sm truncate">
+        {cleanStationName(departureStation)}
+      </span>
+      <span className="text-gray-400 shrink-0" aria-hidden="true">→</span>
+      <span className="font-semibold text-gray-800 text-sm truncate text-right">
+        {cleanStationName(arrivalStation)}
+      </span>
     </div>
 
       {/* Expandable intermediate stops */}
@@ -2303,7 +2316,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
       )}
 
       {/* Arrival station */}
-      <div className="flex items-center gap-3 px-4 py-2 bg-gray-50">
+      <div className="journey-station-detail flex items-center gap-3 px-4 py-2 bg-gray-50">
         <div className="flex flex-col items-center">
           <div className="w-0.5 h-4 bg-gray-300" />
           <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow" />
@@ -2454,7 +2467,7 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
             )}
 
             {/* All legs with platform tips */}
-            <div className="flex flex-col gap-3">
+            <div className="journey-group-legs flex flex-col gap-3">
               {journey.legs.map((leg, i) => {
                 const nextLeg = journey.legs[i + 1] || null
                 const isBusLeg = leg.mode?.name === 'bus'
@@ -2619,7 +2632,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       )}
 
       {/* Journey legs */}
-      <div className="p-4 flex flex-col gap-3">
+      <div className="journey-group-legs p-4 flex flex-col gap-3">
         {first.legs.map((leg, i) => (
           <JourneyLeg key={i} leg={leg} />
         ))}
