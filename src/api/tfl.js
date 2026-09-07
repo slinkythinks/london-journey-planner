@@ -400,12 +400,13 @@ export async function searchStations(query) {
     ]
   }
 
+  const addressResults = await fetchAddressResults(false)
 
   // ── King's Cross / St Pancras carveout ──
 // TfL returns HUBKGX which mixes everything together
 // Inject explicit separate entries for NR stations
 const queryLowerKGX = query.toLowerCase()
-const isKGXSearch = queryLowerKGX.includes('king') || queryLowerKGX.includes('st pancras')
+const isKGXSearch = queryLowerKGX.includes('kin') || queryLowerKGX.includes('st pancras')
 if (isKGXSearch) {
   const kgxEntries = []
 
@@ -485,8 +486,6 @@ if (isKGXSearch) {
     seenNames.add(station.name)
     return true
   })
-
-  const addressResults = await fetchAddressResults(false)
 
   return [...sortStops(stops, query), ...addressResults]
 }

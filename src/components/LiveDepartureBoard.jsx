@@ -450,8 +450,8 @@ function LiveDepartureBoard({ data }) {
       : null
 
     return (
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
           {/* ── Coloured line dot ── */}
           {lineDotColour && (
             <div
@@ -463,7 +463,7 @@ function LiveDepartureBoard({ data }) {
             {time}
           </span>
           {showDestination && destination && (
-            <span className="text-gray-500 text-xs truncate">
+            <span className="text-gray-500 text-xs whitespace-normal break-words">
               → {destination}
             </span>
           )}
@@ -605,7 +605,7 @@ function LiveDepartureBoard({ data }) {
                       >
                         <LinePill lineId="bus" label={route} />
                         <div className="ml-auto min-w-0 flex items-center justify-end gap-3">
-                          <span className="text-sm text-gray-600 truncate text-right">{destination}</span>
+                          <span className="text-sm text-gray-600 whitespace-normal break-words text-right">{destination}</span>
                           <span className={`text-xs font-bold px-2 py-1 rounded-full shrink-0 ${
                             minsAway <= 2
                               ? 'bg-red-100 text-red-600'
@@ -648,10 +648,10 @@ function LiveDepartureBoard({ data }) {
                 <List size={16} aria-hidden="true" />
               </button>
             </div>
-            <div className={`grid gap-0 divide-x divide-gray-100 ${
-              sortedRoutes.length === 1 ? 'grid-cols-1'
-              : sortedRoutes.length === 2 ? 'grid-cols-2'
-              : 'grid-cols-3'
+            <div className={`grid grid-cols-1 gap-0 divide-y divide-gray-100 md:divide-y-0 md:divide-x ${
+              sortedRoutes.length === 1 ? 'md:grid-cols-1'
+              : sortedRoutes.length === 2 ? 'md:grid-cols-2'
+              : 'md:grid-cols-3'
             }`}>
               {sortedRoutes.map(route => {
                 const routeDeps = byRoute[route]
@@ -729,10 +729,10 @@ function LiveDepartureBoard({ data }) {
                 {group.lineIds.map(id => <LinePill key={id} lineId={id} />)}
               </div>
             </div>
-            <div className={`grid gap-0 divide-x divide-gray-100 ${
-              group.columns.length === 1 ? 'grid-cols-1'
-              : group.columns.length === 2 ? 'grid-cols-2'
-              : 'grid-cols-3'
+            <div className={`grid grid-cols-1 gap-0 divide-y divide-gray-100 md:divide-y-0 md:divide-x ${
+              group.columns.length === 1 ? 'md:grid-cols-1'
+              : group.columns.length === 2 ? 'md:grid-cols-2'
+              : 'md:grid-cols-3'
             }`}>
               {group.columns.map((col, j) => (
                 <div key={j} className="p-3">
@@ -757,10 +757,10 @@ function LiveDepartureBoard({ data }) {
                 <LinePill lineId={lineId || lineName} />
               </div>
             </div>
-            <div className={`grid gap-0 divide-x divide-gray-100 ${
-              Object.keys(platforms).length === 1 ? 'grid-cols-1'
-              : Object.keys(platforms).length === 2 ? 'grid-cols-2'
-              : 'grid-cols-3'
+            <div className={`grid grid-cols-1 gap-0 divide-y divide-gray-100 md:divide-y-0 md:divide-x ${
+              Object.keys(platforms).length === 1 ? 'md:grid-cols-1'
+              : Object.keys(platforms).length === 2 ? 'md:grid-cols-2'
+              : 'md:grid-cols-3'
             }`}>
               {Object.entries(platforms).map(([platform, platformDeps]) => (
                 <div key={platform} className="p-3">

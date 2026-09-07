@@ -98,17 +98,18 @@ function CallingPointsPanel({ departure }) {
   }, [callingPoints]);
 
   return (
-    <div className="border-t border-gray-100 bg-gray-50 px-4 py-4">
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
-        <div className="flex flex-col gap-3">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Service details</div>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-600">
-              {departure?.serviceId ? (
-                <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
-                  ID: {departure.serviceId}
-                </span>
-              ) : null}
+    <div className="border-t border-gray-100 bg-gray-50 px-3 py-3 sm:px-4 sm:py-4">
+      <div className="flex flex-col gap-3 sm:gap-4">
+        {(
+          departure?.rsid ||
+          departure?.futureDelay ||
+          departure?.futureCancellation ||
+          departure?.isReverseFormation ||
+          departure?.detachFront ||
+          departure?.cancelReason
+        ) ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2 text-xs text-gray-600">
               {departure?.rsid ? (
                 <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
                   RSID: {departure.rsid}
@@ -135,15 +136,17 @@ function CallingPointsPanel({ departure }) {
                 </span>
               ) : null}
             </div>
+
+            {departure?.cancelReason ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">
+                <div className="font-semibold">Cancellation reason</div>
+                <div className="mt-1 whitespace-pre-line break-words">{departure.cancelReason}</div>
+              </div>
+            ) : null}
           </div>
+        ) : null}
 
-          {departure?.cancelReason ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">
-              <div className="font-semibold">Cancellation reason</div>
-              <div className="mt-1 whitespace-pre-line break-words">{departure.cancelReason}</div>
-            </div>
-          ) : null}
-
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
           <div>
             <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Calling points</div>
             {callingPoints.length === 0 ? (
@@ -152,7 +155,7 @@ function CallingPointsPanel({ departure }) {
               </div>
             ) : (
               <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
-                <div className="grid grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                <div className="hidden grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
                   <span>Calling point</span>
                   <span>ST</span>
                   <span>Expected</span>
@@ -162,10 +165,11 @@ function CallingPointsPanel({ departure }) {
                     const showPointReason = !cancellationStats.allCancelledOrReasoned && point?.cancelReason;
 
                     return (
-                      <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 px-3 py-2.5 text-sm items-center">
+                      <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_0.8fr] sm:gap-3 sm:py-2.5 sm:items-center">
                         <div className="min-w-0">
-                          <div className="font-medium text-gray-800 truncate">
+                          <div className="font-medium text-gray-800 whitespace-normal break-words">
                             {cleanStationName(point.name || 'Unknown')}
+                            <span className="ml-1 text-xs font-medium text-gray-500 sm:hidden">· ST {point?.st || '—'}</span>
                           </div>
                           {showPointReason ? (
                             <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">
@@ -173,7 +177,7 @@ function CallingPointsPanel({ departure }) {
                             </div>
                           ) : null}
                         </div>
-                        <div className="font-medium text-gray-700">{point?.st || '—'}</div>
+                        <div className="hidden font-medium text-gray-700 sm:block">{point?.st || '—'}</div>
                         <div>
                           {point?.isCancelled ? (
                             <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-700">
@@ -190,9 +194,8 @@ function CallingPointsPanel({ departure }) {
               </div>
             )}
           </div>
-        </div>
 
-        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
           <div>
             <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Formation</div>
             <div className="mt-2 rounded-xl bg-white px-3 py-3 ring-1 ring-gray-200">
@@ -226,6 +229,7 @@ function CallingPointsPanel({ departure }) {
               </div>
             </div>
           ) : null}
+          </div>
         </div>
       </div>
     </div>
@@ -254,10 +258,10 @@ function TflLikeDarwinSection({ titleLineId, titleLabel, departures }) {
         </div>
       </div>
 
-      <div className={`grid gap-0 divide-x divide-gray-100 ${
-        sortedPlatforms.length === 1 ? 'grid-cols-1'
-        : sortedPlatforms.length === 2 ? 'grid-cols-2'
-        : 'grid-cols-3'
+      <div className={`grid grid-cols-1 gap-0 divide-y divide-gray-100 sm:divide-y-0 sm:divide-x ${
+        sortedPlatforms.length === 1 ? 'sm:grid-cols-1'
+        : sortedPlatforms.length === 2 ? 'sm:grid-cols-2'
+        : 'sm:grid-cols-3'
       }`}>
         {sortedPlatforms.map((platform) => {
           const platformDepartures = byPlatform[platform]
@@ -273,11 +277,11 @@ function TflLikeDarwinSection({ titleLineId, titleLabel, departures }) {
                 {platformDepartures.slice(0, 8).map((departure) => (
                   <div key={departure.id} className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-gray-800 text-sm truncate">
+                      <div className="font-semibold text-gray-800 text-sm whitespace-normal break-words">
                         {cleanStationName(departure.destination || 'Unknown destination')}
                       </div>
                       {departure.via ? (
-                        <div className="text-xs text-gray-500 truncate">{departure.via}</div>
+                        <div className="text-xs text-gray-500 whitespace-normal break-words">{departure.via}</div>
                       ) : null}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -298,34 +302,52 @@ function TflLikeDarwinSection({ titleLineId, titleLabel, departures }) {
 function DepartureRow({ departure, expanded, onToggle }) {
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 px-4 py-3 items-center">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 items-center sm:grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] sm:gap-3 sm:px-4 sm:py-3">
         <div className="min-w-0">
-          <div className="font-semibold text-gray-800 truncate">
+          <div className="font-semibold text-gray-800 whitespace-normal break-words">
             {cleanStationName(departure.destination || 'Unknown destination')}
           </div>
           {departure.via ? (
-            <div className="text-xs text-gray-500 truncate">{departure.via}</div>
+            <div className="text-xs text-gray-500 whitespace-normal break-words">{departure.via}</div>
           ) : null}
         </div>
 
         <div className="text-sm font-bold text-gray-800">{departure.std || '—'}</div>
 
-        <div>
+        <div className="hidden sm:block">
           <StatusPill departure={departure} />
         </div>
 
-        <div className="text-sm font-medium text-gray-700">
+        <div className="hidden text-sm font-medium text-gray-700 sm:block">
           {departure.platform || '—'}
         </div>
 
-        <div className="text-sm text-gray-600 truncate">
+        <div className="hidden text-sm text-gray-600 whitespace-normal break-words sm:block">
           {departure.operator || '—'}
+        </div>
+
+        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 sm:hidden">
+          <StatusPill departure={departure} />
+          <span>{departure.platform ? `Platform ${departure.platform}` : 'Platform —'}</span>
+          <span className="min-w-0 whitespace-normal break-words">{departure.operator || 'Operator —'}</span>
+          <button
+            type="button"
+            onClick={onToggle}
+            className="ml-auto flex h-7 w-7 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Hide service details' : 'Show service details'}
+            title={expanded ? 'Hide service details' : 'Show service details'}
+          >
+            <span className={`text-sm transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}>
+              ▼
+            </span>
+          </button>
         </div>
 
         <button
           type="button"
           onClick={onToggle}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700"
+          className="hidden h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 sm:flex"
           aria-expanded={expanded}
           aria-label={expanded ? 'Hide service details' : 'Show service details'}
           title={expanded ? 'Hide service details' : 'Show service details'}
@@ -411,7 +433,7 @@ function DarwinDepartureBoard({ data }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 bg-gray-200 px-4 py-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+          <div className="hidden grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 bg-gray-200 px-4 py-3 text-xs font-bold uppercase tracking-wide text-gray-500 sm:grid">
             <span>Destination</span>
             <span>STD</span>
             <span>Status</span>

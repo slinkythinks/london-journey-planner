@@ -8,6 +8,9 @@ import { cleanStationName, formatTime, cleanPlatformName } from './departureUtil
 
 const API_KEY = import.meta.env.VITE_TFL_API_KEY
 const BASE_URL = 'https://api.tfl.gov.uk'
+const HUB_KGX = 'HUBKGX'
+const KGX_NAPTAN = '910GKNGX'
+const STP_NAPTAN = '910GSTPX'
 
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value)
@@ -27,11 +30,41 @@ function isTramStopId(id) {
 }
 
 function isRailLikeMode(mode) {
-  return ['national-rail', 'overground', 'elizabeth-line'].includes(String(mode || '').toLowerCase())
+  return ['national-rail', 'overground', 'elizabeth-line', 'international-rail'].includes(String(mode || '').toLowerCase())
 }
 
 function hasDarwinEligibleModes(modes = []) {
   return (Array.isArray(modes) ? modes : []).some(isRailLikeMode)
+}
+
+function isTubeLikeMode(mode) {
+  return ['tube', 'dlr', 'overground', 'elizabeth-line'].includes(String(mode || '').toLowerCase())
+}
+
+function getStationSearchScore(name, query) {
+  const nameLower = cleanStationName(name).toLowerCase().trim()
+  const queryLower = String(query || '').toLowerCase().trim()
+
+  if (!nameLower || !queryLower) return 0
+  if (nameLower === queryLower) return 5
+  if (nameLower.startsWith(queryLower)) return 4
+  if (nameLower.split(/\s+/)[0].startsWith(queryLower)) return 3
+  if (nameLower.split(/\s+/).some(word => word.startsWith(queryLower))) return 2
+  if (nameLower.includes(queryLower)) return 1
+  return 0
+}
+
+function isBusOnlyStation(station) {
+  const modes = station?.modes || []
+  return modes.includes('bus') && !modes.some(mode => [
+    'tube',
+    'elizabeth-line',
+    'overground',
+    'dlr',
+    'national-rail',
+    'international-rail',
+    'tram',
+  ].includes(String(mode || '').toLowerCase()))
 }
 
 function getBusStopTowards(stopPoint) {
@@ -47,6 +80,141 @@ function getBusStopTowards(stopPoint) {
   return String(directValue || propertyValue || '')
     .replace(/^towards\s+/i, '')
     .trim()
+}
+
+function isKingsCrossTubeGroup(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+  const hasTube = modes.some(isTubeLikeMode)
+
+  if (!hasTube) return false
+
+  return (
+    cleaned.includes("king's cross st. pancras") ||
+    cleaned.includes("king's cross st pancras") ||
+    cleaned.includes('kings cross st pancras') ||
+    cleaned.includes("king's cross & st pancras intl") ||
+    cleaned.includes('kings cross & st pancras intl') ||
+    cleaned.includes('st pancras international')
+  )
+}
+
+function isKingsCrossNationalRail(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.some(m => ['national-rail', 'international-rail'].includes(String(m).toLowerCase())) && (
+    cleaned === "king's cross" ||
+    cleaned === 'kings cross' ||
+    cleaned === "london king's cross" ||
+    cleaned === 'london kings cross'
+  )
+}
+
+function isStPancrasNationalRail(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.some(m => ['national-rail', 'international-rail'].includes(String(m).toLowerCase())) && (
+    cleaned === 'st pancras international' ||
+    cleaned === 'london st pancras international' ||
+    cleaned === 'st pancras'
+  )
+}
+
+function isKingsCrossBusGroup(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.includes('bus') && (
+    cleaned.includes("king's cross") || cleaned.includes('kings cross')
+  ) && !cleaned.includes('st pancras')
+}
+
+function isStPancrasBusGroup(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.includes('bus') && cleaned.includes('st pancras')
+}
+
+function isSuttonNationalRail(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.some(m => isRailLikeMode(m)) && cleaned === 'sutton (london)'
+}
+
+function isSuttonBusGroup(station) {
+  const cleaned = cleanStationName(station?.name || '').toLowerCase().trim()
+  const modes = station?.modes || []
+
+  return modes.includes('bus') && cleaned === 'sutton'
+}
+
+function getSpecialMergeMeta(station) {
+  if (isKingsCrossTubeGroup(station)) {
+    return {
+      mergeKey: 'kingscross-stpancras|tube',
+      displayName: "King's Cross & St Pancras Intl",
+      modeCategory: 'interchange',
+      selectionType: 'kingscross-tube',
+      forcedId: HUB_KGX,
+      forcedModes: ['tube', 'dlr', 'overground', 'elizabeth-line'],
+    }
+  }
+
+  if (isKingsCrossNationalRail(station)) {
+    return {
+      mergeKey: 'kingscross|rail-bus',
+      displayName: "King's Cross",
+      modeCategory: 'interchange',
+      selectionType: 'kingscross-rail-bus',
+      forcedModes: ['national-rail', 'bus'],
+    }
+  }
+
+  if (isKingsCrossBusGroup(station)) {
+    return {
+      mergeKey: 'kingscross|rail-bus',
+      displayName: "King's Cross",
+      modeCategory: 'interchange',
+      selectionType: 'kingscross-rail-bus',
+      forcedModes: ['national-rail', 'bus'],
+    }
+  }
+
+  if (isStPancrasNationalRail(station)) {
+    return {
+      mergeKey: 'stpancras|rail-bus',
+      displayName: 'St Pancras International',
+      modeCategory: 'interchange',
+      selectionType: 'stpancras-rail-bus',
+      forcedModes: ['national-rail', 'international-rail', 'bus'],
+    }
+  }
+
+  if (isStPancrasBusGroup(station)) {
+    return {
+      mergeKey: 'stpancras|rail-bus',
+      displayName: 'St Pancras International',
+      modeCategory: 'interchange',
+      selectionType: 'stpancras-rail-bus',
+      forcedModes: ['national-rail', 'international-rail', 'bus'],
+    }
+  }
+
+  if (isSuttonNationalRail(station) || isSuttonBusGroup(station)) {
+    return {
+      mergeKey: 'sutton|rail-bus',
+      displayName: 'Sutton',
+      modeCategory: 'interchange',
+      selectionType: 'sutton-rail-bus',
+      forcedModes: ['national-rail', 'bus'],
+    }
+  }
+
+  return null
 }
 
 async function fetchTflArrivals(stopIds) {
@@ -105,9 +273,7 @@ async function resolveAllStops(stationIds) {
 
 async function resolveToChildStops(stationId) {
   try {
-    const response = await fetch(
-      `${BASE_URL}/StopPoint/${stationId}?app_key=${API_KEY}`
-    )
+    const response = await fetch(`${BASE_URL}/StopPoint/${stationId}?app_key=${API_KEY}`)
     if (!response.ok) return [stationId]
     const data = await response.json()
 
@@ -120,8 +286,7 @@ async function resolveToChildStops(stationId) {
     const isTramOnly =
       data.modes?.includes('tram') &&
       !data.modes?.some(m =>
-        ['tube', 'elizabeth-line', 'overground', 'dlr',
-         'national-rail', 'bus'].includes(m)
+        ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'bus'].includes(m)
       )
 
     const isTramStop = hasTramNaptan || isTramOnly
@@ -131,19 +296,11 @@ async function resolveToChildStops(stationId) {
         .filter(c => c.id && c.id.startsWith('940GZZCR'))
         .map(c => c.id)
 
-      if (tramChildren.length > 0) {
-        return tramChildren
-      }
+      if (tramChildren.length > 0) return tramChildren
 
       const selfId = data.naptanId || stationId
-      if (selfId.startsWith('940GZZCR')) {
-        return [selfId]
-      }
-
-      if (data.stationNaptan?.startsWith('940GZZCR')) {
-        return [data.stationNaptan]
-      }
-
+      if (selfId.startsWith('940GZZCR')) return [selfId]
+      if (data.stationNaptan?.startsWith('940GZZCR')) return [data.stationNaptan]
       return [stationId]
     }
 
@@ -151,10 +308,9 @@ async function resolveToChildStops(stationId) {
       stationId.startsWith('490') ||
       data.naptanId?.startsWith('490') ||
       (data.modes?.includes('bus') &&
-       !data.modes?.some(m =>
-         ['tube', 'elizabeth-line', 'overground', 'dlr',
-          'national-rail', 'tram'].includes(m)
-       ))
+        !data.modes?.some(m =>
+          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'tram'].includes(m)
+        ))
 
     if (isBusStop) {
       const collectBusStops = (items) => {
@@ -170,14 +326,10 @@ async function resolveToChildStops(stationId) {
       }
 
       const busStops = collectBusStops(children)
-      if (busStops.length > 0) {
-        return [...new Set(busStops)]
-      }
+      if (busStops.length > 0) return [...new Set(busStops)]
 
       const selfId = data.naptanId || stationId
-      if (selfId.startsWith('490') && !selfId.startsWith('490G')) {
-        return [selfId]
-      }
+      if (selfId.startsWith('490') && !selfId.startsWith('490G')) return [selfId]
 
       const groupChildren = children.filter(c =>
         c.id && (c.id.startsWith('490G') || c.id.startsWith('490'))
@@ -199,9 +351,7 @@ async function resolveToChildStops(stationId) {
             .map(c => c.id)
           )
 
-        if (nestedStops.length > 0) {
-          return [...new Set(nestedStops)]
-        }
+        if (nestedStops.length > 0) return [...new Set(nestedStops)]
       }
 
       return [stationId]
@@ -211,9 +361,43 @@ async function resolveToChildStops(stationId) {
       .filter(c => c.id && (c.id.startsWith('940G') || c.id.startsWith('910G')))
       .map(c => c.id)
 
-    if (railChildren.length > 0) {
-      return railChildren
+    const collectBusStops = (items) => {
+      const individual = []
+      for (const item of items) {
+        if (item.id && item.id.startsWith('490') && !item.id.startsWith('490G')) {
+          individual.push(item.id)
+        } else if (item.children?.length > 0) {
+          individual.push(...collectBusStops(item.children))
+        }
+      }
+      return individual
     }
+
+    const busChildren = collectBusStops(children)
+    const busGroups = children.filter(c => c.id && c.id.startsWith('490G'))
+    const nestedBusStops = busGroups.length > 0
+      ? (await Promise.all(
+        busGroups.slice(0, 10).map(c =>
+          fetch(`${BASE_URL}/StopPoint/${c.id}?app_key=${API_KEY}`)
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+        )
+      )).flatMap(data => data ? collectBusStops(data.children || []) : [])
+      : []
+
+    const hasRailMode = (data.modes || []).some(isRailLikeMode)
+    const hasTubeMode = (data.modes || []).some(mode =>
+      ['tube', 'dlr'].includes(String(mode || '').toLowerCase())
+    )
+    const mixedChildren = [...new Set([
+      ...(hasRailMode || hasTubeMode ? [stationId] : []),
+      ...railChildren,
+      ...busChildren,
+      ...nestedBusStops,
+    ])]
+    if (mixedChildren.length > 0) return mixedChildren
+
+    if (railChildren.length > 0) return railChildren
 
     const selfId = data.naptanId || stationId
     if (selfId.startsWith('940G') || selfId.startsWith('910G')) return [selfId]
@@ -225,7 +409,15 @@ async function resolveToChildStops(stationId) {
   }
 }
 
-function getTflOnlyStopIds(stopIds, modes = []) {
+function getTflOnlyStopIds(stopIds, modes = [], selectionType = null) {
+  if (selectionType === 'kingscross-tube') {
+    return stopIds.filter(id => String(id || '').startsWith('940G'))
+  }
+
+  if (selectionType === 'kingscross-rail-bus' || selectionType === 'stpancras-rail-bus') {
+    return stopIds.filter(id => isBusStopId(id))
+  }
+
   const modeSet = new Set((Array.isArray(modes) ? modes : []).map(m => String(m || '').toLowerCase()))
   const hasTubeOrDlr = modeSet.has('tube') || modeSet.has('dlr')
   const hasBus = modeSet.has('bus')
@@ -239,11 +431,19 @@ function getTflOnlyStopIds(stopIds, modes = []) {
   })
 }
 
+function getDarwinCrsOverride(selectionType) {
+  if (selectionType === 'kingscross-rail-bus') return 'KGX'
+  if (selectionType === 'stpancras-rail-bus') return 'STP'
+  if (selectionType === 'sutton-rail-bus') return 'SUO'
+  return null
+}
+
 function LiveDepartureSearch({ onDeparturesChange }) {
   const [query, setQuery] = useState('')
   const [stationId, setStationId] = useState('')
   const [stationName, setStationName] = useState('')
   const [selectedStationModes, setSelectedStationModes] = useState([])
+  const [selectedSelectionType, setSelectedSelectionType] = useState(null)
   const [suggestions, setSuggestions] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -258,18 +458,18 @@ function LiveDepartureSearch({ onDeparturesChange }) {
           const transitOnly = results.filter(s =>
             !s.isAddress &&
             s.modes?.some(m =>
-              ['tube', 'elizabeth-line', 'overground', 'dlr',
-              'national-rail', 'tram', 'bus'].includes(m)
+              ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail', 'tram', 'bus'].includes(m)
             )
           )
 
           const mergedMap = new Map()
 
           transitOnly.forEach(s => {
+            const special = getSpecialMergeMeta(s)
             const cleaned = cleanStationName(s.name).toLowerCase().trim()
+            const interchangeName = cleaned.replace(/\s+(bus station|bus stop)$/i, '').trim()
             const modes = s.modes || []
 
-            // ── Determine if this is primarily a NR station ──
             const isNROnly = modes.some(m => isRailLikeMode(m)) &&
               !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'tram', 'bus'].includes(m))
 
@@ -278,39 +478,63 @@ function LiveDepartureSearch({ onDeparturesChange }) {
               !modes.some(m => ['bus', 'tram'].includes(m))
 
             const isBusOnly = modes.some(m => m === 'bus') &&
-              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'tram'].includes(m))
+              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'international-rail', 'tram'].includes(m))
 
             const isTramOnly = modes.some(m => m === 'tram') &&
-              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'bus'].includes(m))
+              !modes.some(m => ['tube', 'dlr', 'elizabeth-line', 'overground', 'national-rail', 'international-rail', 'bus'].includes(m))
 
-            // ── Use name + mode category as merge key ──
-            // This keeps NR and tube entries separate at the same station
-            const modeCategory = isNROnly ? 'rail'
-              : isTubeOnly ? 'tube'
-              : isBusOnly ? 'bus'
-              : isTramOnly ? 'tram'
-              : 'mixed'
+            const modeCategory = special?.modeCategory || (
+              isNROnly ? 'rail'
+                : isTubeOnly ? 'tube'
+                : isBusOnly ? 'bus'
+                : isTramOnly ? 'tram'
+                : 'mixed'
+            )
 
-            const mergeKey = `${cleaned}|${modeCategory}`
+            const hasBus = modes.includes('bus')
+            const hasRailOrTube = modes.some(mode => isRailLikeMode(mode) || ['tube', 'dlr'].includes(mode))
+            const mergeKey = special?.mergeKey || (
+              hasBus || hasRailOrTube
+                ? `${interchangeName}|rail-bus-interchange`
+                : `${cleaned}|${modeCategory}`
+            )
 
             if (mergedMap.has(mergeKey)) {
               const existing = mergedMap.get(mergeKey)
               existing.allIds.push(s.id)
-              existing.modes = [...new Set([...existing.modes, ...modes])]
+              existing.modes = [...new Set([...(existing.modes || []), ...modes, ...(special?.forcedModes || [])])]
               existing.isMerged = true
             } else {
               mergedMap.set(mergeKey, {
-                id: s.id,
-                allIds: [s.id],
-                name: s.name,
-                modes,
-                isMerged: false,
+                id: special?.forcedId || s.id,
+                allIds: special?.forcedId ? [special.forcedId, s.id] : [s.id],
+                name: special?.displayName || s.name,
+                modes: [...new Set([...(special?.forcedModes || []), ...modes])],
+                isMerged: Boolean(special),
                 modeCategory,
+                selectionType: special?.selectionType || null,
               })
             }
           })
 
-          setSuggestions(Array.from(mergedMap.values()))
+          const mergedResults = Array.from(mergedMap.values())
+            .map(item => ({
+              ...item,
+              allIds: [...new Set(item.allIds.filter(Boolean))],
+            }))
+            .sort((a, b) => {
+              const scoreDifference = getStationSearchScore(b.name, debouncedQuery) -
+                getStationSearchScore(a.name, debouncedQuery)
+              if (scoreDifference !== 0) return scoreDifference
+
+              const aIsBusOnly = isBusOnlyStation(a)
+              const bIsBusOnly = isBusOnlyStation(b)
+              if (aIsBusOnly !== bIsBusOnly) return aIsBusOnly ? 1 : -1
+
+              return cleanStationName(a.name).localeCompare(cleanStationName(b.name))
+            })
+
+          setSuggestions(mergedResults)
         })
         .catch(() => setSuggestions([]))
     } else {
@@ -324,6 +548,7 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     setStationId('')
     setStationName('')
     setSelectedStationModes([])
+    setSelectedSelectionType(null)
     onDeparturesChange(null)
   }
 
@@ -331,6 +556,7 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     setQuery(cleanStationName(station.name))
     setStationName(cleanStationName(station.name))
     setSelectedStationModes(station.modes || [])
+    setSelectedSelectionType(station.selectionType || null)
     setStationId(station.allIds ? station.allIds.join(',') : station.id)
     setSuggestions([])
   }
@@ -348,41 +574,31 @@ function LiveDepartureSearch({ onDeparturesChange }) {
     onDeparturesChange(null)
 
     console.log('=== DEPARTURE SEARCH DEBUG ===', {
-  stationId,
-  stationName,
-  selectedStationModes,
-  query,
-})
+      stationId,
+      stationName,
+      selectedStationModes,
+      selectedSelectionType,
+      query,
+    })
 
     try {
       const stationIds = stationId.split(',')
       const stopIds = await resolveAllStops(stationIds)
 
-      const shouldTryDarwin = hasDarwinEligibleModes(selectedStationModes)
+      const forcedDarwinCrs = getDarwinCrsOverride(selectedSelectionType)
+      const shouldTryDarwin = selectedSelectionType === 'kingscross-tube'
+        ? false
+        : (forcedDarwinCrs ? true : hasDarwinEligibleModes(selectedStationModes))
 
-      // ── Determine if this is a pure NR station ──
-      // Pure NR stations have no tube/DLR/overground/bus/tram modes
-      // TfL Arrivals API doesn't serve NR — only Darwin does
-      // ── Pure NR station — use Darwin only, no TfL arrivals ──
-     const isPureNR = selectedStationModes.length > 0 &&
-        selectedStationModes.every(m => m === 'national-rail')
+      const tflStopIds = getTflOnlyStopIds(stopIds, selectedStationModes, selectedSelectionType)
 
-      const tflStopIds = isPureNR
-        ? []  // Darwin handles NR, TfL Arrivals doesn't
-        : stopIds.filter(id => {
-            const idStr = String(id || '')
-            if (idStr.startsWith('910G')) return false  // exclude NR from TfL
-            return true  // include 940G tube, 490 bus, tram
-          })
-
-      // ── For pure NR, resolve CRS from the station ID directly ──
-      const crsResolution = (shouldTryDarwin || isPureNR)
-        ? resolveCrs({ stopIds, stationName, query })
-        : { crs: null, matchedBy: null, matchedValue: null }
-
+      const crsResolution = forcedDarwinCrs
+        ? { crs: forcedDarwinCrs, matchedBy: 'special-carveout', matchedValue: selectedSelectionType }
+        : ((shouldTryDarwin)
+          ? resolveCrs({ stopIds, stationName, query })
+          : { crs: null, matchedBy: null, matchedValue: null })
 
       const crs = crsResolution?.crs || null
-
 
       const [tflDepartures, darwinPayload] = await Promise.all([
         tflStopIds.length > 0
@@ -401,11 +617,9 @@ function LiveDepartureSearch({ onDeparturesChange }) {
       const hasTfl = tflDepartures.length > 0
       const hasDarwin = Boolean(darwinBoard && !darwinBoard.empty)
 
-      
       console.log('=== RESOLVED STOP IDs ===', stopIds)
-console.log('=== CRS RESOLUTION ===', crsResolution)
-console.log('=== TFL STOP IDs ===', tflStopIds)
-
+      console.log('=== CRS RESOLUTION ===', crsResolution)
+      console.log('=== TFL STOP IDs ===', tflStopIds)
 
       onDeparturesChange({
         stationName,
@@ -430,7 +644,9 @@ console.log('=== TFL STOP IDs ===', tflStopIds)
   }
 
   function StationIcon({ station }) {
-    if (station.isMerged) return <Repeat2 size={17} aria-hidden="true" />
+    if (station.selectionType === 'kingscross-tube' || station.selectionType === 'kingscross-rail-bus' || station.selectionType === 'stpancras-rail-bus' || station.isMerged) {
+      return <Repeat2 size={17} aria-hidden="true" />
+    }
     if (station.modeCategory === 'rail') return <TrainFront size={17} aria-hidden="true" />
     const modes = station.modes || []
     const isTramOnly = modes.includes('tram') &&
@@ -462,7 +678,7 @@ console.log('=== TFL STOP IDs ===', tflStopIds)
             <ul className="absolute z-10 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-48 overflow-y-auto">
               {suggestions.map((station) => (
                 <li
-                  key={station.id}
+                  key={`${station.id}-${station.selectionType || 'default'}`}
                   onClick={() => selectStation(station)}
                   className="p-2.5 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm flex items-center gap-2"
                 >

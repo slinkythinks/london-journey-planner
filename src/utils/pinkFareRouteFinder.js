@@ -49,6 +49,106 @@ const TUBE_LIKE_MODES = [
   'hammersmith-city', 'waterloo-city', 'waterloo & city', 'central'
 ];
 
+const OSI_PAIRS = [
+  ['aldgate', 'aldgate east'],
+  ['aldgate', 'tower gateway'],
+  ['aldgate', 'fenchurch street'],
+  ['archway', 'upper holloway'],
+  ['baker street', 'marylebone'],
+  ['balham', 'balham'],
+  ['bank', 'cannon street'],
+  ['bank', 'london cannon street'],
+  ['bank', 'monument'],
+  ['bank', 'liverpool street'],
+  ['bank', 'london liverpool street'],
+  ['bank', 'fenchurch street'],
+  ['bank', 'london fenchurch street'],
+  ['bayswater', 'queensway'],
+  ['blackfriars', 'blackfriars'],
+  ['bond street', 'oxford circus'],
+  ['bounds green', 'bowes park'],
+  ['bow road', 'bow church'],
+  ['camden town', 'camden road'],
+  ['cannon street', 'london cannon street'],
+  ['embankment', 'charing cross'],
+  ['embankment', 'waterloo east'],
+  ['embankment', 'waterloo'],
+  ['clapham north', 'clapham high street'],
+  ['east putney', 'putney'],
+  ['edgware road', 'edgware road'],
+  ['edgware road', 'marylebone'],
+  ['elephant & castle', 'elephant & castle'],
+  ['woolwich arsenal', 'woolwich'],
+  ['euston', 'euston square'],
+  ['euston', 'euston'],
+  ['euston square', 'warren street'],
+  ['euston square', 'euston'],
+  ['finchley road', 'finchley road & frognal'],
+  ['finsbury park', 'finsbury park'],
+  ['hammersmith', 'hammersmith'],
+  ['hanger lane', 'park royal'],
+  ['wood lane', 'white city'],
+  ["king's cross st. pancras", 'st pancras international'],
+  ["king's cross st. pancras", 'london st pancras international'],
+  ["king's cross st. pancras", "king's cross"],
+  ['st pancras international', 'london st pancras international'],
+  ['ickenham', 'west ruislip'],
+  ['kentish town', 'kentish town west'],
+  ['kenton', 'northwick park'],
+  ['kilburn', 'brondesbury'],
+  ['lancaster gate', 'paddington'],
+  ['leytonstone', 'leytonstone high road'],
+  ['liverpool street', 'liverpool street'],
+  ['london bridge', 'london bridge'],
+  ['marylebone', 'marylebone'],
+  ['monument', 'london fenchurch street'],
+  ['moorgate', 'london liverpool street'],
+  ['paddington', 'paddington'],
+  ['seven sisters', 'south tottenham'],
+  ["shepherd's bush", "shepherd's bush"],
+  ['sudbury hill', 'sudbury hill harrow'],
+  ['victoria', 'victoria'],
+  ['tottenham hale', 'tottenham hale'],
+  ['tower hill', 'tower gateway'],
+  ['tower hill', 'london fenchurch street'],
+  ['charing cross', 'charing cross'],
+  ['walthamstow central', 'walthamstow central'],
+  ['walthamstow central', 'walthamstow queens road'],
+  ['waterloo', 'waterloo'],
+  ['waterloo', 'waterloo east'],
+  ['west hampstead', 'west hampstead'],
+  ['west hampstead', 'west hampstead thameslink'],
+  ['woodford', 'loughborough junction'],
+  ['vauxhall', 'vauxhall'],
+  ['brixton', 'brixton'],
+  ['southwark', 'blackfriars'],
+  ['southwark', 'waterloo east'],
+  ['battersea power station', 'battersea park'],
+  ['battersea power station', 'queenstown road'],
+  ['canary wharf', 'canary wharf'],
+  ['canary wharf', 'heron quays'],
+  ['poplar', 'canary wharf'],
+  ['shadwell', 'shadwell'],
+  ['limehouse', 'limehouse'],
+  ['tower gateway', 'fenchurch street'],
+  ['west india quay', 'canary wharf'],
+  ['custom house', 'custom house'],
+  ['lewisham', 'lewisham'],
+  ['dalston kingsland', 'dalston junction'],
+  ['catford bridge', 'catford'],
+  ['clock house', 'kent house'],
+  ['bromley south', 'bromley north'],
+  ['penge east', 'penge west'],
+  ['new cross', 'new cross gate'],
+  ['hackney downs', 'hackney central'],
+  ['forest gate', 'wanstead park'],
+  ['manor park', 'woodgrange park'],
+  ['harringay', 'harringay green lanes'],
+  ['southend central', 'southend victoria'],
+  ['upper warlingham', 'whyteleafe'],
+  ['windsor & eton central', 'windsor & eton riverside']
+];
+
 function normaliseStation(value) {
   return cleanStationName(value || '').toLowerCase().trim();
 }
@@ -90,6 +190,43 @@ function stationMatches(stopName, candidate) {
   const b = normaliseStation(candidate);
   if (!a || !b) return false;
   return a === b || a.includes(b) || b.includes(a);
+}
+
+function isOsiPair(left, right) {
+  const a = normaliseStation(left);
+  const b = normaliseStation(right);
+  if (!a || !b) return false;
+
+  return OSI_PAIRS.some(([s1, s2]) => {
+    const n1 = normaliseStation(s1);
+    const n2 = normaliseStation(s2);
+    return (
+      (stationMatches(a, n1) && stationMatches(b, n2)) ||
+      (stationMatches(a, n2) && stationMatches(b, n1))
+    );
+  });
+}
+
+function hasInvalidInternalWalking(journey) {
+  const legs = Array.isArray(journey?.legs) ? journey.legs : [];
+  if (!legs.length) return false;
+
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    if (String(leg?.mode?.name || '').toLowerCase() !== 'walking') continue;
+
+    const isEndpointWalk = i === 0 || i === legs.length - 1;
+    if (isEndpointWalk) continue;
+
+    const fromName = normaliseStation(leg?.departurePoint?.commonName);
+    const toName = normaliseStation(leg?.arrivalPoint?.commonName);
+
+    if (!isOsiPair(fromName, toName)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function routeGroupsSatisfied(journey, groups) {
@@ -211,12 +348,35 @@ function makeCanadaWaterWhitechapelShadwellPriorityPatterns(text) {
   ];
 }
 
+function decoratePatternsWithWillesdenJunctionCheckOnly(patterns) {
+  return (patterns || []).map((pattern) => {
+    const groups = Array.isArray(pattern?.groups) ? pattern.groups : [];
+    const containsWillesdenJunction = groups.some((group) =>
+      (Array.isArray(group) ? group : []).some((candidate) =>
+        normaliseStation(candidate) === 'willesden junction'
+      )
+    );
+
+    if (!containsWillesdenJunction) {
+      return pattern;
+    }
+
+    return {
+      ...pattern,
+      meta: {
+        ...(pattern?.meta || {}),
+        checkOnlyStationsFirst: ['Willesden Junction'],
+        fallbackAnchorStations: ['Willesden Junction'],
+      },
+    };
+  });
+}
 
 function parsePinkRouteDescription(routeDescription) {
   const text = String(routeDescription || '').trim();
   const lowered = text.toLowerCase();
 
-  if (!lowered.includes('avoiding zone 1 via')) {
+  if (!lowered.includes('avoiding zone 1 via') && !lowered.includes('avoiding zones 1 and 2 via')) {
     return { valid: false, patterns: [] };
   }
 
@@ -257,28 +417,81 @@ function parsePinkRouteDescription(routeDescription) {
   };
 }
 
-function decoratePatternsWithWillesdenJunctionCheckOnly(patterns) {
-  return (patterns || []).map((pattern) => {
-    const groups = Array.isArray(pattern?.groups) ? pattern.groups : [];
-    const containsWillesdenJunction = groups.some((group) =>
-      (Array.isArray(group) ? group : []).some((candidate) =>
-        normaliseStation(candidate) === 'willesden junction'
-      )
-    );
+function parseViaZone1ChangingDescription(routeDescription) {
+  const text = String(routeDescription || '').trim();
+  const lowered = text.toLowerCase();
 
-    if (!containsWillesdenJunction) {
-      return pattern;
+  if (!lowered.startsWith('via zone 1 changing')) {
+    return { valid: false, patterns: [] };
+  }
+
+  const afterAt = text.replace(/^.*?at\s+/i, '').trim();
+  if (!afterAt) return { valid: false, patterns: [] };
+
+  if (
+    afterAt.toLowerCase().includes('battersea power station/battersea park') ||
+    afterAt.toLowerCase().includes('battersea park/battersea power station')
+  ) {
+    const hasElephant = afterAt.toLowerCase().includes('elephant & castle');
+    const patterns = [
+      {
+        groups: [['Battersea Power Station'], ['Battersea Park']],
+        meta: {
+          type: 'zone1-change-corridor',
+          modeChangePair: ['Battersea Power Station', 'Battersea Park'],
+        },
+      },
+    ];
+
+    if (hasElephant) {
+      patterns.push({
+        groups: [['Elephant & Castle']],
+        meta: {
+          type: 'zone1-change-single',
+          modeChangeAt: 'Elephant & Castle',
+        },
+      });
     }
 
     return {
-      ...pattern,
-      meta: {
-        ...(pattern?.meta || {}),
-        checkOnlyStationsFirst: ['Willesden Junction'],
-        fallbackAnchorStations: ['Willesden Junction'],
-      },
+      valid: true,
+      patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
     };
-  });
+  }
+
+  const patterns = [];
+
+  if (afterAt.includes(' and ')) {
+    const groups = afterAt
+      .split(/\s+and\s+/i)
+      .map((part) => splitAlternatives(part.replace(/[()]/g, '').trim()))
+      .filter((group) => group.length > 0);
+
+    if (groups.length > 0) {
+      const flattenedSingles = groups.every((group) => group.length === 1);
+      patterns.push({
+        groups,
+        meta: flattenedSingles
+          ? { type: 'zone1-change-sequence', modeChangeAtSequence: groups.map((group) => group[0]) }
+          : { type: 'zone1-change-sequence' },
+      });
+    }
+  } else {
+    const stations = splitAlternatives(afterAt.replace(/[()]/g, '').trim());
+    if (stations.length > 0) {
+      patterns.push({
+        groups: [stations],
+        meta: stations.length === 1
+          ? { type: 'zone1-change-single', modeChangeAt: stations[0] }
+          : { type: 'zone1-change-sequence' },
+      });
+    }
+  }
+
+  return {
+    valid: patterns.length > 0,
+    patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
+  };
 }
 
 function parseNrLuChangeRouteDescription(routeDescription) {
@@ -401,8 +614,12 @@ function parseNrLuChangeRouteDescription(routeDescription) {
 }
 
 function parseRouteDescription(routeDescription) {
+  const viaZone1ChangingParsed = parseViaZone1ChangingDescription(routeDescription);
+  if (viaZone1ChangingParsed.valid) return viaZone1ChangingParsed;
+
   const nrLuParsed = parseNrLuChangeRouteDescription(routeDescription);
   if (nrLuParsed.valid) return nrLuParsed;
+
   return parsePinkRouteDescription(routeDescription);
 }
 
@@ -562,6 +779,32 @@ function hasNrLuModeChangeAt(stationName, journey) {
   return hasNationalRail && hasTubeLike;
 }
 
+function hasAnyModeChangeAt(stationName, journey) {
+  const stationLower = normaliseStation(stationName);
+  const nonWalkingLegs = (journey?.legs || []).filter((leg) => leg?.mode?.name !== 'walking');
+
+  const arrivingLegs = nonWalkingLegs.filter((leg) =>
+    normaliseStation(leg?.arrivalPoint?.commonName).includes(stationLower)
+  );
+
+  const departingLegs = nonWalkingLegs.filter((leg) =>
+    normaliseStation(leg?.departurePoint?.commonName).includes(stationLower)
+  );
+
+  if (!arrivingLegs.length || !departingLegs.length) return false;
+
+  const allModes = [...arrivingLegs, ...departingLegs]
+    .map((leg) => String(leg?.mode?.name || '').toLowerCase())
+    .filter(Boolean);
+
+  return new Set(allModes).size >= 2;
+}
+
+function hasModeChangeAtSequence(sequence, journey) {
+  if (!Array.isArray(sequence) || sequence.length === 0) return true;
+  return sequence.every((station) => hasNrLuModeChangeAt(station, journey) || hasAnyModeChangeAt(station, journey));
+}
+
 function hasNrLuModeChangeAcrossPair(pair, journey) {
   const [left, right] = pair;
   if (!left || !right) return false;
@@ -614,6 +857,7 @@ function journeyLikelyValidForPattern(journey, pattern) {
   if (!journey) return false;
   if (journeyUsesBus(journey)) return false;
   if (journeyPassesZone1(journey)) return false;
+  if (hasInvalidInternalWalking(journey)) return false;
   if (!routeGroupsSatisfied(journey, pattern.groups)) return false;
 
   const meta = pattern?.meta || {};
@@ -623,6 +867,10 @@ function journeyLikelyValidForPattern(journey, pattern) {
   }
 
   if (meta.modeChangeAt && !hasNrLuModeChangeAt(meta.modeChangeAt, journey)) {
+    return false;
+  }
+
+  if (meta.modeChangeAtSequence && !hasModeChangeAtSequence(meta.modeChangeAtSequence, journey)) {
     return false;
   }
 
@@ -672,10 +920,12 @@ async function getBestSegmentJourney({
 
   const validCandidates = candidates
     .filter((journey) => !journeyUsesBus(journey))
+    .filter((journey) => !hasInvalidInternalWalking(journey))
     .map((journey) => ({
       journey,
       usesBus: journeyUsesBus(journey),
       passesZone1: journeyPassesZone1(journey),
+      hasInvalidInternalWalking: hasInvalidInternalWalking(journey),
       orderedStops: buildOrderedStops(journey),
     }));
 
@@ -691,6 +941,7 @@ async function getBestSegmentJourney({
       arrivalDateTime: item.journey.arrivalDateTime,
       passesZone1: item.passesZone1,
       usesBus: item.usesBus,
+      hasInvalidInternalWalking: item.hasInvalidInternalWalking,
       orderedStops: item.orderedStops,
     })),
   });
@@ -733,7 +984,7 @@ export async function findPinkFareRoute({
   }
 
   const patternVariants = parsed.patterns.flatMap((pattern, patternIndex) => {
-    if (pattern?.meta?.type?.includes('priority-branch') || pattern?.meta?.type?.includes('new-cross') || pattern?.meta?.type?.includes('nr-lu')) {
+    if (pattern?.meta?.type?.includes('priority-branch') || pattern?.meta?.type?.includes('new-cross') || pattern?.meta?.type?.includes('nr-lu') || pattern?.meta?.type?.includes('zone1-change')) {
       return [{ patternIndex, groups: pattern.groups, meta: pattern.meta || null, reversed: false }];
     }
 
@@ -830,6 +1081,7 @@ export async function findPinkFareRoute({
       attempt.validation = {
         usesBus: journeyUsesBus(stitched),
         passesZone1: journeyPassesZone1(stitched),
+        hasInvalidInternalWalking: hasInvalidInternalWalking(stitched),
         groupsSatisfied: routeGroupsSatisfied(stitched, variant.groups),
         metaType: variant.meta?.type || null,
         startDateTime: stitched?.startDateTime || null,
