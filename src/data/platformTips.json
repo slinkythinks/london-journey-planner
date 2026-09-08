@@ -2882,7 +2882,7 @@
       "alightAt": "South Kensington",
       "connection": {
         "type": "exit",
-        "connectingLine": "exit"
+        "connectingLine": null
       },
       "position": {
         "carriage": 3,
@@ -3657,9 +3657,94 @@
 
 
 
+    {
+      "id": "elephbak-sb",
+      "line": "bakerloo",
+      "previousStop": "Lambeth North",
+      "alightAt": "Elephant & Castle",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Towards front of train - go up stairs for interchange to Northern line or street exit for other transfers."
+    },
+    {
+      "id": "lambak-sb",
+      "line": "bakerloo",
+      "previousStop": "Waterloo",
+      "alightAt": "Lambeth North",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Very back of train - turn right, go up stairs for lift up to street level."
+    },
+    {
+      "id": "lambak-nb",
+      "line": "bakerloo",
+      "previousStop": "Elephant & Castle",
+      "alightAt": "Lambeth North",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Towards front of train - cross to the other platform, turn left and go up stairs for lift up to street level."
+    },
 
 
 
+    {
+      "id": "embankmentbak-nb",
+      "line": "bakerloo",
+      "previousStop": "Waterloo",
+      "alightAt": "Embankment",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - Towards middle of train - follow signs for any interchange or exit."
+    },
+    {
+      "id": "embankmentbak-sb",
+      "line": "bakerloo",
+      "previousStop": "Charing Cross",
+      "alightAt": "Embankment",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - Towards middle of train - follow signs for any interchange or exit."
+    },
     {
       "id": "chxbak-sb",
       "line": "bakerloo",
@@ -3688,11 +3773,192 @@
       },
       "position": {
         "carriage": 7,
-        "door": 3,
+        "door": 1,
         "totalCarriages": 7,
         "side": "right"
       },
-      "reason": "Very back of train - go up stairs for any interchange or exit"
+      "reason": "Very back of train - cross to the other platform, turn right and go up stairs for any interchange or exit"
+    },
+    {
+      "id": "piccircusbakpic-nb",
+      "line": "bakerloo",
+      "previousStop": "Charing Cross",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": 5,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle/back of train"
+    },
+    {
+      "id": "piccircusbakexit-nb",
+      "line": "bakerloo",
+      "previousStop": "Charing Cross",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+    {
+      "id": "piccircusbakpic-sb",
+      "line": "bakerloo",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "Piccadilly"
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+    {
+      "id": "piccircusbakexit-sb",
+      "line": "bakerloo",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle/back of train"
+    },
+
+
+
+
+
+
+
+    {
+      "id": "regpark-nb",
+      "line": "bakerloo",
+      "previousStop": "Oxford Circus",
+      "alightAt": "Regent's Park",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+    {
+      "id": "regpark-sb",
+      "line": "bakerloo",
+      "previousStop": "Baker Street",
+      "alightAt": "Regent's Park",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+
+
+
+
+    {
+      "id": "mybbakerloo-nb",
+      "line": "bakerloo",
+      "previousStop": "Baker Street",
+      "alightAt": "Marylebone",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+    {
+      "id": "myb-bakerloo-sb",
+      "line": "bakerloo",
+      "previousStop": "Edgware Road",
+      "alightAt": "Marylebone",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
+    },
+    {
+      "id": "edgwareroadbakerloo-nb",
+      "line": "bakerloo",
+      "previousStop": "Marylebone",
+      "alightAt": "Edgware Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle/back of train"
+    },
+    {
+      "id": "edgwareroadbakerloo-sb",
+      "line": "bakerloo",
+      "previousStop": "Paddington",
+      "alightAt": "Edgware Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - towards middle of train"
     },
 
 

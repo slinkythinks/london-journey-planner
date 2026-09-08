@@ -18,30 +18,77 @@ function getViaText(service) {
   return viaParts.join(' / ');
 }
 
+function normaliseCallingPoint(point) {
+  return {
+    name: point?.locationName || 'Unknown',
+    crs: point?.crs || null,
+    st: point?.st || '—',
+    et: point?.et || point?.at || point?.st || '—',
+    at: point?.at || null,
+    isCancelled: Boolean(point?.isCancelled),
+    cancelReason: point?.cancelReason || null,
+    affectedByDiversion: Boolean(point?.affectedByDiversion),
+    rerouteDelay: Number(point?.rerouteDelay || 0),
+  };
+}
+
+function normaliseCallingPointGroups(service) {
+  const groups = Array.isArray(service?.subsequentCallingPoints)
+    ? service.subsequentCallingPoints
+    : [];
+
+  return groups.map((group) => {
+    const callingPoints = Array.isArray(group?.callingPoint) ? group.callingPoint : [];
+    return callingPoints.map(normaliseCallingPoint);
+  });
+}
+
 function getStatus(service) {
   if (service?.isCancelled) return 'Cancelled';
   return service?.etd || service?.std || '—';
 }
 
 function normaliseCallingPoints(service) {
-  const groups = Array.isArray(service?.subsequentCallingPoints)
-    ? service.subsequentCallingPoints
-    : [];
+  return normaliseCallingPointGroups(service).flat();
+}
 
-  return groups.flatMap((group) => {
-    const callingPoints = Array.isArray(group?.callingPoint) ? group.callingPoint : [];
-    return callingPoints.map((point) => ({
-      name: point?.locationName || 'Unknown',
-      crs: point?.crs || null,
-      st: point?.st || '—',
-      et: point?.et || point?.at || point?.st || '—',
-      at: point?.at || null,
-      isCancelled: Boolean(point?.isCancelled),
-      cancelReason: point?.cancelReason || null,
-      affectedByDiversion: Boolean(point?.affectedByDiversion),
-      rerouteDelay: Number(point?.rerouteDelay || 0),
-    }));
-  });
+function normaliseDestinationBranches(service) {
+  const destinations = Array.isArray(service?.destination) ? service.destination : [];
+  const callingPointGroups = normaliseCallingPointGroups(service);
+
+  return destinations.map((destination, index) => ({
+    destination: destination?.locationName || 'Unknown destination',
+    via: typeof destination?.via === 'string' ? destination.via.trim() : null,
+    callingPoints: callingPointGroups[index] || [],
+  }));
+}
+
+function getCallingPointKey(point) {
+  return String(point?.crs || point?.name || '').trim().toLowerCase();
+}
+
+function normaliseSplitCallingPoints(destinationBranches) {
+  if (destinationBranches.length < 2) {
+    return { sharedCallingPoints: [], splitStation: null };
+  }
+
+  const firstBranchPoints = destinationBranches[0].callingPoints;
+  const laterBranchPoints = destinationBranches.slice(1).map((branch) => branch.callingPoints);
+  const sharedKeys = new Set(
+    firstBranchPoints
+      .map(getCallingPointKey)
+      .filter((key) => key && laterBranchPoints.every((points) => points.some((point) => getCallingPointKey(point) === key)))
+  );
+  const lastSharedIndex = firstBranchPoints.reduce(
+    (lastIndex, point, index) => sharedKeys.has(getCallingPointKey(point)) ? index : lastIndex,
+    -1
+  );
+  const sharedCallingPoints = firstBranchPoints.slice(0, lastSharedIndex + 1);
+
+  return {
+    sharedCallingPoints,
+    splitStation: sharedCallingPoints.at(-1) || null,
+  };
 }
 
 function normaliseFormation(service) {
@@ -79,7 +126,12 @@ export function normaliseDarwinBoard(payload) {
     )
   : [];
 
-  const departures = trainServices.map((service) => ({
+  const departures = trainServices.map((service) => {
+    const destinationBranches = normaliseDestinationBranches(service);
+    const splitCallingPoints = normaliseSplitCallingPoints(destinationBranches);
+    const formation = normaliseFormation(service);
+
+    return {
     id: service?.serviceID || `${service?.std || 'unknown'}-${service?.operatorCode || 'op'}`,
     source: 'darwin',
     mode: 'rail',
@@ -99,16 +151,20 @@ export function normaliseDarwinBoard(payload) {
     rsid: service?.rsid || null,
     serviceType: service?.serviceType || null,
     length: service?.length || 0,
+    carriageCount: formation.coachCount > 0 ? formation.coachCount : (service?.length || 0),
     detachFront: Boolean(service?.detachFront),
     isReverseFormation: Boolean(service?.isReverseFormation),
     filterLocationCancelled: Boolean(service?.filterLocationCancelled),
     callingPoints: normaliseCallingPoints(service),
-    formation: normaliseFormation(service),
+    destinationBranches,
+    ...splitCallingPoints,
+    formation,
     destinationDetails: Array.isArray(service?.destination) ? service.destination : [],
     originDetails: Array.isArray(service?.origin) ? service.origin : [],
     currentOrigins: Array.isArray(service?.currentOrigins) ? service.currentOrigins : [],
     raw: service,
-  }));
+    };
+  });
 
   return {
     source: 'darwin',

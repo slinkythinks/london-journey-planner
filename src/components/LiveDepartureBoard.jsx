@@ -158,7 +158,7 @@ const PLATFORM_CARVEOUTS = {
       ],
     },
   ],
-  "King's Cross & St Pancras International": [
+  "King's Cross & St Pancras Intl": [
     {
       lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
       platforms: [

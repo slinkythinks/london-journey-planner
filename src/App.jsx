@@ -51,16 +51,22 @@ import dlrImg from './assets/dlr.png'
 import southernElectroFront from './assets/southern377_front.png'
 import southernElectroMiddle from './assets/southern377_middle.png'
 import southernElectroEnd from './assets/southern377_end.png'
+import centralFrontImg from './assets/1992stock_start.png'
+import centralMiddleImg from './assets/1992stock_middle.png'
+import centralEndImg from './assets/1992stock_end.png'
+import bakerlooFrontImg from './assets/bakerloo_start.png'
+import bakerlooMiddleImg from './assets/bakerloo_middle.png'
+import bakerlooEndImg from './assets/bakerloo_end.png'
 import tramImg from './assets/tram.png'
 
-const STREETDECK_BUS_NUMBERS = ['N263', 'N266', 'N277', 'N279', 'N242', 'N140', 'N155', 'N113', 'N98', 'N74', 'N83', 'N86', 'N22', 'N18', 'N7','N5', 'N2', '174', '89', '26', '198', '134', '200', '317', '61', '196', '103', '44', '58', '242', '473', '7', '60', '101', '129', '141', '188', '210', '320', '321', '405', '412', '466', '4', '13', '22', '30', '90', '144', '274', '308', '333', '452', '1', '2', '6', '18', '34', '52', '71', '74', '79', '85', '92', '95', '105', '107', '114', '116', '120', '135', '140',  '155', '182', '203', '220', '221', '222', '237', '249', '260', '302', '340', '370', '406', '423', '430', '460', '468', '481', 'E9','245', '97', '123', '50', '64', '86', '98', '111', '113', '119', '131', '133', '151', '169', '199', '204', '230', '240', '242', '243', '247', '257', '261', '266', '269', '270', '277', '287', '297', '306', '307', '337', '341', 'C3', 'D7', 'W7']
-const GEMINI_DD_BUS_NUMBERS = [ 'N65', 'N41', 'N28', 'N29', 'W3', '29', '139', '96', '102', '186', '263', '280', '328', '335', '368', '432','41', '121', '158', '175', '191', '194', '217', '592', '28', '81', '83', '231', '258', '476', '483', '486', 'E1', 'E2', 'E8']
-const ENVIRO200_SD_BUS_NUMBERS = ['146', '386',  '233', '322', 'B14', 'G1', 'R3', 'R8', 'W12', '192', '273', '336', '356', '367', '394', '404', '462', '464', 'E5', 'E10', 'H26', 'S3', 'U9', '162', '385', '470', 'H2', 'H3', '124', '315', '318', '354', '383', '434', 'K1', 'K4', 'K5', 'R1', 'R4', 'R5', 'R10', 'S4', 'W4']
-const ELECTRIC200_MMC_BUS_NUMBERS = ['484', 'N72', 'N33', '170', '246', '300', '323', 'H22', '166', '244', '246', '296', '300', '312', '324', '326', '346', '375', '386', '398',  '419', 'A10', 'B11', 'H13',  'S1', 'U1', 'U2', 'U7', 'W9', '193', '393', '395', '397', 'D6', 'W16', 'W19', '234', '327',  'R2', 'R11', 'W6', '126', '201', '206', '225', '226', '331', '382',  '488', '490', 'H25', 'W13', '167', '284', '326', '380', '440', 'P12', 'U10', '293', 'H28', 'H37', '72', '110', '112', '130', '181', '190', '195', '209', '216', '223', '224', '272', '288', '303', '309', '350', '362', '364', '411', '465', '469', '499', 'D6', 'H11', 'H17', 'H18', 'H19', 'H22', 'K2', 'K3', 'R68', '456','310', '493', '358', 'P13', 'S1', '299', '389', '399', '379', 'W5', 'W11', '339', '377', '152', '214', '290', '366', '398', 'D3', 'H9', 'H10', '39', '46', '70', '108', '163', '164', '184', '219', '226', '235', '265', '325', '339', '359', '371', '376', '396', '413', 'C1', 'SCS', 'W15', '100', '439', '450', 'B13', 'S2', '108', '444', '433', 'C10', 'P5', '143', '153', '218', '255', '268', '355', '360', '378', '485', 'C11', 'E6', 'E7', 'R70', '33', 'B16', '187', '487', '314', '228', '251', '276', '316', '384', '312']
+const STREETDECK_BUS_NUMBERS = ['D8', '250', '279', '417', 'N263', 'N266', 'N277', 'N279', 'N242', 'N140', 'N155', 'N113', 'N98', 'N74', 'N83', 'N86', 'N22', 'N18', 'N7','N5', 'N2', '174', '89', '26', '198', '134', '200', '317', '61', '196', '103', '44', '58', '242', '473', '7', '60', '101', '129', '141', '188', '210', '320', '321', '405', '412', '466', '4', '13', '22', '30', '90', '144', '274', '308', '333', '452', '1', '2', '6', '18', '34', '52', '71', '74', '79', '85', '92', '95', '105', '107', '114', '116', '120', '135', '140',  '155', '182', '203', '220', '221', '222', '237', '249', '260', '302', '340', '370', '406', '423', '430', '460', '468', '481', 'E9','245', '97', '123', '50', '64', '86', '98', '111', '113', '119', '131', '133', '151', '169', '199', '204', '230', '240', '242', '243', '247', '257', '261', '266', '269', '270', '277', '287', '297', '306', '307', '337', '341', 'C3', 'D7', 'W7']
+const GEMINI_DD_BUS_NUMBERS = [ '229', 'N65', 'N41', 'N28', 'N29', 'W3', '29', '139', '96', '102', '186', '263', '280', '328', '335', '368', '432','41', '121', '158', '175', '191', '194', '217', '592', '28', '81', '83', '231', '258', '476', '483', '486', 'E1', 'E2', 'E8']
+const ENVIRO200_SD_BUS_NUMBERS = ['R7', 'R9', '138', '146', '386',  '233', '322', 'B14', 'G1', 'R3', 'R8', 'W12', '192', '273', '336', '356', '367', '394', '404', '462', '464', 'E5', 'E10', 'H26', 'S3', 'U9', '162', '385', '470', 'H2', 'H3', '124', '315', '318', '354', '383', '434', 'K1', 'K4', 'K5', 'R1', 'R4', 'R5', 'R10', 'S4', 'W4']
+const ELECTRIC200_MMC_BUS_NUMBERS = ['H20', 'E11', 'B12', 'B15', '491', '484', 'N72', 'N33', '170', '246', '300', '323', 'H22', '166', '244', '246', '296', '300', '312', '324', '326', '346', '375', '386', '398',  '419', 'A10', 'B11', 'H13',  'S1', 'U1', 'U2', 'U7', 'W9', '193', '393', '395', '397', 'D6', 'W16', 'W19', '234', '327',  'R2', 'R11', 'W6', '126', '201', '206', '225', '226', '331', '382',  '488', '490', 'H25', 'W13', '167', '284', '326', '380', '440', 'P12', 'U10', '293', 'H28', 'H37', '72', '110', '112', '130', '181', '190', '195', '209', '216', '223', '224', '272', '288', '303', '309', '350', '362', '364', '411', '465', '469', '499', 'D6', 'H11', 'H17', 'H18', 'H19', 'H22', 'K2', 'K3', 'R68', '456','310', '493', '358', 'P13', 'S1', '299', '389', '399', '379', 'W5', 'W11', '339', '377', '152', '214', '290', '366', '398', 'D3', 'H9', 'H10', '39', '46', '70', '108', '163', '164', '184', '219', '226', '235', '265', '325', '339', '359', '371', '376', '396', '413', 'C1', 'SCS', 'W15', '100', '439', '450', 'B13', 'S2', '108', '444', '433', 'C10', 'P5', '143', '153', '218', '255', '268', '355', '360', '378', '485', 'C11', 'E6', 'E7', 'R70', '33', 'B16', '187', '487', '314', '228', '251', '276', '316', '384', '312']
 const SINGLEDECK_BUS_NUMBERS = ['117', '227', '410', '232', '236', '286', 'P4', '352', '424', '463']
-const ENVIRO400_CITY_BUS_NUMBERS = ['N550', 'N551', 'N381', 'N133', 'N26', '47', '91', '177', '157', '301', '357', '388', '40', '43', '49', '57', '63', '69', '80', '93', '94', '106', '125', '132', '142', '154', '160', '173', '183', '212', '213', '262', '264', '281', '292', '295', '319', '353', '357', '381', 'U5']
+const ENVIRO400_CITY_BUS_NUMBERS = ['492', '65', 'N550', 'N551', 'N381', 'N133', 'N26', '47', '91', '177', '157', '301', '357', '388', '40', '43', '49', '57', '63', '69', '80', '93', '94', '106', '125', '132', '142', '154', '160', '173', '183', '212', '213', '262', '264', '281', '292', '295', '319', '353', '357', '381', 'U5']
 const ENVIRO400_MMC_BUS_NUMBERS = ['N343', 'N199', 'N205', 'N207', 'N250', 'N171', 'N136', 'N118', 'N109', 'N97', 'N89', 'N91','N68', 'N63', 'N44', 'N53', 'N31', 'N25', 'N21', 'N11', 'N1','20', '23', '51', '66', '99', '127', '150', '165', '252', '256', '289', '329', '330', '365', '401', '422', '428', '467', '474', 'U3', 'U4', 'W8', '104', '128', '136', '147', '178', '179', '207', '208', '238', '241', '252', '256', '275', '278', '285', '291', '298', '304', '372', '403', '418', '422', '496','62','36','75','31', '45', '56', '88', '156', '180', '205', '282', '345', '407', '5', '14', '25', '35', '37', '42', '53', '77', '78', '109', '115', '122', '145', '156', '161', '171', '172', '185', '197', '202', '205', '207', '241', '278', '343', '344', '363', '425', '427', '482', 'E3', 'H12', 'H14', '54', '62', '75', '136', '208', '285', '294', '498', '278', '436', '202']
-const NEW_ROUTEMASTER_BUS_NUMBERS = ['N472', 'N253', 'N137', 'N87', 'N73', 'N55', 'N38', 'N27', 'N32', 'N19', 'N20', 'N15', 'N8', 'N9', 'N3','3', '8', '9', '11', '12', '15', '16', '17', '21', '27', '32', '38', '55', '59', '67', '68', '73', '76', '87', '137', '148', '149', '159', '176', '189', '211', '215', '248', '253', '254', '259', '267', '313', '390', '415', '453', 'EL1', 'EL2', 'EL3', 'H32', 'H91', 'H98']
+const NEW_ROUTEMASTER_BUS_NUMBERS = ['19', '24', 'N472', 'N253', 'N137', 'N87', 'N73', 'N55', 'N38', 'N27', 'N32', 'N19', 'N20', 'N15', 'N8', 'N9', 'N3','3', '8', '9', '11', '12', '15', '16', '17', '21', '27', '32', '38', '55', '59', '67', '68', '73', '76', '87', '137', '148', '149', '159', '176', '189', '211', '215', '248', '253', '254', '259', '267', '313', '390', '415', '453', 'EL1', 'EL2', 'EL3', 'H32', 'H91', 'H98']
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -924,9 +930,28 @@ function hasModalChangeAt(stationName, legs) {
 
 // ─────────────────────────────────────────────
 // HELPER — Check if a departure time is peak
-// Peak: Mon-Fri 06:30-09:30 and 16:00-19:00
+// Prefer the fare API's explicit validity window when available.
 // ─────────────────────────────────────────────
-function isPeakTime(isoString) {
+function parseFareTime(value) {
+  const compactTime = String(value).match(/\b(\d{3,4})\b/)
+  if (compactTime) {
+    const digits = compactTime[1].padStart(4, '0')
+    return Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))
+  }
+
+  const clockTime = String(value).match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i)
+  if (!clockTime) return null
+
+  let hours = Number(clockTime[1])
+  const minutes = Number(clockTime[2] || 0)
+  const meridiem = clockTime[3]?.toLowerCase()
+  if (meridiem === 'pm' && hours < 12) hours += 12
+  if (meridiem === 'am' && hours === 12) hours = 0
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+function isPeakTime(isoString, extractedFares = []) {
   if (!isoString) return false
   const date = new Date(isoString)
   const day = date.getDay() // 0 = Sunday, 6 = Saturday
@@ -934,15 +959,47 @@ function isPeakTime(isoString) {
   const mins = date.getMinutes()
   const totalMins = hours * 60 + mins
 
-  // Weekends are never peak
-  if (day === 0 || day === 6) return false
+  const fallbackPeak = day !== 0 && day !== 6 && (
+    (totalMins >= 390 && totalMins < 570) ||
+    (totalMins >= 960 && totalMins < 1140)
+  )
 
-  // Morning peak: 06:30 - 09:30
-  const morningPeak = totalMins >= 390 && totalMins < 570
-  // Evening peak: 16:00 - 19:00
-  const eveningPeak = totalMins >= 960 && totalMins < 1140
+  const defaultPeakDescriptions = extractedFares
+    .filter(fare =>
+      fare.ticketTime === 'Peak' &&
+      String(fare.routeDescription || '').toLowerCase().includes('default')
+    )
+    .map(fare => fare.peakTimeDescription)
+    .filter(Boolean)
 
-  return morningPeak || eveningPeak
+  const peakDescriptions = defaultPeakDescriptions.length > 0
+    ? defaultPeakDescriptions
+    : extractedFares
+        .filter(fare => fare.ticketTime === 'Peak')
+        .map(fare => fare.peakTimeDescription)
+        .filter(Boolean)
+
+  const explicitWindows = peakDescriptions
+    .map(description => {
+      const times = [...String(description).matchAll(
+        /\b(?:\d{1,2}:?\d{2}|\d{1,2}\s*(?:am|pm))\b/gi
+      )].map(match => parseFareTime(match[0]))
+      if (times.length < 2) return null
+
+      const isWeekdayOnly = /monday\s*(?:to|-|–)\s*friday|weekdays?/i.test(description)
+      if (isWeekdayOnly && (day === 0 || day === 6)) return false
+
+      return times.some((start, index) => {
+        const end = times[index + 1]
+        return index % 2 === 0 && end != null &&
+          totalMins >= start && totalMins < end
+      })
+    })
+    .filter(result => result !== null)
+
+  return explicitWindows.length > 0
+    ? explicitWindows.some(Boolean)
+    : fallbackPeak
 }
 
 // ─────────────────────────────────────────────
@@ -1014,7 +1071,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
   }
 
   const firstTransitLeg = relevantLegs.find(l => isThroughFareMode(l))
-  const peak = isPeakTime(firstTransitLeg?.departureTime)
+  const peak = isPeakTime(firstTransitLeg?.departureTime, allExtractedFares)
 
   console.log('Peak determination:', {
     firstTransitLegMode: firstTransitLeg?.mode?.name,
@@ -1911,6 +1968,21 @@ const LINE_STOCK_IMAGES = {
     front:  piccFrontImg,
     middle: piccMiddleImg,
     end:    piccEndImg,
+  },
+  'central': {
+    front:  centralFrontImg,
+    middle: centralMiddleImg,
+    end:    centralEndImg,
+  },
+  'waterloo-city': {
+    front:  centralFrontImg,
+    middle: centralMiddleImg,
+    end:    centralEndImg,
+  },
+  'bakerloo': {
+    front:  bakerlooFrontImg,
+    middle: bakerlooMiddleImg,    
+    end:    bakerlooEndImg,
   },
   'southern': {
     front:  southernElectroFront,

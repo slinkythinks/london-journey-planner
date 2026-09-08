@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { cleanStationName } from './departureUtils';
 import { LINE_COLOURS } from '../data/lineColours';
 
@@ -84,18 +84,65 @@ function getDarwinLineMeta(departure) {
 
 function CallingPointsPanel({ departure }) {
   const callingPoints = Array.isArray(departure?.callingPoints) ? departure.callingPoints : [];
+  const destinationBranches = Array.isArray(departure?.destinationBranches)
+    ? departure.destinationBranches
+    : [];
+  const branches = destinationBranches.length > 1
+    ? destinationBranches
+    : [{ destination: departure?.destination, via: departure?.via, callingPoints }];
+  const sharedCallingPoints = Array.isArray(departure?.sharedCallingPoints)
+    ? departure.sharedCallingPoints
+    : [];
+  const splitStation = departure?.splitStation;
   const formation = departure?.formation || { coachCount: 0, coaches: [], hasLoadingData: false };
   const coaches = Array.isArray(formation?.coaches) ? formation.coaches : [];
 
-  const cancellationStats = useMemo(() => {
-    const withCancellationInfo = callingPoints.filter((point) => point?.isCancelled || point?.cancelReason);
-    return {
-      total: callingPoints.length,
-      withCancellationInfo: withCancellationInfo.length,
-      allCancelledOrReasoned:
-        callingPoints.length > 0 && withCancellationInfo.length === callingPoints.length,
+  function CallingPointsTable({ points }) {
+    const branchCancellationStats = {
+      allCancelledOrReasoned: points.length > 0 && points.every((point) => point?.isCancelled || point?.cancelReason),
     };
-  }, [callingPoints]);
+
+    return points.length === 0 ? (
+      <div className="mt-2 rounded-xl bg-white px-3 py-3 text-sm text-gray-500 ring-1 ring-gray-200">
+        No calling points available for this branch.
+      </div>
+    ) : (
+      <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
+        <div className="hidden grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
+          <span>Calling point</span>
+          <span>ST</span>
+          <span>Expected</span>
+        </div>
+        <div className="divide-y divide-gray-100">
+          {points.map((point, index) => {
+            const showPointReason = !branchCancellationStats.allCancelledOrReasoned && point?.cancelReason;
+
+            return (
+              <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_0.8fr] sm:gap-3 sm:py-2.5 sm:items-center">
+                <div className="min-w-0">
+                  <div className="font-medium text-gray-800 whitespace-normal break-words">
+                    {cleanStationName(point.name || 'Unknown')}
+                    <span className="ml-1 text-xs font-medium text-gray-500 sm:hidden">· ST {point?.st || '—'}</span>
+                  </div>
+                  {showPointReason ? (
+                    <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">{point.cancelReason}</div>
+                  ) : null}
+                </div>
+                <div className="hidden font-medium text-gray-700 sm:block">{point?.st || '—'}</div>
+                <div>
+                  {point?.isCancelled ? (
+                    <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-700">Cancelled</span>
+                  ) : (
+                    <span className="text-gray-700">{point?.at || point?.et || '—'}</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="border-t border-gray-100 bg-gray-50 px-3 py-3 sm:px-4 sm:py-4">
@@ -148,51 +195,36 @@ function CallingPointsPanel({ departure }) {
 
         <div className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Calling points</div>
-            {callingPoints.length === 0 ? (
-              <div className="mt-2 rounded-xl bg-white px-3 py-3 text-sm text-gray-500 ring-1 ring-gray-200">
-                No calling points available for this service.
-              </div>
-            ) : (
-              <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
-                <div className="hidden grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
-                  <span>Calling point</span>
-                  <span>ST</span>
-                  <span>Expected</span>
+              {branches.length > 1 && sharedCallingPoints.length > 0 ? (
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Shared calling points</div>
+                  <CallingPointsTable points={sharedCallingPoints} />
+                  {splitStation ? (
+                    <div className="my-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+                      The train divides at {cleanStationName(splitStation.name || 'an intermediate station')}.
+                    </div>
+                  ) : null}
                 </div>
-                <div className="divide-y divide-gray-100">
-                  {callingPoints.map((point, index) => {
-                    const showPointReason = !cancellationStats.allCancelledOrReasoned && point?.cancelReason;
-
-                    return (
-                      <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_0.8fr] sm:gap-3 sm:py-2.5 sm:items-center">
-                        <div className="min-w-0">
-                          <div className="font-medium text-gray-800 whitespace-normal break-words">
-                            {cleanStationName(point.name || 'Unknown')}
-                            <span className="ml-1 text-xs font-medium text-gray-500 sm:hidden">· ST {point?.st || '—'}</span>
-                          </div>
-                          {showPointReason ? (
-                            <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">
-                              {point.cancelReason}
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className="hidden font-medium text-gray-700 sm:block">{point?.st || '—'}</div>
-                        <div>
-                          {point?.isCancelled ? (
-                            <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-700">
-                              Cancelled
-                            </span>
-                          ) : (
-                            <span className="text-gray-700">{point?.at || point?.et || '—'}</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+              ) : null}
+            {branches.map((branch, index) => (
+              <div key={`${branch.destination || 'branch'}-${index}`} className={index > 0 ? 'mt-4 border-t border-gray-200 pt-4' : ''}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                    {branches.length > 1 ? `Branch ${index + 1} calling points` : 'Calling points'}
+                  </div>
+                  {branches.length > 1 ? (
+                    <span className="text-sm font-semibold text-gray-800">to {cleanStationName(branch.destination || 'Unknown destination')}</span>
+                  ) : null}
                 </div>
+                <CallingPointsTable
+                  points={sharedCallingPoints.length > 0
+                    ? (branch.callingPoints || []).filter((point) => !sharedCallingPoints.some((sharedPoint) =>
+                      (sharedPoint.crs || sharedPoint.name) === (point.crs || point.name)
+                    ))
+                    : (branch.callingPoints || [])}
+                />
               </div>
-            )}
+            ))}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -300,16 +332,35 @@ function TflLikeDarwinSection({ titleLineId, titleLabel, departures }) {
 }
 
 function DepartureRow({ departure, expanded, onToggle }) {
+  const destinationBranches = Array.isArray(departure?.destinationBranches)
+    ? departure.destinationBranches
+    : [];
+  const isSplitService = destinationBranches.length > 1;
+
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 items-center sm:grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] sm:gap-3 sm:px-4 sm:py-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 items-center text-left sm:grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] sm:gap-3 sm:px-4 sm:py-3">
         <div className="min-w-0">
-          <div className="font-semibold text-gray-800 whitespace-normal break-words">
-            {cleanStationName(departure.destination || 'Unknown destination')}
-          </div>
-          {departure.via ? (
-            <div className="text-xs text-gray-500 whitespace-normal break-words">{departure.via}</div>
-          ) : null}
+          {isSplitService ? (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <div className="font-semibold text-gray-800 whitespace-normal break-words">
+                  {destinationBranches
+                    .map((branch) => cleanStationName(branch.destination || 'Unknown destination'))
+                    .join(' & ')}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-baseline gap-x-1">
+              <span className="font-semibold text-gray-800 whitespace-normal break-words">
+              {cleanStationName(departure.destination || 'Unknown destination')}
+              </span>
+              {!isSplitService && departure.via ? (
+                <span className="text-xs text-gray-500 whitespace-normal break-words">{departure.via}</span>
+              ) : null}
+            </div>
+          )}
         </div>
 
         <div className="text-sm font-bold text-gray-800">{departure.std || '—'}</div>
@@ -326,10 +377,18 @@ function DepartureRow({ departure, expanded, onToggle }) {
           {departure.operator || '—'}
         </div>
 
-        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 sm:hidden">
+        <div className="hidden text-sm font-medium text-gray-700 sm:block">
+          {departure.carriageCount > 0 ? departure.carriageCount : '—'}
+        </div>
+
+        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 sm:hidden">
           <StatusPill departure={departure} />
+          <span aria-hidden="true" className="text-gray-400">·</span>
           <span>{departure.platform ? `Platform ${departure.platform}` : 'Platform —'}</span>
+          <span aria-hidden="true" className="text-gray-400">·</span>
           <span className="min-w-0 whitespace-normal break-words">{departure.operator || 'Operator —'}</span>
+          <span aria-hidden="true" className="text-gray-400">·</span>
+          <span>{departure.carriageCount > 0 ? `${departure.carriageCount} carriage${departure.carriageCount !== 1 ? 's' : ''}` : 'Carriages —'}</span>
           <button
             type="button"
             onClick={onToggle}
@@ -433,12 +492,13 @@ function DarwinDepartureBoard({ data }) {
             </div>
           </div>
 
-          <div className="hidden grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_auto] gap-3 bg-gray-200 px-4 py-3 text-xs font-bold uppercase tracking-wide text-gray-500 sm:grid">
+          <div className="hidden grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] gap-3 bg-gray-200 px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500 sm:grid">
             <span>Destination</span>
             <span>STD</span>
             <span>Status</span>
             <span>Platform</span>
             <span>Operator</span>
+            <span>Carriages</span>
             <span></span>
           </div>
 

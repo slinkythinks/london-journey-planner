@@ -71,6 +71,10 @@ import frontImg from '../assets/1995_stock_front.png'
 import middleImg from '../assets/1995_stock_middle.png'
 import endImg from '../assets/1995_stock_end.png'
 
+import centralFrontImg from '../assets/1992stock_start.png'
+import centralMiddleImg from '../assets/1992stock_middle.png'
+import centralEndImg from '../assets/1992stock_end.png'
+
 import victoriaFrontImg from '../assets/2009_stock_front.png'
 import victoriaMiddleImg from '../assets/2009_stock_middle.png'
 import victoriaEndImg from '../assets/2009_stock_end.png'
@@ -101,6 +105,10 @@ import southernElectroFront from '../assets/southern377_front.png'
 import southernElectroMiddle from '../assets/southern377_middle.png'
 import southernElectroEnd from '../assets/southern377_end.png'
 
+import bakerlooFrontImg from '../assets/bakerloo_start.png'
+import bakerlooMiddleImg from '../assets/bakerloo_middle.png'
+import bakerlooEndImg from '../assets/bakerloo_end.png'
+
 // ── LINE STOCK IMAGES ──
 const LINE_STOCK_IMAGES = {
   'northern': {
@@ -122,6 +130,11 @@ const LINE_STOCK_IMAGES = {
     front:  elizabethFrontImg,
     middle: elizabethMiddleImg,
     end:    elizabethEndImg,
+  },
+  'central': {
+    front:  centralFrontImg,
+    middle: centralMiddleImg,
+    end:    centralEndImg,
   },
   'circle': {
     front:  sStockFrontImg,
@@ -182,6 +195,16 @@ const LINE_STOCK_IMAGES = {
     front:  piccFrontImg,
     middle: piccMiddleImg,
     end:    piccEndImg,
+  },
+  'waterloo-city': {
+    front:  centralFrontImg,
+    middle: centralMiddleImg,    
+    end:    centralEndImg,
+  },
+  'bakerloo': {
+    front:  bakerlooFrontImg,
+    middle: bakerlooMiddleImg,    
+    end:    bakerlooEndImg,
   },
   'southern': {
     front:  southernElectroFront,
