@@ -266,18 +266,10 @@ function PlatformTipsResults({ selectedStation }) {
     setSelectedDirection(null)
   }, [selectedStation])
 
-  if (!selectedStation) {
-    return (
-      <div className="bg-white rounded-xl shadow-md p-8 text-center">
-        <p className="text-gray-400 text-lg">
-          Search for a station to get started
-        </p>
-      </div>
-    )
-  }
-
   // ── Get all line groups at this station ──
   const lineGroupsAtStation = useMemo(() => {
+    if (!selectedStation) return []
+
     const normalisedStation = normaliseStationName(selectedStation.name)
 
     const stationTips = platformTipsData.tips.filter(tip =>
@@ -315,7 +307,7 @@ function PlatformTipsResults({ selectedStation }) {
 
   // ── Get directions for selected line group ──
   const directionsForLine = useMemo(() => {
-    if (!selectedLine) return []
+    if (!selectedLine || !selectedStation) return []
 
     const normalisedStation = normaliseStationName(selectedStation.name)
     const selectedLineIds = selectedLine.split('|')
@@ -408,7 +400,7 @@ function PlatformTipsResults({ selectedStation }) {
 
   // ── Get tips for selected line + direction ──
   const tips = useMemo(() => {
-    if (!selectedLine || !selectedDirection) return []
+    if (!selectedLine || !selectedDirection || !selectedStation) return []
 
     const normalisedStation = normaliseStationName(selectedStation.name)
     const isEustonNorthern =
@@ -461,6 +453,16 @@ function PlatformTipsResults({ selectedStation }) {
       return true
     })
   }, [tips])
+
+  if (!selectedStation) {
+    return (
+      <div className="bg-white rounded-xl shadow-md p-8 text-center">
+        <p className="text-gray-400 text-lg">
+          Search for a station to get started
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -657,10 +659,11 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
-      <div className="flex flex-col lg:flex-row gap-4 p-4">
+      <div className="p-4">
+        <div className="platform-tips-display-main flex flex-col lg:flex-row gap-4">
 
         {/* LEFT — Text content */}
-        <div className="flex-1 lg:w-2/5 flex flex-col gap-3">
+        <div className="platform-tips-display-details flex-1 lg:w-2/5 flex flex-col gap-3">
           {displayLabel && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
               <p className="text-xs font-semibold text-blue-700">{displayLabel}</p>
@@ -708,12 +711,11 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
             )}
           </div>
 
-          <p className="text-xs text-gray-400 leading-tight">{reason}</p>
         </div>
 
         {/* RIGHT — Train image */}
         {trainImage && (
-          <div className="flex items-center justify-center lg:w-3/5 shrink-0 w-full">
+          <div className="platform-tips-display-image flex items-center justify-center lg:w-3/5 shrink-0 w-full">
             <img
               src={trainImage}
               alt="Train diagram"
@@ -722,6 +724,8 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
           </div>
         )}
 
+        </div>
+        <p className="platform-tips-display-reason text-xs text-gray-400 leading-tight">{reason}</p>
       </div>
     </div>
   )

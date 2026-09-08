@@ -126,6 +126,36 @@
     text-align: center;
   }
 
+  .platform-tips-display-main {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .platform-tips-display-image {
+    order: -1;
+    flex: 0 0 40%;
+    width: 40%;
+  }
+
+  .platform-tips-display-image img {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .platform-tips-display-details {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .platform-tips-display-reason {
+    width: 100%;
+    margin-top: 0.5rem;
+    text-align: center;
+    color: var(--color-gray-600);
+  }
+
   .journey-bus-leg:not(.journey-bus-leg-open) .journey-bus-image {
     display: none;
   }

@@ -58,6 +58,7 @@ function useDebounce(value, delay) {
 }
 
 function getJourneyStationId(station) {
+  if (station?.isAddress) return String(station.id || '')
   return String(station?.id || '').split(',')[0]
 }
 
