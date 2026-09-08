@@ -57,6 +57,12 @@
   display: none;
 }
 
+/* Keep the separated reason text at the same desktop spacing as before. */
+.platform-tip-reason {
+  margin-top: -0.125rem;
+  color: var(--color-gray-600);
+}
+
 @media (max-width: 640px) {
   .journey-group-legs {
     gap: 0.5rem;
@@ -85,6 +91,78 @@
 
   .journey-mobile-route {
     display: flex;
+  }
+
+  .journey-mobile-route span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .platform-tip-main {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .platform-tip {
+    width: 100%;
+  }
+
+  .platform-tip-train-image {
+    flex: 0 0 40%;
+    width: 40%;
+    max-width: 100%;
+  }
+
+  .platform-tip-details {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .platform-tip-reason {
+    width: 100%;
+    margin-top: 0;
+    text-align: center;
+  }
+
+  .journey-bus-leg:not(.journey-bus-leg-open) .journey-bus-image {
+    display: none;
+  }
+
+  .journey-bus-leg-open {
+    flex-direction: row !important;
+    align-items: stretch;
+  }
+
+  .journey-bus-leg-open .journey-leg-stations {
+    width: 60%;
+    flex-shrink: 0;
+  }
+
+  .journey-bus-leg-open .journey-station-detail {
+    display: flex;
+  }
+
+  .journey-bus-leg-open .journey-mobile-route {
+    display: none;
+  }
+
+  .journey-bus-leg-open .journey-bus-image {
+    display: flex;
+    width: 40%;
+    padding: 0.5rem;
+    border-top: 0;
+    border-left: 1px solid var(--color-gray-100);
+  }
+
+  .journey-bus-image img {
+    max-width: 100%;
+    max-height: 120px;
+  }
+
+  .journey-bus-leg-open .journey-leg-stations p {
+    overflow-wrap: anywhere;
   }
 
   /* Adjust this value to change the mobile map height. */

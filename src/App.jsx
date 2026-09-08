@@ -2081,78 +2081,80 @@ function PlatformTip({ tip }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="platform-tip flex flex-col items-center gap-2">
 
-      {/* Train diagram image */}
-      {trainImage && (
-        <img
-          src={trainImage}
-          alt="Train diagram"
-          className="w-full max-w-[180px] object-contain"
-        />
-      )}
-
-      {/* Position text */}
-      <div className="text-center w-full">
-        <p className="text-xs font-bold text-gray-700 mb-1">
-          📍 Best position
-        </p>
-
-        {/* ── Single position ── */}
-        {!isMultiple && !isAny && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
-            <p className="text-base font-bold text-gray-800 leading-tight">
-              {carriageLabel(firstPos)}
-            </p>
-            <p className="mt-1.5 text-sm font-semibold text-blue-700">
-              Door {firstPos.door}
-              {sideLabel(firstPos) ? <span className="font-medium text-gray-500"> · {sideLabel(firstPos)}</span> : ''}
-            </p>
-          </div>
+      <div className="platform-tip-main flex flex-col items-center gap-2 w-full">
+        {/* Train diagram image */}
+        {trainImage && (
+          <img
+            src={trainImage}
+            alt="Train diagram"
+            className="platform-tip-train-image w-full max-w-[180px] object-contain"
+          />
         )}
 
-        {/* ── Any carriage ── */}
-        {!isMultiple && isAny && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
-            <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
-            {sideLabel(firstPos) && (
-              <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
-            )}
-          </div>
-        )}
+        {/* Position text */}
+        <div className="platform-tip-details text-center w-full">
+          <p className="text-xs font-bold text-gray-700 mb-1">
+            📍 Best position
+          </p>
 
-        {/* ── Multiple positions ── */}
-        {isMultiple && (
-          <div className="flex flex-col gap-2 mt-1">
-            {positions.map((pos, i) => (
-              <div
-                key={i}
-                className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
-              >
-                {/* Option label */}
-                {pos.label && (
-                  <p className="text-xs font-semibold text-blue-600 mb-1">
-                    {pos.label}
+          {/* ── Single position ── */}
+          {!isMultiple && !isAny && (
+            <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+              <p className="text-base font-bold text-gray-800 leading-tight">
+                {carriageLabel(firstPos)}
+              </p>
+              <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                Door {firstPos.door}
+                {sideLabel(firstPos) ? <span className="font-medium text-gray-500"> · {sideLabel(firstPos)}</span> : ''}
+              </p>
+            </div>
+          )}
+
+          {/* ── Any carriage ── */}
+          {!isMultiple && isAny && (
+            <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+              <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
+              {sideLabel(firstPos) && (
+                <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
+              )}
+            </div>
+          )}
+
+          {/* ── Multiple positions ── */}
+          {isMultiple && (
+            <div className="flex flex-col gap-2 mt-1">
+              {positions.map((pos, i) => (
+                <div
+                  key={i}
+                  className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
+                >
+                  {/* Option label */}
+                  {pos.label && (
+                    <p className="text-xs font-semibold text-blue-600 mb-1">
+                      {pos.label}
+                    </p>
+                  )}
+                  <p className="text-base font-bold text-gray-800 leading-tight">
+                    {carriageLabel(pos)}
                   </p>
-                )}
-                <p className="text-base font-bold text-gray-800 leading-tight">
-                  {carriageLabel(pos)}
-                </p>
-                <p className="mt-1.5 text-sm font-semibold text-blue-700">
-                  Door {pos.door}
-                  {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Reason */}
-        <p className="text-xs text-gray-400 mt-1.5 leading-tight">
-          {reason}
-        </p>
-
+                  <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                    Door {pos.door}
+                    {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Reason */}
+      <p className="platform-tip-reason text-xs text-gray-400 mt-1.5 leading-tight">
+        {reason}
+      </p>
+
     </div>
   )
 }
@@ -2258,14 +2260,14 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
 
 
       {/* Two column layout — stations left, tip right */}
-        <div className={`border-t border-gray-100 ${
+        <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${
           showTip && (tip || showBusImage || showTramImage)
             ? 'flex flex-col sm:flex-row'
             : 'flex'
         }`}>
 
           {/* LEFT — Departure, intermediate stops, arrival */}
-          <div className={`flex flex-col ${
+          <div className={`journey-leg-stations flex flex-col ${
             showTip && (tip || showBusImage || showTramImage)
               ? 'w-full sm:w-1/4'
               : 'w-full'
@@ -2288,11 +2290,11 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
     </div>
 
     <div className="journey-mobile-route px-3 py-1.5 bg-gray-50 items-center gap-1 min-w-0">
-      <span className="font-semibold text-gray-800 text-sm truncate">
+      <span className="font-semibold text-gray-800 text-sm break-words">
         {cleanStationName(departureStation)}
       </span>
       <span className="text-gray-400 shrink-0" aria-hidden="true">→</span>
-      <span className="font-semibold text-gray-800 text-sm truncate text-right">
+      <span className="font-semibold text-gray-800 text-sm break-words text-right">
         {cleanStationName(arrivalStation)}
       </span>
     </div>
@@ -2335,7 +2337,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
 
         {/* RIGHT — Platform tip or bus image (expanded view only) */}
         {showTip && (tip || showBusImage || showTramImage) && (
-          <div className="w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center">
+          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center`}>
             {showBusImage ? (
               <img
                 src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
