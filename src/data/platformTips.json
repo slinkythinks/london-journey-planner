@@ -3780,7 +3780,7 @@
       "reason": "Very back of train - cross to the other platform, turn right and go up stairs for any interchange or exit"
     },
     {
-      "id": "piccircusbakpic-nb",
+      "id": "piccircbakpic-nb",
       "line": "bakerloo",
       "previousStop": "Charing Cross",
       "alightAt": "Piccadilly Circus",
@@ -3797,7 +3797,7 @@
       "reason": "Approximate - towards middle/back of train"
     },
     {
-      "id": "piccircusbakexit-nb",
+      "id": "piccircbakexit-nb",
       "line": "bakerloo",
       "previousStop": "Charing Cross",
       "alightAt": "Piccadilly Circus",
@@ -3814,7 +3814,7 @@
       "reason": "Approximate - towards middle of train"
     },
     {
-      "id": "piccircusbakpic-sb",
+      "id": "piccircbakpic-sb",
       "line": "bakerloo",
       "previousStop": "Oxford Circus",
       "alightAt": "Piccadilly Circus",
@@ -3831,7 +3831,7 @@
       "reason": "Approximate - towards middle of train"
     },
     {
-      "id": "piccircusbakexit-sb",
+      "id": "piccircbakexit-sb",
       "line": "bakerloo",
       "previousStop": "Oxford Circus",
       "alightAt": "Piccadilly Circus",
