@@ -1,170 +1,186 @@
 function getDestinationText(service) {
-  const destinations = Array.isArray(service?.destination) ? service.destination : [];
-  if (!destinations.length) return 'Unknown destination';
+  const destinations = Array.isArray(service?.destination) ? service.destination : []
+  if (!destinations.length) return 'Unknown destination'
 
   return destinations
-    .map((d) => d?.locationName || 'Unknown')
-    .join(' / ');
+    .map(destination => destination?.locationName || 'Unknown')
+    .join(' / ')
 }
 
 function getViaText(service) {
-  const destinations = Array.isArray(service?.destination) ? service.destination : [];
+  const destinations = Array.isArray(service?.destination) ? service.destination : []
   const viaParts = destinations
-    .map((d) => (typeof d?.via === 'string' ? d.via.trim() : ''))
-    .filter(Boolean);
+    .map(destination => typeof destination?.via === 'string' ? destination.via.trim() : '')
+    .filter(Boolean)
 
-  if (!viaParts.length) return null;
-
-  return viaParts.join(' / ');
+  return viaParts.length ? viaParts.join(' / ') : null
 }
 
 function normaliseCallingPoint(point) {
+  const reportedExpectedTime = point?.et || null
+  const reportedActualTime = point?.at || null
+
   return {
     name: point?.locationName || 'Unknown',
     crs: point?.crs || null,
     st: point?.st || '—',
-    et: point?.et || point?.at || point?.st || '—',
-    at: point?.at || null,
+    // Kept for existing consumers: a displayable clock time where possible.
+    et: reportedExpectedTime || reportedActualTime || point?.st || '—',
+    at: reportedActualTime,
+    // Preserve raw values so callers can tell "On time" apart from an
+    // estimated clock time rather than treating both as the scheduled time.
+    reportedExpectedTime,
+    reportedActualTime,
     isCancelled: Boolean(point?.isCancelled),
     cancelReason: point?.cancelReason || null,
     affectedByDiversion: Boolean(point?.affectedByDiversion),
     rerouteDelay: Number(point?.rerouteDelay || 0),
-  };
+  }
 }
 
 function normaliseCallingPointGroups(service) {
   const groups = Array.isArray(service?.subsequentCallingPoints)
     ? service.subsequentCallingPoints
-    : [];
+    : []
 
-  return groups.map((group) => {
-    const callingPoints = Array.isArray(group?.callingPoint) ? group.callingPoint : [];
-    return callingPoints.map(normaliseCallingPoint);
-  });
+  return groups.map(group => {
+    const points = Array.isArray(group?.callingPoint) ? group.callingPoint : []
+    return points.map(normaliseCallingPoint)
+  })
 }
 
 function getStatus(service) {
-  if (service?.isCancelled) return 'Cancelled';
-  return service?.etd || service?.std || '—';
+  if (service?.isCancelled) return 'Cancelled'
+  return service?.etd || service?.std || '—'
 }
 
 function normaliseCallingPoints(service) {
-  return normaliseCallingPointGroups(service).flat();
+  return normaliseCallingPointGroups(service).flat()
 }
 
 function normaliseDestinationBranches(service) {
-  const destinations = Array.isArray(service?.destination) ? service.destination : [];
-  const callingPointGroups = normaliseCallingPointGroups(service);
+  const destinations = Array.isArray(service?.destination) ? service.destination : []
+  const callingPointGroups = normaliseCallingPointGroups(service)
 
   return destinations.map((destination, index) => ({
     destination: destination?.locationName || 'Unknown destination',
     via: typeof destination?.via === 'string' ? destination.via.trim() : null,
     callingPoints: callingPointGroups[index] || [],
-  }));
+  }))
 }
 
 function getCallingPointKey(point) {
-  return String(point?.crs || point?.name || '').trim().toLowerCase();
+  return String(point?.crs || point?.name || '').trim().toLowerCase()
 }
 
 function normaliseSplitCallingPoints(destinationBranches) {
   if (destinationBranches.length < 2) {
-    return { sharedCallingPoints: [], splitStation: null };
+    return { sharedCallingPoints: [], splitStation: null }
   }
 
-  const firstBranchPoints = destinationBranches[0].callingPoints;
-  const laterBranchPoints = destinationBranches.slice(1).map((branch) => branch.callingPoints);
+  const firstBranchPoints = destinationBranches[0].callingPoints
+  const laterBranchPoints = destinationBranches.slice(1).map(branch => branch.callingPoints)
   const sharedKeys = new Set(
     firstBranchPoints
       .map(getCallingPointKey)
-      .filter((key) => key && laterBranchPoints.every((points) => points.some((point) => getCallingPointKey(point) === key)))
-  );
+      .filter(key => key && laterBranchPoints.every(points =>
+        points.some(point => getCallingPointKey(point) === key)
+      ))
+  )
   const lastSharedIndex = firstBranchPoints.reduce(
     (lastIndex, point, index) => sharedKeys.has(getCallingPointKey(point)) ? index : lastIndex,
     -1
-  );
-  const sharedCallingPoints = firstBranchPoints.slice(0, lastSharedIndex + 1);
+  )
+  const sharedCallingPoints = firstBranchPoints.slice(0, lastSharedIndex + 1)
 
   return {
     sharedCallingPoints,
     splitStation: sharedCallingPoints.at(-1) || null,
-  };
+  }
 }
 
 function normaliseFormation(service) {
   const coaches = Array.isArray(service?.formation?.coaches)
     ? service.formation.coaches
-    : [];
+    : []
 
   if (!coaches.length) {
     return {
       coachCount: service?.length || 0,
       coaches: [],
       hasLoadingData: false,
-    };
+    }
   }
 
-  const normalisedCoaches = coaches.map((coach) => ({
+  const normalisedCoaches = coaches.map(coach => ({
     number: coach?.number || null,
     coachClass: coach?.coachClass || null,
     loading: coach?.loadingSpecified ? coach?.loading ?? null : null,
     loadingSpecified: Boolean(coach?.loadingSpecified),
-  }));
+  }))
 
   return {
     coachCount: normalisedCoaches.length,
     coaches: normalisedCoaches,
-    hasLoadingData: normalisedCoaches.some((coach) => coach.loadingSpecified && coach.loading !== null),
-  };
+    hasLoadingData: normalisedCoaches.some(coach =>
+      coach.loadingSpecified && coach.loading !== null
+    ),
+  }
 }
 
 export function normaliseDarwinBoard(payload) {
-  const board = payload?.data || {};
+  const board = payload?.data || {}
   const trainServices = Array.isArray(board?.trainServices)
-  ? board.trainServices.filter(
-      (service) => String(service?.operatorCode || '').toUpperCase() !== 'LT'
+    ? board.trainServices.filter(service =>
+      String(service?.operatorCode || '').toUpperCase() !== 'LT'
     )
-  : [];
+    : []
 
-  const departures = trainServices.map((service) => {
-    const destinationBranches = normaliseDestinationBranches(service);
-    const splitCallingPoints = normaliseSplitCallingPoints(destinationBranches);
-    const formation = normaliseFormation(service);
+  const departures = trainServices.map(service => {
+    const destinationBranches = normaliseDestinationBranches(service)
+    const splitCallingPoints = normaliseSplitCallingPoints(destinationBranches)
+    const formation = normaliseFormation(service)
 
     return {
-    id: service?.serviceID || `${service?.std || 'unknown'}-${service?.operatorCode || 'op'}`,
-    source: 'darwin',
-    mode: 'rail',
-    destination: getDestinationText(service),
-    via: getViaText(service),
-    std: service?.std || '—',
-    etd: service?.etd || '—',
-    status: getStatus(service),
-    platform: service?.platform || null,
-    operator: service?.operator || 'Unknown operator',
-    operatorCode: service?.operatorCode || null,
-    isCancelled: Boolean(service?.isCancelled),
-    cancelReason: service?.cancelReason || null,
-    futureDelay: Boolean(service?.futureDelay),
-    futureCancellation: Boolean(service?.futureCancellation),
-    serviceId: service?.serviceID || null,
-    rsid: service?.rsid || null,
-    serviceType: service?.serviceType || null,
-    length: service?.length || 0,
-    carriageCount: formation.coachCount > 0 ? formation.coachCount : (service?.length || 0),
-    detachFront: Boolean(service?.detachFront),
-    isReverseFormation: Boolean(service?.isReverseFormation),
-    filterLocationCancelled: Boolean(service?.filterLocationCancelled),
-    callingPoints: normaliseCallingPoints(service),
-    destinationBranches,
-    ...splitCallingPoints,
-    formation,
-    destinationDetails: Array.isArray(service?.destination) ? service.destination : [],
-    originDetails: Array.isArray(service?.origin) ? service.origin : [],
-    currentOrigins: Array.isArray(service?.currentOrigins) ? service.currentOrigins : [],
-    raw: service,
-    };
-  });
+      id: service?.serviceID || `${service?.std || 'unknown'}-${service?.operatorCode || 'op'}`,
+      source: 'darwin',
+      mode: 'rail',
+      destination: getDestinationText(service),
+      via: getViaText(service),
+      std: service?.std || '—',
+      etd: service?.etd || '—',
+      status: getStatus(service),
+      platform: service?.platform || null,
+      operator: service?.operator || 'Unknown operator',
+      operatorCode: service?.operatorCode || null,
+      isCancelled: Boolean(service?.isCancelled),
+      cancelReason: service?.cancelReason || null,
+      futureDelay: Boolean(service?.futureDelay),
+      futureCancellation: Boolean(service?.futureCancellation),
+      serviceId: service?.serviceID || null,
+      rsid: service?.rsid || null,
+      serviceType: service?.serviceType || null,
+      length: service?.length || 0,
+      carriageCount: formation.coachCount > 0 ? formation.coachCount : (service?.length || 0),
+      detachFront: Boolean(service?.detachFront),
+      isReverseFormation: Boolean(service?.isReverseFormation),
+      filterLocationCancelled: Boolean(service?.filterLocationCancelled),
+      callingPoints: normaliseCallingPoints(service),
+      destinationBranches,
+      ...splitCallingPoints,
+      formation,
+      destinationDetails: Array.isArray(service?.destination)
+        ? service.destination.map(destination => ({
+          name: destination?.locationName || 'Unknown destination',
+          crs: destination?.crs || null,
+          via: typeof destination?.via === 'string' ? destination.via.trim() : null,
+        }))
+        : [],
+      originDetails: Array.isArray(service?.origin) ? service.origin : [],
+      currentOrigins: Array.isArray(service?.currentOrigins) ? service.currentOrigins : [],
+      raw: service,
+    }
+  })
 
   return {
     source: 'darwin',
@@ -174,5 +190,5 @@ export function normaliseDarwinBoard(payload) {
     nrccMessages: Array.isArray(board?.nrccMessages) ? board.nrccMessages : [],
     departures,
     empty: departures.length === 0,
-  };
+  }
 }

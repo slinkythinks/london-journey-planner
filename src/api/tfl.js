@@ -491,6 +491,70 @@ if (isKGXSearch) {
 }
 
 // ─────────────────────────────────────────────
+// Get coordinates for a TfL StopPoint
+// Used when a custom search result does not already
+// contain lat/lon values.
+// ─────────────────────────────────────────────
+export async function getStopPointCoordinates(id) {
+  if (!id) return null
+
+  // Some custom entries contain several IDs separated by commas.
+  // Use the first actual station ID for the coordinate lookup.
+  const lookupId = String(id).split(',')[0].trim()
+
+  // Do not send a coordinate string to the TfL StopPoint endpoint.
+  if (/^-?\d+\.?\d*,-?\d+\.?\d*$/.test(lookupId)) {
+    const [lat, lon] = lookupId.split(',').map(Number)
+
+    return Number.isFinite(lat) && Number.isFinite(lon)
+      ? [lat, lon]
+      : null
+  }
+
+  try {
+    const response = await fetch(
+      `${BASE_URL}/StopPoint/${encodeURIComponent(lookupId)}?app_key=${API_KEY}`
+    )
+
+    if (!response.ok) {
+      console.warn('Could not retrieve coordinates for StopPoint:', lookupId)
+      return null
+    }
+
+    const data = await response.json()
+
+    const lat = Number(data.lat)
+    const lon = Number(data.lon ?? data.lng)
+
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      return [lat, lon]
+    }
+
+    // Some hub/custom entries may only expose coordinates
+    // on one of their child stop points.
+    const childWithCoords = data.children?.find(child => {
+      const childLat = Number(child.lat)
+      const childLon = Number(child.lon ?? child.lng)
+
+      return Number.isFinite(childLat) && Number.isFinite(childLon)
+    })
+
+    if (childWithCoords) {
+      return [
+        Number(childWithCoords.lat),
+        Number(childWithCoords.lon ?? childWithCoords.lng),
+      ]
+    }
+
+    console.warn('StopPoint had no usable coordinates:', lookupId)
+    return null
+  } catch (error) {
+    console.warn('StopPoint coordinate lookup failed:', error)
+    return null
+  }
+}
+
+// ─────────────────────────────────────────────
 // Reverse geocode lat/lng to a place name
 // ─────────────────────────────────────────────
 export async function reverseGeocode(lat, lng) {

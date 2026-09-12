@@ -1,10 +1,20 @@
 import { useState, useEffect } from 'react'
 import { ArrowUpDown, Bus, MapPin, Search, TrainFront, X } from 'lucide-react'
-import { searchStations, reverseGeocode } from '../api/tfl'
+import {
+  searchStations,
+  reverseGeocode,
+  getStopPointCoordinates,
+} from '../api/tfl'
 
 function cleanStationName(name) {
   if (!name) return ''
-  let cleaned = name
+
+  let cleaned = String(name).trim()
+
+  // Preserve "Bus Station" because it is part of the destination name.
+  const isBusStation = / Bus Station$/i.test(cleaned)
+
+  cleaned = cleaned
     .replace(/ Underground Station$/i, '')
     .replace(/ Rail Station$/i, '')
     .replace(/ DLR Station$/i, '')
@@ -12,7 +22,6 @@ function cleanStationName(name) {
     .replace(/ Elizabeth Line Station$/i, '')
     .replace(/ Tram Stop$/i, '')
     .replace(/ Ferry Terminal$/i, '')
-    .replace(/ Bus Station$/i, '')
 
   const nonTransportWords = [
     'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
@@ -22,15 +31,18 @@ function cleanStationName(name) {
   ]
 
   const stationSuffix = / Station$/i
-  if (stationSuffix.test(cleaned)) {
+
+  if (!isBusStation && stationSuffix.test(cleaned)) {
     const wordBeforeStation = cleaned
       .replace(/ Station$/i, '')
       .split(' ')
       .pop()
       ?.toLowerCase() || ''
-    const isNonTransport = nonTransportWords.some(w =>
-      wordBeforeStation.includes(w)
+
+    const isNonTransport = nonTransportWords.some(word =>
+      wordBeforeStation.includes(word)
     )
+
     if (!isNonTransport) {
       cleaned = cleaned.replace(/ Station$/i, '')
     }
@@ -60,6 +72,47 @@ function useDebounce(value, delay) {
 function getJourneyStationId(station) {
   if (station?.isAddress) return String(station.id || '')
   return String(station?.id || '').split(',')[0]
+}
+
+function getDirectStationCoords(station) {
+  if (!station) return null
+
+  // Address results store coordinates in their id:
+  // "51.500000,-0.120000"
+  if (station.isAddress) {
+    const [lat, lng] = String(station.id || '')
+      .split(',')
+      .map(Number)
+
+    return Number.isFinite(lat) && Number.isFinite(lng)
+      ? [lat, lng]
+      : null
+  }
+
+  // Normal TfL station results usually expose lat/lon directly.
+  const lat = Number(station.lat)
+  const lng = Number(station.lon ?? station.lng)
+
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    ? [lat, lng]
+    : null
+}
+
+async function getLocationCoords(station) {
+  // Use coordinates already returned by the search result.
+  const directCoords = getDirectStationCoords(station)
+
+  if (directCoords) {
+    return directCoords
+  }
+
+  // Fallback for custom search results, such as Heathrow,
+  // King's Cross and St Pancras entries.
+  if (!station?.isAddress && station?.id) {
+    return getStopPointCoordinates(station.id)
+  }
+
+  return null
 }
 
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
@@ -165,30 +218,24 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
     setToCoords(null)
   }
 
-  function selectFrom(station) {
+  async function selectFrom(station) {
     setFrom(station.isAddress ? station.name : cleanStationName(station.name))
     setFromId(getJourneyStationId(station))
     setFromSuggestions([])
     setFromQuery('')
-    if (station.isAddress) {
-      const [lat, lng] = station.id.split(',').map(Number)
-      setFromCoords([lat, lng])
-    } else {
-      setFromCoords(null)
-    }
+
+    const coords = await getLocationCoords(station)
+    setFromCoords(coords)
   }
 
-  function selectTo(station) {
+  async function selectTo(station) {
     setTo(station.isAddress ? station.name : cleanStationName(station.name))
     setToId(getJourneyStationId(station))
     setToSuggestions([])
     setToQuery('')
-    if (station.isAddress) {
-      const [lat, lng] = station.id.split(',').map(Number)
-      setToCoords([lat, lng])
-    } else {
-      setToCoords(null)
-    }
+
+    const coords = await getLocationCoords(station)
+    setToCoords(coords)
   }
 
   async function handleMapClick(lat, lng, mode) {

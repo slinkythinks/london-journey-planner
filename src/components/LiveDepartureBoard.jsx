@@ -77,6 +77,16 @@ function LinePill({ lineId, label }) {
 }
 
 const PLATFORM_CARVEOUTS = {
+  'Hammersmith': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        { platformName: 'Eastbound - Platform 1', columnLabel: 'Platform 1 — Eastbound' },
+        { platformName: 'Eastbound - Platform 2', columnLabel: 'Platform 2 — Eastbound' },
+        { platformName: 'Eastbound - Platform 3', columnLabel: 'Platform 3 — Eastbound' },
+      ],
+    },
+  ],
   'Goldhawk Road': [
     {
       lineIds: ['hammersmith-city', 'circle'],
@@ -140,6 +150,15 @@ const PLATFORM_CARVEOUTS = {
       ],
     },
   ],
+  'Baker Street': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        { platformName: 'Westbound - Platform 6', columnLabel: 'Platform 6 — Westbound' },
+        { platformName: 'Eastbound - Platform 5', columnLabel: 'Platform 5 — Eastbound' },
+      ],
+    },
+  ],
   'Great Portland Street': [
     {
       lineIds: ['hammersmith-city', 'circle', 'metropolitan'],
@@ -200,6 +219,16 @@ const PLATFORM_CARVEOUTS = {
       platforms: [
         { platformName: 'Eastbound - Platform 1', columnLabel: 'Platform 1 — Eastbound' },
         { platformName: 'Westbound - Platform 2', columnLabel: 'Platform 2 — Westbound' },
+      ],
+    },
+  ],
+  'Gloucester Road': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Westbound - Platform 1', columnLabel: 'Platform 1 — Westbound' },
+        { platformName: 'Westbound - Platform 2', columnLabel: 'Platform 2 — Westbound' },
+        { platformName: 'Eastbound - Platform 3', columnLabel: 'Platform 3 — Eastbound' },
       ],
     },
   ],
@@ -307,6 +336,7 @@ const PLATFORM_CARVEOUTS = {
       lineIds: ['circle', 'district'],
       platforms: [
         { platformName: 'Westbound - Platform 1', columnLabel: 'Platform 1 — Westbound' },
+        { platformName: 'Westbound - Platform 2', columnLabel: 'Platform 2 — Westbound' },
         { platformName: 'Eastbound - Platform 3', columnLabel: 'Platform 3 — Eastbound' },
       ],
     },
@@ -740,7 +770,7 @@ function LiveDepartureBoard({ data }) {
                     {col.columnLabel}
                   </p>
                   <div className="flex flex-col gap-1.5">
-                    {col.departures.slice(0, 8).map((dep, k) => (
+                    {col.departures.slice(0, 6).map((dep, k) => (
                       <DepartureRow key={k} dep={dep} showLineDot={true} />
                     ))}
                   </div>
@@ -768,7 +798,7 @@ function LiveDepartureBoard({ data }) {
                     {platform}
                   </p>
                   <div className="flex flex-col gap-1.5">
-                    {platformDeps.slice(0, 8).map((dep, j) => (
+                    {platformDeps.slice(0, 6).map((dep, j) => (
                       <DepartureRow key={j} dep={dep} />
                     ))}
                   </div>

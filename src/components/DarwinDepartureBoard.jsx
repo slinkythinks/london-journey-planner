@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { cleanStationName } from './departureUtils';
 import { LINE_COLOURS } from '../data/lineColours';
+import { RailCallingPointLiveTime } from './RailCallingPointLiveTime'
+import {
+  getCallingPointState,
+  getExpectedCallingTime,
+} from './RailCallingPointLiveTime'
 
 function StatusPill({ departure }) {
   const status = departure?.status || departure?.etd || '—';
@@ -108,37 +113,63 @@ function CallingPointsPanel({ departure }) {
       </div>
     ) : (
       <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
-        <div className="hidden grid-cols-[1.6fr_0.7fr_0.8fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
+        <div className="hidden grid-cols-[1.6fr_0.7fr_1fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
           <span>Calling point</span>
           <span>ST</span>
-          <span>Expected</span>
+          <span>Live</span>
         </div>
         <div className="divide-y divide-gray-100">
           {points.map((point, index) => {
-            const showPointReason = !branchCancellationStats.allCancelledOrReasoned && point?.cancelReason;
+  const showPointReason =
+    !branchCancellationStats.allCancelledOrReasoned && point?.cancelReason
+  const pointState = getCallingPointState(point)
+  const isOnTime = pointState.tone === 'on-time'
 
-            return (
-              <div key={`${point.crs || point.name}-${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_0.8fr] sm:gap-3 sm:py-2.5 sm:items-center">
-                <div className="min-w-0">
-                  <div className="font-medium text-gray-800 whitespace-normal break-words">
-                    {cleanStationName(point.name || 'Unknown')}
-                    <span className="ml-1 text-xs font-medium text-gray-500 sm:hidden">· ST {point?.st || '—'}</span>
-                  </div>
-                  {showPointReason ? (
-                    <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">{point.cancelReason}</div>
-                  ) : null}
-                </div>
-                <div className="hidden font-medium text-gray-700 sm:block">{point?.st || '—'}</div>
-                <div>
-                  {point?.isCancelled ? (
-                    <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-700">Cancelled</span>
-                  ) : (
-                    <span className="text-gray-700">{point?.at || point?.et || '—'}</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+  // A live HH:MM where Darwin supplies one; ST is the safe on-time/cancelled fallback.
+  const liveTime = getExpectedCallingTime(point) || point?.st || '—'
+
+  return (
+    <div
+      key={`${point.crs || point.name}-${index}`}
+      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_1fr] sm:gap-3 sm:py-2.5 sm:items-center"
+    >
+      <div className="min-w-0">
+        <div className="font-medium text-gray-800 whitespace-normal break-words">
+          {cleanStationName(point.name || 'Unknown')}
+
+          {/* Mobile: show ST by the name only when this call is disrupted. */}
+          {!isOnTime && point?.st ? (
+            <span className="ml-1 text-xs font-medium text-gray-500 sm:hidden">
+              · ST {point.st}
+            </span>
+          ) : null}
+        </div>
+
+        {showPointReason ? (
+          <div className="mt-0.5 text-xs text-red-600 whitespace-pre-line break-words">
+            {point.cancelReason}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Desktop scheduled-time column. */}
+      <div className="hidden font-medium text-gray-700 sm:block">
+        {point?.st || '—'}
+      </div>
+
+      {/* Always show both the bold HH:MM and its status pill, on all screen sizes. */}
+      <div className="flex items-center justify-self-end gap-2 whitespace-nowrap sm:justify-self-auto">
+        {/* Exactly the same font classes as the scheduled-time value above. */}
+        <span className="font-medium text-gray-700">
+          {liveTime}
+        </span>
+        <span className={`rounded-full px-2 py-1 text-xs font-bold ${pointState.className}`}>
+          {pointState.label}
+        </span>
+      </div>
+    </div>
+  )
+})}
         </div>
       </div>
     );

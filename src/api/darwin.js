@@ -1,28 +1,50 @@
-export async function getDarwinBoard(crs) {
-  const safeCrs = String(crs || '').trim().toUpperCase();
+function appendOptionalInteger(params, name, value) {
+  if (value == null || value === '') return
+
+  const parsed = Number.parseInt(value, 10)
+  if (Number.isInteger(parsed)) {
+    params.set(name, String(parsed))
+  }
+}
+
+export async function getDarwinBoard(crs, options = {}) {
+  const safeCrs = String(crs || '').trim().toUpperCase()
 
   if (!/^[A-Z]{3}$/.test(safeCrs)) {
-    throw new Error('Invalid CRS. Expected a 3-letter CRS code.');
+    throw new Error('Invalid CRS. Expected a 3-letter CRS code.')
   }
 
-  const response = await fetch(`/api/darwin-departures?crs=${encodeURIComponent(safeCrs)}`);
-  const text = await response.text();
+  const params = new URLSearchParams({ crs: safeCrs })
+  appendOptionalInteger(params, 'numRows', options.numRows)
+  appendOptionalInteger(params, 'timeOffset', options.timeOffset)
+  appendOptionalInteger(params, 'timeWindow', options.timeWindow)
 
-  let json = null;
+  if (/^[A-Z]{3}$/i.test(String(options.filterCrs || '').trim())) {
+    params.set('filterCrs', String(options.filterCrs).trim().toUpperCase())
+  }
+
+  if (['to', 'from'].includes(String(options.filterType || '').toLowerCase())) {
+    params.set('filterType', String(options.filterType).toLowerCase())
+  }
+
+  const response = await fetch(`/api/darwin-departures?${params.toString()}`)
+  const text = await response.text()
+
+  let json = null
   try {
-    json = text ? JSON.parse(text) : null;
+    json = text ? JSON.parse(text) : null
   } catch {
-    json = null;
+    json = null
   }
 
   if (!response.ok) {
-    const message = json?.details?.message || json?.error || `Darwin request failed with status ${response.status}`;
-    throw new Error(message);
+    const message = json?.details?.message || json?.error || `Darwin request failed with status ${response.status}`
+    throw new Error(message)
   }
 
   if (!json) {
-    throw new Error('Darwin response was not valid JSON.');
+    throw new Error('Darwin response was not valid JSON.')
   }
 
-  return json;
+  return json
 }

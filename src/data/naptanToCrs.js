@@ -1,638 +1,121 @@
-import { cleanStationName } from '../components/departureUtils';
+import { cleanStationName } from '../components/departureUtils'
+import {
+  NAPTAN_TO_CRS as AUTHORITATIVE_NAPTAN_TO_CRS,
+  NAME_TO_CRS as AUTHORITATIVE_NAME_TO_CRS,
+} from './stationLookups'
 
-const NAPTAN_TO_CRS = {
-  // === Major Terminals ===
-  '910GEUSTON':   'EUS',
-  '910GWATRLMN':  'WAT',
-  '910GVICTRIC':  'VIC',
-  '910GLNDNBDC':  'LBG',
-  '910GLIVST':    'LST',
-  '910GPADTON':   'PAD',
-  '910GCHRX':     'CHX',
-  '910GCNNSTRT':  'CST',
-  '910GBLFR':     'BFR',
-  '910GCTMSLNK':  'CTK',
-  '910GKNGX':     'KGX',
-  '910GSTPX':     'STP',
+// Re-export the authoritative datasets for the rare callers that need direct
+// access. Application code should normally use the resolver functions below.
+export {
+  AUTHORITATIVE_NAPTAN_TO_CRS as NAPTAN_TO_CRS,
+  AUTHORITATIVE_NAME_TO_CRS as NAME_TO_CRS,
+}
 
-  // === A ===
-  '910GABWD':     'ABW',
-  '910GACTNCTL':  'ACC',
-  '910GACTONML':  'AML',
-  '910GALBNYPK':  'AYP',
-  '910GALEXNDP':  'AAP',
-  '910GANERLEY':  'ANY',
-
-  // === B ===
-  '910GBARKING':  'BKG',
-  '910GBARNES':   'BNS',
-  '910GBATRSPK':  'BAK',
-  '910GBAYFORD':  'BAY',
-  '910GBCKLEY':   'BKL',
-  '910GBIRKBCK':  'BIK',
-  '910GBLCHSRD':  'BHR',
-  '910GBLKHTH':   'BKH',
-  '910GBMSD':     'BMD',
-  '910GBNHAM':    'BNM',
-  '910GBNSBDGE':  'BNI',
-  '910GBNTFORD':  'BFD',
-  '910GBORNEND':  'BNE',
-  '910GBPK':      'BPK',
-  '910GBRKMNPK':  'BPK',
-  '910GBROMLYN':  'BMN',
-  '910GBROMLYS':  'BMS',
-  '910GBRBY':     'BSY',
-  '910GBRBYPK':   'BSP',
-  '910GBRIMSDN':  'BMD',
-  '910GBRIXTON':  'BRX',
-  '910GBROCKLY':  'BCY',
-  '910GBROXBRN':  'BXB',
-  '910GBRNHRST':  'BNH',
-  '910GBRTWOOD':  'BRE',
-  '910GBRUCGRV':  'BCV',
-  '910GBURNHAM':  'BNH',
-  '910GBUSHEY':   'BSH',
-
-  // === C ===
-  '910GCAMHTH':   'CBH',
-  '910GCATERHM':  'CAT',
-  '910GCATFBDG':  'CFB',
-  '910GCATFORD':  'CTF',
-  '910GCBARPAR':  'CBP',
-  '910GCHADHDD':  'CFH',
-  '910GCHDWLHT':  'CTH',
-  '910GCHEAM':    'CHE',
-  '910GCHESHNT':  'CHN',
-  '910GCHINGFD':  'CHI',
-  '910GCHLSFLD':  'CLD',
-  '910GCHLFNAL':  'CLF',
-  '910GCHRW':     'CWD',
-  '910GCHSD':     'CHP',
-  '910GCHSLHRS':  'CIT',
-  '910GCHISWCK':  'CHK',
-  '910GCHSSN':    'CSN',
-  '910GCHSSS':    'CSS',
-  '910GCLDNNRB':  'CIR',
-  '910GCLAPTON':  'CPT',
-  '910GCLOCKHS':  'CLK',
-  '910GCLPHMJC':  'CLJ',
-  '910GCLPHHS':   'CPL',
-  '910GCMDNRD':   'CMD',
-  '910GCNDAW':    'CWR',
-  '910GCNNB':     'CNN',
-  '910GCNNSTRT':  'CST',
-  '910GCOLSDNS':  'CDS',
-  '910GCOLSTWN':  'CDN',
-  '910GCOOKHAM':  'COO',
-  '910GCRCHR':    'CST',
-  '910GCRFD':     'CRY',
-  '910GCRHL':     'CWH',
-  '910GCRKLWD':   'CRI',
-  '910GCFPK':     'CFT',
-  '910GCROUCHH':  'CRH',
-  '910GCRPNDPK':  'CPK',
-  '910GCRSHLTB':  'CSB',
-  '910GCRSHTN':   'CSH', 
-  '910GCROYDON':  'ECR',  // ⚠️ possible duplicate of 910GECROYDN
-  '910GCUFFLEY':  'CUF',
-
-  // === D ===
-  '910GDALS':     'DLJ',
-  '910GDALSKLD':  'DLK',
-  '910GDARTFD':   'DFD',
-  '910GDENMRKH':  'DMK',
-  '910GDEPTFD':   'DEP',
-  '910GDGNHMDC':  'DDK',
-  '910GDRAYGRN':  'DRG',
-  '910GDRYP':     'DYP',
-
-  // === E ===
-  '910GEALINGB':  'EAL',  // conflict resolved: EAL over EBY
-  '910GEARLSWD':  'ELD',
-  '910GECROYDN':  'ECR',
-  '910GEDULWCH':  'EDW',
-  '910GEDMNGRN':  'EDR',
-  '910GEDPK':     'EDN',
-  '910GELMERSE':  'ELE',
-  '910GELMW':     'ESD',
-  '910GELTR':     'ELS',
-  '910GELTHAM':   'ELW',
-  '910GELPHNAC':  'EPH',
-  '910GENFC':     'ENC',
-  '910GENFLDLK':  'ENL',
-  '910GENFLDTN':  'ENF',
-  '910GEPSM':     'EPS',
-  '910GEPSDNS':   'EPD',
-  '910GERITH':    'ERH',
-  '910GESSEXRD':  'EXR',
-  '910GEWELLE':   'EWE',
-  '910GEWELW':    'EWW',
-
-  // === F ===
-  '910GFALCNWD':  'FCN',
-  '910GFELTHAM':  'FEL',
-  '910GFENCHRS':  'FST',
-  '910GFNCHLYR':  'FNY',
-  '910GFRNDNLT':  'FAR',
-  '910GFULWELL':  'FLW',
-  '910GFURZEP':   'FZP',
-
-  // === G ===
-  '910GGFORD':    'GFD',
-  '910GGGNRSBRY': 'GUN',
-  '910GGGNWH':    'GRE',
-  '910GGIDEAPK':  'GDP',
-  '910GGIPSYH':   'GIP',
-  '910GGODMAYS':  'GMY',
-  '910GGORDONH':  'GDH',
-  '910GGOSPLOK':  'GPO',
-  '910GGRAYS':    'GRY',
-  '910GGRPK':     'GPK',
-  '910GGRVPK':    'GRP',
-  '910GGTWK':     'GTW',
-
-  // === H ===
-  '910GHADLYWD':  'HDW',
-  '910GHAGGERS':  'HGG',
-  '910GHAMWICK':  'HMW',
-  '910GHANWELL':  'HAN',
-  '910GHAROOTH':  'HOH',
-  '910GHARLSDN':  'HDN',
-  '910GHATFILD':  'HAT',
-  '910GHAYESAH':  'HAY',
-  '910GHAYS':     'HYS',
-  '910GHBHI':     'HHI',
-  '910GHCRT':     'HMC',
-  '910GHEDSTNL':  'HDL',
-  '910GHDON':     'HEN',
-  '910GHERNEH':   'HNH',
-  '910GHERTFDE':  'HFE',
-  '910GHFDN':     'HFN',
-  '910GHGHI':     'HBY',
-  '910GHKBG':     'HCB',
-  '910GHACKNYC':  'HKC',
-  '910GHAKNYNM':  'HAC',
-  '910GHACKNYW':  'HKW',
-  '910GHAMPTON':  'HMP',
-  '910GHMERTN':   'HMN',
-  '910GHMSPK':    'HIP',
-  '910GHNLYOT':   'HOT',
-  '910GHOMERTN':  'HMN',
-  '910GHOUNSLW':  'HOU',
-  '910GHOXTON':   'HOX',
-  '910GHRGY':     'HGY',
-  '910GHRGYGL':   'HRY',
-  '910GHRLDWOD':  'HRO',
-  '910GHRPNDN':   'HPD',
-  '910GHROW':     'HAW',
-  '910GHTCHEND':  'HTE',
-  '910GHTRWAPT':  'HXX',
-  '910GHTRWTM4':  'HAF',
-  '910GHTRWTM5':  'HWW',
-  '910GHYDNSRD':  'HYR',
-
-  // === I ===
-  '910GCSEAH':    'IMW',
-  '910GILFORD':   'IFD',
-  '910GISLEWTH':  'ISL',
-  '910GIVER':     'IVR',
-
-  // === K ===
-  '910GKENOLYM':  'OLY',
-  '910GKENR':     'KNR',
-  '910GKENSLG':   'KGN',
-  '910GKENTHOS':  'KTH',
-  '910GKEWBDGE':  'KWB',
-  '910GKEWGRDN':  'KEW',
-  '910GKGSTON':   'KNG',
-  '910GKGWD':     'KND',
-  '910GKIDBROK':  'KDB',
-  '910GKNLY':     'KLY',
-  '910GKNCKHLT':  'KCK',
-  '910GKNTSHTN':  'KTN',
-  '910GKNTSHTW':  'KTW',
-  '910GKTON':     'KET',
-
-  // === L ===
-  '910GLANGLEY':  'LNY',
-  '910GLEABDGE':  'LEB',
-  '910GLEEE':     'LEE',
-  '910GLEWISHM':  'LEW',
-  '910GLEYTNMR':  'LEM',
-  '910GLIMHSE':   'LHS',
-  '910GLDYW':     'LAD',
-  '910GLBGHJN':   'LGJ',
-  '910GLNDNBDC':  'LBG',
-  '910GLONFLDS':  'LOF',
-  '910GLSYDNHM':  'LSY',
-  '910GLUTOAPY':  'LTN',
-  '910GLYTNSHR':  'LER',
-
-  // === M ===
-  '910GMALDENM':  'MAL',
-  '910GMANRPK':   'MNP',
-  '910GMARLOW':   'MLW',
-  '910GMARYLBN':  'MYB',
-  '910GMAZEH':    'MZH',
-  '910GMERSTHM':  'MHM',
-  '910GMITCHMJ':  'MIJ',
-  '910GMLHB':     'MIL',
-  '910GMNBRLPK':  'NUM',
-  '910GMNDNHEAD': 'MAI',
-  '910GMORDENS':  'MDS',
-  '910GMOTSPRP':  'MOT',
-  '910GMOTNGHM':  'MTG',
-  '910GMRGT':     'MGT',
-  '910GMRYLAND':  'MYL',
-  '910GMRTKE':    'MTL',
-  '910GMTCHMEF':  'MTC',
-  '910GMWRWSTN':  'MRW',
-
-  // === N ===
-  '910GNBARNET':  'NBA',
-  '910GNBCKNHM':  'NBC',
-  '910GNDULWCH':  'NDL',
-  '910GNEHM':     'NEH',
-  '910GNEWMLDN':  'NEM',
-  '910GNEWSGAT':  'NSG',
-  '910GNEWXGTE':  'NXG',
-  '910GNMBRLPK':  'NUM',
-  '910GNORBURY':  'NRB',
-  '910GNRBITON':  'NBT',
-  '910GNSHEEN':   'NSH',
-  '910GNTHOLTP':  'NLT',
-  '910GNWCROSS':  'NWX',
-  '910GNWELTHM':  'NEH',
-  '910GNWEMBLY':  'NWB',
-
-  // === O ===
-  '910GOCKENDN':  'OCK',
-  '910GOKLGHPK':  'OKL',
-  '910GOLDST':    'OLD',
-  '910GORPNGTN':  'ORP',
-
-  // === P ===
-  '910GPALMRSG':  'PAL',
-  '910GPCKHMQD':  'QPR',
-  '910GPCKHMRY':  'PMR',
-  '910GPENGEE':   'PNE',
-  '910GPENEW':    'PNW',
-  '910GPETSWD':   'PET',
-  '910GPLMS':     'PLU',
-  '910GPNDRSEN':  'PON',
-  '910GPOTRSBR':  'PBR',
-  '910GPURFLET':  'PFL',
-  '910GPURLEY':   'PUR',
-  '910GPURLEYO':  'PUO',
-  '910GPUTNEY':   'PUT',
-  '910GQPRK':     'QPK',
-  '910GQTRDBAT':  'QRB',
-
-  // === R ===
-  '910GRADLETT':  'RDT',
-  '910GRAYNSPK':  'RAY',
-  '910GRBRN':     'RVB',
-  '910GRCTRYRD':  'REC',
-  '910GRDLSDWN':  'RDD',
-  '910GRDNGSTN':  'RDG',
-  '910GREADING':  'RDG',
-  '910GREDHILL':  'RDH',
-  '910GREEDHMS':  'RHM',
-  '910GRICHMND':  'RMD',
-  '910GRKMSW':    'RKY',
-  '910GRNHAME':   'RNM',
-  '910GROMFORD':  'RMF',
-  '910GRTHERHI':  'ROE',
-  '910GRYEHOUS':  'RYH',
-
-  // === S ===
-  '910GSALFDS':   'SAF',
-  '910GSACTON':   'SAT',
-  '910GSBRMNDS':  'SBM',
-  '910GSBURY':    'SBU',
-  '910GSCROYDN':  'SCY',
-  '910GSDSD':     'SNR',
-  '910GSELHRST':  'SRS',
-  '910GSEVNSIS':  'SVS',
-  '910GSHADWEL':  'SDE',
-  '910GSHENFLD':  'SNF',
-  '910GSHMPSTD':  'SOH',
-  '910GSHPLAKE':  'SHI',
-  '910GSHRTLND':  'SRT',
-  '910GSHRDHST':  'SDC',
-  '910GSIDCUP':   'SID',
-  '910GSIVRST':   'SLV',
-  '910GSLADEGN':  'SGR',
-  '910GSKENTON':  'SOK',
-  '910GSLOUGH':   'SLO',
-  '910GSMERTON':  'SMO',
-  '910GSMARGRT':  'SMT',
-  '910GSHLIER':   'SIH',
-  '910GSTALBCY':  'SAC',
-  '910GSTFD':     'SFD',
-  '910GSTFODOM':  'SFA',
-  '910GSTJMSST':  'SJS',
-  '910GSTJOHNS':  'SAJ',
-  '910GSTLEIGH':  'SNL',
-  '910GSTMFDHL':  'SMH',
-  '910GSTMGTS':   'SMG',
-  '910GSTMRYC':   'SMY',
-  '910GSTNBGPK':  'SPK',
-  '910GSTOTNHM':  'STO',
-  '910GSTHALL':   'STL',
-  '910GSTRETHM':  'STE',
-  '910GSTRHCOM':  'SRC',
-  '910GSTRHILL':  'SRH',
-  '910GSTRWBYH':  'STW',
-  '910GSDBRYHR':  'SUD',
-  '910GSNDP':     'SUP',
-  '910GSURBITN':  'SUR',
-  '910GSURREYQ':  'SQE',
-  '910GSUTTON':   'SUO',
-  '910GSUTTONC':  'SUC',
-  '910GSVNKNGS':  'SVK',
-  '910GSWLY':     'SAY',
-  '910GSYDENHM':  'SYD',
-  '910GSYDNHMH':  'SYH',
-  '910GSYONLA':   'SYL',
-
-  // === T ===
-  '910GTADWTH':   'TAD',
-  '910GTAPLOW':   'TAP',
-  '910GTATNHMC':  'TAT',
-  '910GTEDNGTN':  'TED',
-  '910GTHBLDSG':  'TEO',
-  '910GTDITTON':  'THD',
-  '910GTHTH':     'TTH',
-  '910GTOLWTH':   'TOL',
-  '910GTOOTING':  'TOO',
-  '910GTTNHMHL':  'TOM',
-  '910GTULSEH':   'TUH',
-  '910GTURKYST':  'TUR',
-  '910GTWYFORD':  'TWY',
-
-  // === U ===
-  '910GUPRHLWY':  'UHL',
-  '910GUPMNSTR':  'UPM',
-  '910GUWRLNGH':  'UWL',
-
-  // === V ===
-  '910GVICTRIC':  'VIC',
-
-  // === W ===
-  '910GWADDON':   'WDO',
-  '910GWALLING':  'WLI',
-  '910GWALHAMX':  'WLC',
-  '910GWALNGTN':  'WLT',
-  '910GWANDCMN':  'WSW',
-  '910GWAPPING':  'WPE',
-  '910GWARE':     'WAR',
-  '910GWARGRAV':  'WGV',
-  '910GWATFDHS':  'WFH',
-  '910GWATFDJ':   'WFJ',
-  '910GWATRLMN':  'WAT',
-  '910GWBRMPTN':  'WBP',
-  '910GWCHAPEL':  'WCL',
-  '910GWCROYDN':  'WCY',
-  '910GWDGRNPK':  'WGR',
-  '910GWDMNSTR':  'WME',
-  '910GWDRYTON':  'WDT',
-  '910GWSUTTON':  'WSU',
-  '910GWDST':     'WST',
-  '910GWDULWCH':  'WDU',
-  '910GWDWTOWN':  'WNT',
-  '910GWEALING':  'WEA',
-  '910GWELHAMG':  'WMG',
-  '910GWELLING':  'WLI',
-  '910GWEMBLSM':  'WCX',
-  '910GWHAMHL':   'WHM',
-  '910GWHHRTLA':  'WHL',
-  '910GWHMPDST':  'WHD',
-  '910GWHMPSTM':  'WHP',
-  '910GWHTTON':   'WTN',
-  '910GWHYTELF':  'WHY',
-  '910GWHYTLFS':  'WHS',
-  '910GWIMBLDN':  'WIM',
-  '910GWIMLCHS':  'WBO',
-  '910GWINDSEC':  'WNC',
-  '910GWINH':     'WIH',
-  '910GWLOE':     'WAE',
-  '910GWLTHQRD':  'WMW',
-  '910GWLTWCEN':  'WAL',
-  '910GWLWYNGC':  'WGC',
-  '910GWMBY':     'WEM',
-  '910GWNMHILL':  'WIH',
-  '910GWNDSWRD':  'WWR',
-  '910GWOLWCHA':  'WOA',
-  '910GWOLWCDY':  'WWD',
-  '910GWOLWXR':   'WWC',
-  '910GWRCSTRP':  'WCP',
-};
-
-const NAME_TO_CRS = {
-  'london euston': 'EUS',
-  'euston': 'EUS',
-  'london waterloo': 'WAT',
-  'waterloo': 'WAT',
-  'london victoria': 'VIC',
-  'victoria': 'VIC',
-  'london bridge': 'LBG',
-  'liverpool street': 'LST',
-  'london liverpool street': 'LST',
-  'paddington': 'PAD',
-  'london paddington': 'PAD',
-  'charing cross': 'CHX',
-  'london charing cross': 'CHX',
-  'cannon street': 'CST',
-  'london cannon street': 'CST',
-  'blackfriars': 'BFR',
+// These are only fallbacks for labels commonly returned by TfL that may not
+// exactly match a canonical National Rail station name. stationLookups.js is
+// always checked first, so it wins if there is ever a disagreement.
+const TFL_NAME_FALLBACKS = {
   'london blackfriars': 'BFR',
   'city thameslink': 'CTK',
-  'kings cross': 'KGX',
-  "king's cross": 'KGX',
+  'london cannon street': 'CST',
+  'london charing cross': 'CHX',
+  'london euston': 'EUS',
+  'london liverpool street': 'LST',
+  'london marylebone': 'MYB',
+  'london paddington': 'PAD',
+  'london victoria': 'VIC',
+  'london waterloo': 'WAT',
+  'london waterloo east': 'WAE',
+  'london bridge': 'LBG',
+  'london kings cross': 'KGX',
+  "london king's cross": 'KGX',
   'st pancras international': 'STP',
-  'st pancras': 'STP',
-  'clapham junction': 'CLJ',
-  'stratford': 'SRA',
+  'london st pancras international': 'STP',
   'stratford (london)': 'SRA',
-  'bond street': 'BDS',
-  'tottenham court road': 'TCR',
-  'farringdon': 'ZFD',
-  'whitechapel': 'ZLW',
   'canary wharf (elizabeth line)': 'CWX',
-  'canary wharf': 'CWX',
-  'abbey wood': 'ABW',
   'woolwich (elizabeth line)': 'WWC',
-  'woolwich': 'WWC',
-  'custom house': 'CUS',
-  'romford': 'RMF',
-  'gidea park': 'GDP',
-  'ilford': 'IFD',
-  'maryland': 'MYL',
-  'forest gate': 'FOG',
-  'manor park': 'MNP',
-  'seven kings': 'SVK',
-  'goodmayes': 'GMY',
-  'chadwell heath': 'CTH',
-  'harold wood': 'HRO',
-  'brentwood': 'BRE',
-  'shenfield': 'SNF',
-  'acton main line': 'AML',
-  'ealing broadway': 'EAL',
-  'west ealing': 'WEA',
-  'hanwell': 'HAN',
-  'southall': 'STL',
-  'hayes & harlington': 'HAY',
-  'iver': 'IVR',
-  'langley': 'LNG',
-  'slough': 'SLG',
-  'burnham': 'BNH',
-  'taplow': 'TPW',
-  'maidenhead': 'MHD',
-  'twyford': 'TWF',
-  'reading': 'RDG',
   'heathrow terminals 2 & 3': 'HXX',
   'heathrow terminal 4': 'HAF',
   'heathrow terminal 5': 'HWV',
-  'wimbledon': 'WIM',
-  'canada water': 'ZCW',
-  'imperial wharf': 'IMW',
-  'chingford': 'CHI',
-  'wallington': 'WLT',
-  'sutton': 'SUO',
-  'carshalton': 'CSH',
-  'carshalton beeches': 'CSB',
-  'hackbridge': 'HCB',
-  'waddon': 'WDO',
-  'east croydon': 'ECR',
-  'west croydon': 'WCY',
-  'south croydon': 'SCY',
-  'norwood junction': 'NWD',
-  'crystal palace': 'CYP',
-  'balham': 'BAL',
-  'tooting': 'TOO',
-  'streatham common': 'SCO',
-  'mitcham eastfields': 'MTC',
-  'highbury & islington': 'HHI',
-  'highbury and islington': 'HHI',
-  'mildmay park': 'MDP',
-  'camden road': 'CMD',
-  'dalston kingsland': 'DLJ',
-  'dalston junction': 'DLS',
-  'hackney central': 'HKC',
-  'hackney downs': 'HAC',
-  'hackney wick': 'HKW',
-  'homerton': 'HMN',
-  'canonbury': 'CNN',
-  'hoxton': 'HOX',
-  'haggerston': 'HGG',
-  'shoreditch high street': 'SDC',
-  'wapping': 'WPE',
-  'rotherhithe': 'ROE',
-  'surrey quays': 'SQE',
-  'new cross': 'NWX',
-  'new cross gate': 'NXG',
-  'west brompton': 'WBP',
-  'south hampstead': 'SOH',
-  'acton central': 'ACC',
-  'kensal green': 'KNR',
-  'willesden junction': 'WIJ',
-  'brondesbury': 'BRO',
-  'brondesbury park': 'BPK',
-  'kensal rise': 'KSL',
-  'hampstead heath': 'HDH',
-  'watford junction': 'WFJ',
-  'watford high street': 'WFH',
-  'harrow & wealdstone': 'HRW',
-  'harrow and wealdstone': 'HRW',
-  'bushey': 'BSH',
-  'carpenders park': 'CPK',
-  'hatch end': 'HTE',
-  'headstone lane': 'HDL',
-  'kenton': 'KNT',
-  'south kenton': 'SOK',
-  'north wembley': 'NWB',
-  'wembley central': 'WMB',
-  'stonebridge park': 'SBP',
-  'harlesden': 'HDN',
-  'queens park': 'QPW',
-  "queen's park": 'QPW',
-  'kilburn high road': 'KBN',
-  'clapton': 'CPT',
-  'rectory road': 'REC',
-  'stoke newington': 'SKW',
-  'stamford hill': 'SMH',
-  'seven sisters': 'SVS',
-  'bruce grove': 'BCV',
-  'white hart lane': 'WHL',
-  'silver street': 'SLV',
-  'edmonton green': 'EDR',
-  'bush hill park': 'BHK',
-  'enfield town': 'ENF',
-  'cheshunt': 'CHN',
-  'birmingham new street': 'BHM',
-  'manchester piccadilly': 'MAN',
-  'leeds': 'LDS',
-  'bristol temple meads': 'BRI',
-  'edinburgh': 'EDB',
-  'edinburgh waverley': 'EDB',
-  'glasgow central': 'GLC',
-  'liverpool lime street': 'LIV',
-  'crewe': 'CRE',
-};
+}
 
 function isThreeLetterCrs(value) {
-  return /^[A-Z]{3}$/.test(String(value || '').trim().toUpperCase());
+  return /^[A-Z]{3}$/.test(String(value || '').trim().toUpperCase())
+}
+
+function normaliseName(value) {
+  return cleanStationName(value || '')
+    .replace(/[’']/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
 }
 
 function getNameVariants(name) {
-  const cleaned = cleanStationName(name || '').toLowerCase().trim();
-  if (!cleaned) return [];
+  const cleaned = normaliseName(name)
+  if (!cleaned) return []
 
-  const variants = new Set([cleaned]);
-  variants.add(cleaned.replace(/&/g, 'and'));
-  variants.add(cleaned.replace(/and/g, '&'));
-  variants.add(cleaned.replace(/\(london\)/g, '').trim());
-  variants.add(cleaned.replace(/\(elizabeth line\)/g, '').trim());
-  variants.add(cleaned.replace(/\s+/g, ' ').trim());
+  const variants = new Set([cleaned])
+  variants.add(cleaned.replace(/&/g, 'and').replace(/\s+/g, ' ').trim())
+  variants.add(cleaned.replace(/\band\b/g, '&').replace(/\s+/g, ' ').trim())
+  variants.add(cleaned.replace(/\(london\)/g, '').replace(/\s+/g, ' ').trim())
+  variants.add(cleaned.replace(/\(elizabeth line\)/g, '').replace(/\s+/g, ' ').trim())
 
-  return [...variants].filter(Boolean);
+  if (cleaned.startsWith('london ')) {
+    variants.add(cleaned.slice('london '.length).trim())
+  }
+
+  return [...variants].filter(Boolean)
 }
 
 export function getCrsForNaptan(naptanId) {
-  const key = String(naptanId || '').trim().toUpperCase();
-  if (isThreeLetterCrs(key)) return key;
-  return NAPTAN_TO_CRS[key] || null;
+  const key = String(naptanId || '').trim().toUpperCase()
+  if (isThreeLetterCrs(key)) return key
+
+  // stationLookups.js is the authoritative source.
+  return AUTHORITATIVE_NAPTAN_TO_CRS[key] || null
 }
 
 export function getCrsForStationName(name) {
-  const variants = getNameVariants(name);
+  const variants = getNameVariants(name)
+
   for (const variant of variants) {
-    if (NAME_TO_CRS[variant]) return NAME_TO_CRS[variant];
+    const crs = AUTHORITATIVE_NAME_TO_CRS[variant]
+    if (isThreeLetterCrs(crs)) return crs
   }
-  return null;
+
+  for (const variant of variants) {
+    const crs = TFL_NAME_FALLBACKS[variant]
+    if (isThreeLetterCrs(crs)) return crs
+  }
+
+  return null
 }
 
 export function resolveCrs({ stopIds = [], stationName = '', query = '' } = {}) {
-  const uniqueIds = [...new Set((Array.isArray(stopIds) ? stopIds : []).map(id => String(id || '').trim()).filter(Boolean))];
+  const uniqueIds = [...new Set(
+    (Array.isArray(stopIds) ? stopIds : [])
+      .map(id => String(id || '').trim())
+      .filter(Boolean)
+  )]
 
   for (const stopId of uniqueIds) {
-    const crs = getCrsForNaptan(stopId);
+    const crs = getCrsForNaptan(stopId)
     if (crs) {
-      return { crs, matchedBy: 'naptan', matchedValue: stopId };
+      return { crs, matchedBy: 'naptan', matchedValue: stopId }
     }
   }
 
   const fallbackNames = [stationName, query]
     .map(value => String(value || '').trim())
-    .filter(Boolean);
+    .filter(Boolean)
 
   for (const name of fallbackNames) {
-    const fallbackCrs = getCrsForStationName(name);
-    if (fallbackCrs) {
-      return { crs: fallbackCrs, matchedBy: 'stationName', matchedValue: name };
+    const crs = getCrsForStationName(name)
+    if (crs) {
+      return { crs, matchedBy: 'stationName', matchedValue: name }
     }
   }
 
-  return { crs: null, matchedBy: null, matchedValue: null };
+  return { crs: null, matchedBy: null, matchedValue: null }
 }

@@ -14,7 +14,14 @@ import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
 import DarwinDepartureBoard from './components/DarwinDepartureBoard'
-
+import { enrichJourneyGroupsWithLiveRail } from './api/liveRail'
+import { isDarwinEligibleLeg } from './utils/railServiceMatcher'
+import RailLiveStatus from './components/RailLiveStatus'
+import {
+  getLiveCallingPoint,
+  RailCallingPointLiveTime,
+  RailDepartureLiveTime,
+} from './components/RailCallingPointLiveTime'
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
 import endImg from './assets/1995_stock_end.png'
@@ -74,8 +81,11 @@ const NEW_ROUTEMASTER_BUS_NUMBERS = ['19', '24', 'N472', 'N253', 'N137', 'N87', 
 function cleanStationName(name) {
   if (!name) return ''
 
-  // These are explicitly transport-related suffixes — always remove
-  let cleaned = name
+  let cleaned = name.trim()
+
+  const isBusStation = / Bus Station$/i.test(cleaned)
+
+  cleaned = cleaned
     .replace(/ Underground Station$/i, '')
     .replace(/ Rail Station$/i, '')
     .replace(/ DLR Station$/i, '')
@@ -83,10 +93,7 @@ function cleanStationName(name) {
     .replace(/ Elizabeth Line Station$/i, '')
     .replace(/ Tram Stop$/i, '')
     .replace(/ Ferry Terminal$/i, '')
-    .replace(/ Bus Station$/i, '')
 
-  // Only remove bare " Station" at the end if the word before it
-  // is NOT a known non-transport word
   const nonTransportWords = [
     'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
     'tv', 'radio', 'space', 'weather', 'coast', 'lifeboat',
@@ -95,16 +102,16 @@ function cleanStationName(name) {
   ]
 
   const stationSuffix = / Station$/i
-  if (stationSuffix.test(cleaned)) {
-    // Get the word immediately before "Station"
+
+  if (!isBusStation && stationSuffix.test(cleaned)) {
     const wordBeforeStation = cleaned
       .replace(/ Station$/i, '')
       .split(' ')
       .pop()
       ?.toLowerCase() || ''
 
-    const isNonTransport = nonTransportWords.some(w =>
-      wordBeforeStation.includes(w)
+    const isNonTransport = nonTransportWords.some(word =>
+      wordBeforeStation.includes(word)
     )
 
     if (!isNonTransport) {
@@ -2234,6 +2241,36 @@ function PlatformTip({ tip }) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 // ─────────────────────────────────────────────
+function getBusStopLetter(stop) {
+  const rawValue = [
+    stop?.stopLetter,
+    stop?.letter,
+    stop?.platformName,
+    stop?.indicator,
+    stop?.stopIndicator,
+  ].find(value => typeof value === 'string' && value.trim())
+
+  const value = String(rawValue || '').trim()
+  const match = value.match(/^(?:bus\s+)?stop\s+([a-z])$/i) || value.match(/^([a-z])$/i)
+  return match ? match[1].toUpperCase() : null
+}
+
+function getBusStopLetterForPoint(point, stops) {
+  const directLetter = getBusStopLetter(point)
+  if (directLetter) return directLetter
+
+  const pointId = String(point?.id || point?.naptanId || '').trim()
+  const pointName = cleanStationName(point?.name || point?.commonName || '').toLowerCase()
+  const matchingStop = stops.find(stop => {
+    const stopId = String(stop?.id || stop?.naptanId || '').trim()
+    const stopName = cleanStationName(stop?.name || stop?.commonName || '').toLowerCase()
+    return (pointId && stopId && pointId === stopId) ||
+      (pointName && stopName && pointName === stopName)
+  })
+
+  return getBusStopLetter(matchingStop)
+}
+
 function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, isGeminiDd, isEnviro200Sd, isElectric200Mmc, isSingleDeck, isEnviro400City, isEnviro400Mmc, isNewRoutemaster, showTip = false }) {
   const [showStops, setShowStops] = useState(false)
 
@@ -2252,9 +2289,28 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
   const duration = leg.duration || 0
   const departureStation = leg.departurePoint?.commonName || ''
   const arrivalStation = leg.arrivalPoint?.commonName || ''
+  const departureBusStopLetter = isBus ? getBusStopLetterForPoint(leg.departurePoint, stops) : null
+  const arrivalBusStopLetter = isBus ? getBusStopLetterForPoint(leg.arrivalPoint, stops) : null
   const numberOfStops = stops.length
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
+
+  const liveService = leg.liveRail?.status === 'matched'
+    ? leg.liveRail.service
+    : null
+  const showDetailedCallingPointLiveTimes = Boolean(showTip)
+  const departureLivePoint = liveService ? {
+    st: liveService.std,
+    et: liveService.etd,
+    isCancelled: liveService.isCancelled,
+  } : null
+  const arrivalLivePoint = getLiveCallingPoint(liveService, leg.arrivalPoint)
+
+  // `liveRail` is attached asynchronously by liveRail.js for every
+  // Darwin-eligible leg. A matched result contains a safely identified
+  // Darwin service; an unmatched result deliberately leaves the slot blank.
+  const hasLiveRailContext = Boolean(leg.liveRail)
+  const isLiveRailEligible = isDarwinEligibleLeg(leg)
 
   // ── Walking leg ──
   if (isWalking) {
@@ -2313,7 +2369,7 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
         </div>
 
         {/* Stops indicator */}
-        <div className="text-sm text-right shrink-0 ml-2">
+        <div className="flex shrink-0 flex-col items-end gap-1 text-right text-sm ml-2">
           {isDirect ? (
             <span className="text-gray-400 font-medium">
               1 stop
@@ -2330,6 +2386,15 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
         </div>
       </div>
 
+      {/*
+        This is intentionally blank for eligible legs when Darwin has not
+        safely matched a service. When a match arrives in the background it
+        becomes the green/amber/red live-service strip without hiding TfL data.
+      */}
+      <RailLiveStatus
+        liveRail={leg.liveRail}
+        reserveSpace={isLiveRailEligible}
+      />
 
       {/* Two column layout — stations left, tip right */}
         <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${
@@ -2351,14 +2416,26 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
         <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow" />
         <div className="w-0.5 h-4 bg-gray-300" />
       </div>
-      <div>
-        <p className="font-semibold text-gray-800 text-sm">
-          {cleanStationName(departureStation)}
-        </p>
-        {departureTime && (
-          <p className="text-xs text-gray-400">Depart {departureTime}</p>
-        )}
-      </div>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+  <div className="min-w-0">
+    <p className="font-semibold text-gray-800 text-sm">
+      {cleanStationName(departureStation)}
+    </p>
+    {departureBusStopLetter ? (
+      <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p>
+    ) : null}
+    {showDetailedCallingPointLiveTimes && liveService ? (
+      <RailDepartureLiveTime
+        service={liveService}
+        detailed
+        className="mt-1 justify-start"
+      />
+    ) : null}
+  </div>
+  {!showDetailedCallingPointLiveTimes && liveService ? (
+    <RailDepartureLiveTime service={liveService} />
+  ) : null}
+</div>
     </div>
 
     <div className="journey-mobile-route px-3 py-1.5 bg-gray-50 items-center gap-1 min-w-0">
@@ -2381,9 +2458,28 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
                 <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
                 <div className="w-0.5 h-2 bg-gray-300" />
               </div>
-              <p className="text-sm text-gray-500">
-                {cleanStationName(stop.name)}
-              </p>
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+  <div className="min-w-0">
+    <p className="text-sm text-gray-500">
+      {cleanStationName(stop.name)}
+    </p>
+    {isBus && getBusStopLetter(stop) ? (
+      <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p>
+    ) : null}
+    {showDetailedCallingPointLiveTimes ? (
+      <RailCallingPointLiveTime
+        point={getLiveCallingPoint(liveService, stop)}
+        detailed
+        className="mt-1 justify-start"
+      />
+    ) : null}
+  </div>
+  {!showDetailedCallingPointLiveTimes ? (
+    <RailCallingPointLiveTime
+      point={getLiveCallingPoint(liveService, stop)}
+    />
+  ) : null}
+</div>
             </div>
           ))}
         </div>
@@ -2395,14 +2491,26 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
           <div className="w-0.5 h-4 bg-gray-300" />
           <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow" />
         </div>
-        <div>
-          <p className="font-semibold text-gray-800 text-sm">
-            {cleanStationName(arrivalStation)}
-          </p>
-          {arrivalTime && (
-            <p className="text-xs text-gray-400">Arrive {arrivalTime}</p>
-          )}
-        </div>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+  <div className="min-w-0">
+    <p className="font-semibold text-gray-800 text-sm">
+      {cleanStationName(arrivalStation)}
+    </p>
+    {arrivalBusStopLetter ? (
+      <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p>
+    ) : null}
+    {showDetailedCallingPointLiveTimes ? (
+      <RailCallingPointLiveTime
+        point={arrivalLivePoint}
+        detailed
+        className="mt-1 justify-start"
+      />
+    ) : null}
+  </div>
+  {!showDetailedCallingPointLiveTimes ? (
+    <RailCallingPointLiveTime point={arrivalLivePoint} />
+  ) : null}
+</div>
       </div>
 
     </div>
@@ -3878,6 +3986,14 @@ function App() {
       })))
 
       setJourneys(grouped)
+
+      void enrichJourneyGroupsWithLiveRail(grouped)
+      .then(result => {
+        setJourneys(result.groups)
+      })
+      .catch(error => {
+        console.warn('Live rail enrichment failed:', error)
+      })
 
       // ── Collapse map when results arrive ──
       setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
