@@ -69,6 +69,46 @@ function useDebounce(value, delay) {
   return debouncedValue
 }
 
+function normaliseSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function prioritisePreferredJourneyAddress(results, query) {
+  const queryText = normaliseSearchText(query)
+
+  // Only do this for clear Imperial College searches
+  const shouldBoostImperialCollege =
+    queryText.length >= 4 &&
+    'imperial college london'.includes(queryText)
+
+  if (!shouldBoostImperialCollege) {
+    return results
+  }
+
+  const preferredIndex = results.findIndex(result => {
+    if (!result?.isAddress) return false
+
+    const name = normaliseSearchText(result.name)
+
+    return (
+      name === 'imperial college london' ||
+      name.startsWith('imperial college london,')
+    )
+  })
+
+  if (preferredIndex <= 0) return results
+  if (preferredIndex === -1) return results
+
+  const reordered = [...results]
+  const [preferred] = reordered.splice(preferredIndex, 1)
+  reordered.unshift(preferred)
+  return reordered
+}
+
 function getJourneyStationId(station) {
   if (station?.isAddress) return String(station.id || '')
   return String(station?.id || '').split(',')[0]
@@ -132,8 +172,8 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
 
   const [fromQuery, setFromQuery] = useState('')
   const [toQuery, setToQuery] = useState('')
-  const debouncedFromQuery = useDebounce(fromQuery, 30)
-  const debouncedToQuery = useDebounce(toQuery, 30)
+  const debouncedFromQuery = useDebounce(fromQuery, 170)
+  const debouncedToQuery = useDebounce(toQuery, 170)
 
   // ── Notify parent whenever map state changes ──
   // Parent uses this to render the map in the right panel on desktop
@@ -154,15 +194,19 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   useEffect(() => {
     if (debouncedFromQuery.length > 2) {
       searchStations(debouncedFromQuery).then(results => {
+        const prioritised = prioritisePreferredJourneyAddress(results, debouncedFromQuery)
+
         const seen = new Set()
-        const deduplicated = results.filter(station => {
+        const deduplicated = prioritised.filter(station => {
           const key = station.isAddress
-            ? station.name
-            : cleanStationName(station.name).toLowerCase()
+            ? normaliseSearchText(station.name)
+            : normaliseSearchText(cleanStationName(station.name))
+
           if (seen.has(key)) return false
           seen.add(key)
           return true
         })
+
         setFromSuggestions(deduplicated)
       }).catch(() => setFromSuggestions([]))
     } else {
@@ -173,15 +217,19 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   useEffect(() => {
     if (debouncedToQuery.length > 2) {
       searchStations(debouncedToQuery).then(results => {
+        const prioritised = prioritisePreferredJourneyAddress(results, debouncedToQuery)
+
         const seen = new Set()
-        const deduplicated = results.filter(station => {
+        const deduplicated = prioritised.filter(station => {
           const key = station.isAddress
-            ? station.name
-            : cleanStationName(station.name).toLowerCase()
+            ? normaliseSearchText(station.name)
+            : normaliseSearchText(cleanStationName(station.name))
+
           if (seen.has(key)) return false
           seen.add(key)
           return true
         })
+
         setToSuggestions(deduplicated)
       }).catch(() => setToSuggestions([]))
     } else {

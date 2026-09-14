@@ -131,7 +131,7 @@ function CallingPointsPanel({ departure }) {
   return (
     <div
       key={`${point.crs || point.name}-${index}`}
-      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_1fr] sm:gap-3 sm:py-2.5 sm:items-center"
+      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-1.5 text-sm items-start sm:grid-cols-[1.6fr_0.7fr_1fr] sm:gap-3 sm:py-2 sm:items-center"
     >
       <div className="min-w-0">
         <div className="font-medium text-gray-800 whitespace-normal break-words">

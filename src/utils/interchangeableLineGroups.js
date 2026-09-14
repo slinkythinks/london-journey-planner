@@ -39,11 +39,13 @@ export const INTERCHANGEABLE_LINE_CORRIDORS = [
   {
     id: 'circle-hammersmith-city-hammersmith-liverpool-street',
     stations: [
-      'Hammersmith', 'Hammersmith (H&C Line)', 'Goldhawk Road', 'Shepherd’s Bush Market', 'Wood Lane',
-      'Latimer Road', 'Ladbroke Grove', 'Westbourne Park', 'Royal Oak',
-      'Paddington (H&C Line)-Underground', 'Edgware Road (Circle Line)', 'Baker Street', 'Great Portland Street',
-      'Euston Square', 'King’s Cross St Pancras', 'Farringdon', 'Barbican',
-      'Moorgate', 'Liverpool Street',
+      'Hammersmith', 'Hammersmith (H&C Line)', 'Goldhawk Road',
+      'Shepherd’s Bush Market', 'Wood Lane', 'Latimer Road',
+      'Ladbroke Grove', 'Westbourne Park', 'Royal Oak',
+      'Paddington (H&C Line)-Underground', 'Edgware Road (Circle Line)',
+      'Baker Street', 'Great Portland Street', 'Euston Square',
+      'King’s Cross St Pancras', 'Farringdon', 'Barbican', 'Moorgate',
+      'Liverpool Street',
     ],
     lines: ['circle', 'hammersmith-city'],
   },
@@ -73,21 +75,55 @@ const MODE_ALIASES = {
   'national rail': 'national-rail',
 }
 
+const LINE_LABELS = {
+  circle: 'Circle',
+  district: 'District',
+  'hammersmith-city': 'Hammersmith & City',
+  metropolitan: 'Metropolitan',
+}
+
+const STATION_SUFFIXES = [
+  'underground station',
+  'rail station',
+  'dlr station',
+  'overground station',
+  'elizabeth line station',
+  'tram stop',
+  'bus station',
+]
+
 function normaliseName(value) {
-  return String(value || '')
-    .replace(/ Underground Station$/i, '')
-    .replace(/ Rail Station$/i, '')
-    .replace(/ DLR Station$/i, '')
-    .replace(/ Overground Station$/i, '')
-    .replace(/ Elizabeth Line Station$/i, '')
-    .replace(/ Tram Stop$/i, '')
-    .replace(/ Bus Station$/i, '')
-    .replace(/ Station$/i, '')
+  let name = String(value || '')
     .replace(/[’']/g, '')
-    .replace(/\s*St\.?\s+Pancras\s*/i, ' St Pancras ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
+
+  STATION_SUFFIXES.forEach(suffix => {
+    name = name.replace(new RegExp(`\\s+${suffix}$`, 'i'), '')
+  })
+
+  name = name
+    .replace(/\s*st\.?\s+pancras\s*/i, ' st pancras ')
+    .replace(/\s*\((?:circle|h&c|hammersmith\s*&\s*city)\s*line\)\s*/i, ' ')
+    .replace(/\s*\(hammersmith\s*&\s*city\s*line\)\s*/i, ' ')
+    .replace(/\s*\(circle\s*line\)\s*/i, ' ')
+    .replace(/\s*\(h&c\s*line\)\s*/i, ' ')
+    .replace(/\s*[-–—]\s*underground\s*$/i, '')
+    .replace(/\s*underground\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const aliases = {
+    'st pancras international': 'kings cross st pancras',
+    'kings cross st pancras': 'kings cross st pancras',
+    'kings cross st pancras underground': 'kings cross st pancras',
+    'hammersmith h&c line': 'hammersmith',
+    'paddington h&c line': 'paddington',
+    'edgware road circle line': 'edgware road',
+  }
+
+  return aliases[name] || name
 }
 
 function canonicaliseMode(value) {
@@ -97,9 +133,11 @@ function canonicaliseMode(value) {
 
 function canonicaliseLine(leg) {
   const lineId = String(leg?.routeOptions?.[0]?.lineIdentifier?.id || '')
-    .trim().toLowerCase()
+    .trim()
+    .toLowerCase()
   const lineName = String(leg?.routeOptions?.[0]?.name || '')
-    .trim().toLowerCase()
+    .trim()
+    .toLowerCase()
   const raw = lineId || lineName
 
   if (raw === 'hammersmith & city' || raw === 'hammersmith-city') {
@@ -130,22 +168,20 @@ function getCorridorLineMatch(leg) {
 
   const matches = INTERCHANGEABLE_LINE_CORRIDORS.filter(corridor => {
     if (!corridor.lines.includes(line)) return false
+
     const stations = corridor.stations.map(normaliseName)
     const fromIndex = stations.indexOf(from)
     const toIndex = stations.indexOf(to)
+
     return fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex
   })
 
-  // The most permissive matching corridor wins. This makes Liverpool Street
-  // ↔ Baker Street use Circle, H&C and Metropolitan rather than a narrower
-  // overlapping corridor.
+  // Prefer the most permissive matching corridor. This is important for
+  // Liverpool Street ↔ Baker Street, where the broader Circle/H&C/Met
+  // corridor must win over a narrower overlapping corridor.
   return matches.sort((a, b) =>
     b.lines.length - a.lines.length || b.stations.length - a.stations.length
   )[0] || null
-}
-
-function isWalkingLeg(leg) {
-  return canonicaliseMode(leg?.mode?.name || leg?.mode?.id) === 'walking'
 }
 
 function isSameNonInterchangeableLeg(a, b) {
@@ -172,7 +208,9 @@ function findInterchangeableLegPairs(journeyA, journeyB) {
     const corridorB = getCorridorLineMatch(legB)
 
     if (corridorA || corridorB) {
-      if (!corridorA || !corridorB || corridorA.id !== corridorB.id) return null
+      if (!corridorA || !corridorB || corridorA.id !== corridorB.id) {
+        return null
+      }
 
       const endpointsA = getLegEndpoints(legA)
       const endpointsB = getLegEndpoints(legB)
@@ -251,30 +289,12 @@ function uniqueJourneys(journeys) {
   })
 }
 
-const LINE_LABELS = {
-  circle: 'Circle',
-  district: 'District',
-  'hammersmith-city': 'Hammersmith & City',
-  metropolitan: 'Metropolitan',
-}
-
-function getLineChoiceMetadataFromCorridors(corridors) {
-  const choices = new Map()
-
-  corridors.forEach(corridor => {
-    corridor.lines.forEach(line => {
-      if (!choices.has(line)) { 
-
-      choices.set(line, {
-        line,
-        label: LINE_LABELS[line] || line,
-        colour: LINE_COLOURS[line] || '#6B7280',
-      })
-      }
-    })
-  })
-
-  return [...choices.values()]
+function getLineChoiceMetadataFromCorridor(corridor) {
+  return corridor.lines.map(line => ({
+    line,
+    label: LINE_LABELS[line] || line,
+    colour: LINE_COLOURS[line] || '#6B7280',
+  }))
 }
 
 function getJourneyCorridorMatches(journey) {
@@ -291,21 +311,49 @@ function getJourneyDepartureKey(journey) {
   return journey?.startDateTime || journey?.legs?.[0]?.departureTime || ''
 }
 
-function getJourneyCorridorMetadata(journeys) {
-  const matches = journeys.flatMap(getJourneyCorridorMatches)
-  const corridors = [
-    ...new Map(matches.map(match => [match.corridor.id, match.corridor])).values(),
+/**
+ * Returns corridor metadata per leg. An empty array is deliberately stored for
+ * non-matching legs so App.jsx can safely index by leg position without
+ * accidentally applying choices from another corridor.
+ */
+function getJourneyCorridorMetadata(journey) {
+  const legs = journey?.legs || []
+  const choicesByLeg = legs.map(leg => {
+    const corridor = getCorridorLineMatch(leg)
+    return corridor ? getLineChoiceMetadataFromCorridor(corridor) : []
+  })
+
+  const corridorIdsByLeg = legs.map(leg => {
+    const corridor = getCorridorLineMatch(leg)
+    return corridor ? corridor.id : null
+  })
+
+  // Keep the old journey-level fields as compatibility metadata, but derive
+  // all rendering data from the per-leg arrays. This prevents two separate
+  // corridors in one journey from contaminating each other's colour bands.
+  const allCorridors = [
+    ...new Map(
+      legs
+        .map(leg => getCorridorLineMatch(leg))
+        .filter(Boolean)
+        .map(corridor => [corridor.id, corridor])
+    ).values(),
   ]
 
   return {
-    interchangeableLineChoices: getLineChoiceMetadataFromCorridors(corridors),
-    interchangeableLineCorridorIds: corridors.map(corridor => corridor.id),
+    interchangeableLineChoicesByLeg: choicesByLeg,
+    interchangeableLineCorridorIdsByLeg: corridorIdsByLeg,
+    interchangeableLineChoices: allCorridors.length === 1
+      ? choicesByLeg.find(choices => choices.length > 1) || []
+      : [],
+    interchangeableLineCorridorIds: allCorridors.map(corridor => corridor.id),
   }
 }
 
 function addInterchangeableMetadata(journeys) {
   const sorted = sortJourneysByDeparture(journeys)
-  const metadata = getJourneyCorridorMetadata(sorted)
+  const representative = sorted[0]
+  const metadata = getJourneyCorridorMetadata(representative)
 
   return sorted.map(journey => ({
     ...journey,
@@ -335,9 +383,12 @@ function deduplicateMatchedDepartures(journeys) {
 }
 
 /**
- * Merges configured interchangeable-line route groups. It also annotates a
- * singleton group, because the corridor definition is authoritative even if
- * TfL returned only one of the valid lines at that departure time.
+ * Merges configured interchangeable-line route groups.
+ *
+ * The representative is the earliest departure. Every journey in the merged
+ * group receives the representative's per-leg corridor metadata, so opening
+ * a later departure still shows the correct independent corridor choices.
+ * Non-corridor Tube legs receive an empty choice array and remain unchanged.
  */
 export function mergeInterchangeableLineGroups(groups) {
   if (!Array.isArray(groups) || groups.length === 0) return []
@@ -359,8 +410,6 @@ export function mergeInterchangeableLineGroups(groups) {
     if (rootA !== rootB) parent[rootB] = rootA
   }
 
-  // Connected components avoid missing an overlapping group through an
-  // order-dependent one-pass/consumed-group merge.
   for (let a = 0; a < groups.length; a += 1) {
     for (let b = a + 1; b < groups.length; b += 1) {
       if (groupsCanMerge(groups[a], groups[b])) union(a, b)
@@ -382,4 +431,8 @@ export function mergeInterchangeableLineGroups(groups) {
 
 export function getInterchangeableLineChoices(journey) {
   return journey?.interchangeableLineChoices || []
+}
+
+export function getInterchangeableLineChoicesForLeg(journey, legIndex) {
+  return journey?.interchangeableLineChoicesByLeg?.[legIndex] || []
 }

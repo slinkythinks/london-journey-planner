@@ -155,6 +155,28 @@ function formatTime(isoString) {
   return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
+function formatJourneyDurationParts(totalMinutes) {
+  const mins = Number(totalMinutes)
+
+  if (!Number.isFinite(mins) || mins < 0) {
+    return { hours: null, minutes: null, underOneHour: true }
+  }
+
+  if (mins < 60) {
+    return {
+      hours: null,
+      minutes: mins,
+      underOneHour: true,
+    }
+  }
+
+  return {
+    hours: Math.floor(mins / 60),
+    minutes: mins % 60,
+    underOneHour: false,
+  }
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Format pence to pounds
 // ─────────────────────────────────────────────
@@ -2637,11 +2659,17 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
                   <RailDepartureLiveTime
                     service={liveService}
                     detailed
-                    className="mt-1 justify-start"
+                    className="mt-1 hidden justify-start sm:flex"
                   />
                 ) : null}
               </div>
-              {!showDetailedCallingPointLiveTimes && liveService ? (
+              {showDetailedCallingPointLiveTimes && liveService ? (
+                <RailDepartureLiveTime
+                  service={liveService}
+                  detailed
+                  className="shrink-0 sm:hidden"
+                />
+              ) : liveService ? (
                 <RailDepartureLiveTime service={liveService} />
               ) : null}
             </div>
@@ -2691,11 +2719,11 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
           {!isDirect && showStops && intermediateStops.length > 0 && (
             <div className="bg-gray-50">
               {intermediateStops.map((stop, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-1.5">
+                <div key={i} className="flex items-center gap-3 px-4 py-1">
                   <div className="flex w-3 shrink-0 flex-col items-center">
-                    <div className="w-[3px] h-2 bg-gray-300" />
+                    <div className="w-[3px] h-1.5 bg-gray-300" />
                     <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
-                    <div className="w-[3px] h-2 bg-gray-300" />
+                    <div className="w-[3px] h-1.5 bg-gray-300" />
                   </div>
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -2709,15 +2737,21 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
                         <RailCallingPointLiveTime
                           point={getLiveCallingPoint(liveService, stop)}
                           detailed
-                          className="mt-1 justify-start"
+                          className="mt-1 hidden justify-start sm:flex"
                         />
                       ) : null}
                     </div>
-                    {!showDetailedCallingPointLiveTimes ? (
+                    {showDetailedCallingPointLiveTimes ? (
+                      <RailCallingPointLiveTime
+                        point={getLiveCallingPoint(liveService, stop)}
+                        detailed
+                        className="shrink-0 sm:hidden"
+                      />
+                    ) : (
                       <RailCallingPointLiveTime
                         point={getLiveCallingPoint(liveService, stop)}
                       />
-                    ) : null}
+                    )}
                   </div>
                 </div>
               ))}
@@ -2742,12 +2776,19 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
                     <div className="w-[3px] h-2 bg-gray-300" />
                     <div className="w-2 h-2 rounded-full bg-red-500 border border-red-600" />
                   </div>
+
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm text-gray-500">
                         {arrivalStation}
                       </p>
                     </div>
+
+                    <RailCallingPointLiveTime
+                      point={arrivalLivePoint}
+                      detailed
+                      className="shrink-0"
+                    />
                   </div>
                 </div>
               )}
@@ -2779,13 +2820,19 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
                   <RailCallingPointLiveTime
                     point={arrivalLivePoint}
                     detailed
-                    className="mt-1 justify-start"
+                    className="mt-1 hidden justify-start sm:flex"
                   />
                 ) : null}
               </div>
-              {!showDetailedCallingPointLiveTimes ? (
+              {showDetailedCallingPointLiveTimes ? (
+                <RailCallingPointLiveTime
+                  point={arrivalLivePoint}
+                  detailed
+                  className="shrink-0 sm:hidden"
+                />
+              ) : (
                 <RailCallingPointLiveTime point={arrivalLivePoint} />
-              ) : null}
+              )}
             </div>
           </div>
 
@@ -2839,7 +2886,8 @@ function ExpandedJourney({
   const totalDuration = journey.duration
   const departureTime = formatTime(journey.startDateTime)
   const arrivalTime = formatTime(journey.arrivalDateTime)
-  const isDirect = journey.legs.filter(l => l.mode?.name !== 'walking').length === 1
+  const isDirect =
+    journey.legs.filter(l => l.mode?.name !== 'walking').length <= 1
   const fareInfo = getFareInfo(journey)
   const pinkReaderStation = findPinkReaderStation(journey, extractedFares)
 
@@ -2877,16 +2925,6 @@ function ExpandedJourney({
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
-              {onRefreshArrivalPlatforms ? (
-                <button
-                  type="button"
-                  onClick={() => onRefreshArrivalPlatforms(true)}
-                  disabled={arrivalPlatformLoading}
-                  className="rounded-lg bg-blue-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-400 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {arrivalPlatformLoading ? 'Checking platforms…' : 'Refresh rail platforms'}
-                </button>
-              ) : null}
               <p className="font-bold text-3xl">{totalDuration}</p>
               <p className="text-blue-100 text-sm">mins</p>
             </div>
@@ -3002,7 +3040,9 @@ function ExpandedJourney({
                     key={i}
                     leg={leg}
                     tip={tip}
-                    interchangeableLineChoices={journey.interchangeableLineChoices || []}
+                    interchangeableLineChoices={
+                      journey.interchangeableLineChoicesByLeg?.[i] || []
+                    }
                     showBusImage={isBusLeg}
                     showTramImage={isTramLeg}
                     isSuperloop={busAppearance.isSuperloop}
@@ -3119,11 +3159,12 @@ function getInterchangeableLineForJourney(journey, fallbackChoices = []) {
 function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAlsoCheapest = false, extractedFares = []}) {
   const first = journeys[0]
   const totalDuration = first.duration
+  const durationParts = formatJourneyDurationParts(totalDuration)
   const departureTime = formatTime(first.startDateTime)
   const arrivalTime = formatTime(first.arrivalDateTime)
   const transitLegs = first.legs.filter(l => l.mode?.name !== 'walking')
-  const isDirect = transitLegs.length === 1
-  const changes = transitLegs.length - 1
+  const isDirect = transitLegs.length <= 1
+  const changes = Math.max(0, transitLegs.length - 1)
   const fareInfo = getFareInfo(first)
   const pinkReaderStation = findPinkReaderStation(first, extractedFares)
   const representativeInterchangeableChoices =
@@ -3136,40 +3177,69 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
 
       {/* Header — clickable */}
-      <button
+                <button
         onClick={() => onSelect(first, groupIndex)}
-        className={`w-full text-white px-4 py-3 flex items-center justify-between transition-colors cursor-pointer ${
-           isAlsoCheapest
-          ? 'bg-green-500 hover:bg-green-600 active:bg-green-700'
-          : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
-          }`}
+        className={`w-full text-white px-4 py-3 transition-colors cursor-pointer ${
+          isAlsoCheapest
+            ? 'bg-green-500 hover:bg-green-600 active:bg-green-700'
+            : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
+        }`}
       >
-        <div className="text-left">
-          <p className="font-bold text-lg">
-            {
-              isAlsoCheapest
-              ? `✅ Option ${groupIndex + 1} - Best value`
-              : `Option ${groupIndex + 1}`
-            }
-          </p>
-          <div className="flex items-center gap-2 mt-0.5">
-            {departureTime && arrivalTime && (
-              <p className="text-blue-100 text-sm">
-                {departureTime} → {arrivalTime}
+        <div className="flex flex-col gap-1.5 text-left">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-bold text-xl leading-tight">
+              {isAlsoCheapest
+                ? `Option ${groupIndex + 1}`
+                : `Option ${groupIndex + 1}`}
+            </p>
+
+            <div className="shrink-0 text-right leading-none whitespace-nowrap">
+            {durationParts.underOneHour ? (
+              <p className="text-xl font-bold">
+                <span>{durationParts.minutes}</span>
+                <span className="ml-1 text-[0.95rem] font-medium text-white/92">
+                  min{durationParts.minutes === 1 ? '' : 's'}
+                </span>
+              </p>
+            ) : (
+              <p className="text-xl font-bold">
+                <span>{durationParts.hours}</span>
+                <span className="ml-0.5 text-[0.95rem] font-medium text-white/92">
+                  hr{durationParts.hours === 1 ? '' : 's'}
+                </span>
+                {durationParts.minutes > 0 && (
+                  <>
+                    <span className="ml-2">{durationParts.minutes}</span>
+                    <span className="ml-0.5 text-[0.95rem] font-medium text-white/92">
+                      min{durationParts.minutes === 1 ? '' : 's'}
+                    </span>
+                  </>
+                )}
               </p>
             )}
-            <span className="text-blue-200 text-sm">·</span>
-            <span className="text-blue-100 text-sm">
+          </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/92">
+            {departureTime && arrivalTime && (
+              <span>{departureTime} → {arrivalTime}</span>
+            )}
+
+            <span className="text-white/75">·</span>
+
+            <span>
               {isDirect
                 ? '🟢 Direct'
-                : `🔄 ${changes} change${changes !== 1 ? 's' : ''}`
-              }
+                : `${changes} change${changes !== 1 ? 's' : ''}`}
             </span>
+
+            {isAlsoCheapest && (
+              <>
+                <span className="text-white/92">·</span>
+                <span className="font-semibold text-white/95">Best value</span>
+              </>
+            )}
           </div>
-        </div>
-        <div className="text-right">
-          <p className="font-bold text-2xl">{totalDuration}</p>
-          <p className="text-blue-100 text-sm">mins</p>
         </div>
       </button>
 
@@ -3256,7 +3326,13 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       {/* Journey legs */}
       <div className="journey-group-legs px-4 pb-4 pt-2 flex flex-col gap-3">
         {first.legs.map((leg, i) => (
-          <JourneyLeg key={i} leg={leg} interchangeableLineChoices={first.interchangeableLineChoices || []}/>
+          <JourneyLeg
+            key={i}
+            leg={leg}
+            interchangeableLineChoices={
+              first.interchangeableLineChoicesByLeg?.[i] || []
+            }
+          />
         ))}
       </div>
 
@@ -3528,23 +3604,22 @@ function CheapestFareCard({
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
 
             {/* Pink header */}
-      <div className="w-full bg-pink-400 text-white px-4 py-3 flex items-center justify-between">
-        <div className="text-left">
-          <p className="font-bold text-lg">💰 Other fares available</p>
-          {/* ── Show fare endpoint stations when context is ambiguous ── */}
-          {fareEndpointLabel && (
-            <p className="text-pink-100 text-xs mt-0.5 font-medium">
-              🚉 {fareEndpointLabel}
-            </p>
-          )}
-        </div>
-        <div className="text-right">
-          <p className="font-bold text-2xl">
-            {formatFare(lowestCost)}
-          </p>
-          <p className="text-pink-100 text-sm">from</p>
-        </div>
-      </div>
+<div className="w-full bg-pink-400 text-white px-4 py-3">
+  <div className="flex items-center justify-between gap-3">
+    <p className="font-bold text-xl leading-tight">Other fares</p>
+    <div className="shrink-0 text-right leading-none whitespace-nowrap">
+      <p className="text-xl font-bold">
+        <span className="text-[0.95rem] font-medium text-white/80">from </span>
+        <span>{formatFare(lowestCost)}</span>
+      </p>
+    </div>
+  </div>
+  {fareEndpointLabel && (
+    <p className="text-sm text-white/92 mt-1">
+      🚉 {fareEndpointLabel}
+    </p>
+  )}
+</div>
 
       <div className="p-4 flex flex-col gap-4">
 
@@ -4821,16 +4896,6 @@ function App() {
 
       const grouped = groupJourneys(journeysWithFares)
       const groupedWithInterchangeableLines = mergeInterchangeableLineGroups(grouped)
-
-      console.log('journeysWithFares count:', journeysWithFares.length)
-      console.log('grouped count:', groupedWithInterchangeableLines.length)
-      console.log('grouped structure:', groupedWithInterchangeableLines.map(g => ({
-        groupSize: g.length,
-        route: g[0].legs
-          .map(l => `${l.mode?.name}-${l.arrivalPoint?.commonName}`)
-          .join('|'),
-        interchangeableLines: g[0].interchangeableLineChoices || [],
-      })))
 
       setJourneys(groupedWithInterchangeableLines)
 
