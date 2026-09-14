@@ -7,6 +7,15 @@ function getDestinationText(service) {
     .join(' / ')
 }
 
+function getOriginText(service) {
+  const origins = Array.isArray(service?.origin) ? service.origin : []
+  if (!origins.length) return 'Unknown origin'
+
+  return origins
+    .map(origin => origin?.locationName || 'Unknown')
+    .join(' / ')
+}
+
 function getViaText(service) {
   const destinations = Array.isArray(service?.destination) ? service.destination : []
   const viaParts = destinations
@@ -14,6 +23,14 @@ function getViaText(service) {
     .filter(Boolean)
 
   return viaParts.length ? viaParts.join(' / ') : null
+}
+
+function normaliseLocation(location) {
+  return {
+    name: location?.locationName || 'Unknown',
+    crs: location?.crs || null,
+    via: typeof location?.via === 'string' ? location.via.trim() : null,
+  }
 }
 
 function normaliseCallingPoint(point) {
@@ -24,11 +41,8 @@ function normaliseCallingPoint(point) {
     name: point?.locationName || 'Unknown',
     crs: point?.crs || null,
     st: point?.st || '—',
-    // Kept for existing consumers: a displayable clock time where possible.
     et: reportedExpectedTime || reportedActualTime || point?.st || '—',
     at: reportedActualTime,
-    // Preserve raw values so callers can tell "On time" apart from an
-    // estimated clock time rather than treating both as the scheduled time.
     reportedExpectedTime,
     reportedActualTime,
     isCancelled: Boolean(point?.isCancelled),
@@ -170,14 +184,14 @@ export function normaliseDarwinBoard(payload) {
       ...splitCallingPoints,
       formation,
       destinationDetails: Array.isArray(service?.destination)
-        ? service.destination.map(destination => ({
-          name: destination?.locationName || 'Unknown destination',
-          crs: destination?.crs || null,
-          via: typeof destination?.via === 'string' ? destination.via.trim() : null,
-        }))
+        ? service.destination.map(normaliseLocation)
         : [],
-      originDetails: Array.isArray(service?.origin) ? service.origin : [],
-      currentOrigins: Array.isArray(service?.currentOrigins) ? service.currentOrigins : [],
+      originDetails: Array.isArray(service?.origin)
+        ? service.origin.map(normaliseLocation)
+        : [],
+      currentOrigins: Array.isArray(service?.currentOrigins)
+        ? service.currentOrigins.map(normaliseLocation)
+        : [],
       raw: service,
     }
   })
@@ -190,5 +204,48 @@ export function normaliseDarwinBoard(payload) {
     nrccMessages: Array.isArray(board?.nrccMessages) ? board.nrccMessages : [],
     departures,
     empty: departures.length === 0,
+  }
+}
+
+// Arrival-board services use STA/ETA/ATA at the board location. Keep this
+// separate from departure normalization so callers cannot confuse platforms.
+export function normaliseDarwinArrivalBoard(payload) {
+  const board = payload?.data || {}
+  const trainServices = Array.isArray(board?.trainServices)
+    ? board.trainServices.filter(service =>
+      String(service?.operatorCode || '').toUpperCase() !== 'LT'
+    )
+    : []
+
+  const arrivals = trainServices.map(service => ({
+    id: service?.serviceID || `${service?.sta || 'unknown'}-${service?.operatorCode || 'op'}`,
+    serviceId: service?.serviceID || null,
+    rsid: service?.rsid || null,
+    sta: service?.sta || service?.std || '—',
+    eta: service?.eta || service?.etd || null,
+    ata: service?.ata || null,
+    platform: service?.platform || null,
+    operator: service?.operator || 'Unknown operator',
+    operatorCode: service?.operatorCode || null,
+    isCancelled: Boolean(service?.isCancelled),
+    cancelReason: service?.cancelReason || null,
+    origin: getOriginText(service),
+    originDetails: Array.isArray(service?.origin)
+      ? service.origin.map(normaliseLocation)
+      : [],
+    destination: getDestinationText(service),
+    destinationDetails: Array.isArray(service?.destination)
+      ? service.destination.map(normaliseLocation)
+      : [],
+    raw: service,
+  }))
+
+  return {
+    source: 'darwin-arrivals',
+    stationName: board?.locationName || payload?.requestedCrs || 'Unknown station',
+    crs: board?.crs || payload?.requestedCrs || null,
+    generatedAt: board?.generatedAt || null,
+    arrivals,
+    empty: arrivals.length === 0,
   }
 }

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
 import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
-import { planJourney, planJourneyWithPreference, getFaresBetweenStops, reverseGeocode, searchStations } from './api/tfl'
+import { planJourney, planJourneyWithPreference, getFaresBetweenStops, reverseGeocode, searchStations, getStopPointCoordinates, } from './api/tfl'
 import osiData from './data/osiPairs.json'
 import { findPinkFareRoute } from './utils/pinkFareRouteFinder'
 import JourneyMap from './components/JourneyMap'
@@ -22,6 +22,12 @@ import {
   RailCallingPointLiveTime,
   RailDepartureLiveTime,
 } from './components/RailCallingPointLiveTime'
+import { enrichJourneyWithArrivalPlatforms } from './utils/liveRailArrivalPlatforms'
+import { resolveNationalRailPlatformTips } from './utils/nationalRailPlatformTipResolver'
+import { getEdgeBusCoordinateProbeTargets } from './utils/shortBusOptimizer'
+import { mergeInterchangeableLineGroups } from './utils/interchangeableLineGroups'
+import { getBusAppearanceFlags, isDefaultBusImageLine } from './utils/busAppearance'
+
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
 import endImg from './assets/1995_stock_end.png'
@@ -65,15 +71,12 @@ import bakerlooFrontImg from './assets/bakerloo_start.png'
 import bakerlooMiddleImg from './assets/bakerloo_middle.png'
 import bakerlooEndImg from './assets/bakerloo_end.png'
 import tramImg from './assets/tram.png'
-
-const STREETDECK_BUS_NUMBERS = ['D8', '250', '279', '417', 'N263', 'N266', 'N277', 'N279', 'N242', 'N140', 'N155', 'N113', 'N98', 'N74', 'N83', 'N86', 'N22', 'N18', 'N7','N5', 'N2', '174', '89', '26', '198', '134', '200', '317', '61', '196', '103', '44', '58', '242', '473', '7', '60', '101', '129', '141', '188', '210', '320', '321', '405', '412', '466', '4', '13', '22', '30', '90', '144', '274', '308', '333', '452', '1', '2', '6', '18', '34', '52', '71', '74', '79', '85', '92', '95', '105', '107', '114', '116', '120', '135', '140',  '155', '182', '203', '220', '221', '222', '237', '249', '260', '302', '340', '370', '406', '423', '430', '460', '468', '481', 'E9','245', '97', '123', '50', '64', '86', '98', '111', '113', '119', '131', '133', '151', '169', '199', '204', '230', '240', '242', '243', '247', '257', '261', '266', '269', '270', '277', '287', '297', '306', '307', '337', '341', 'C3', 'D7', 'W7']
-const GEMINI_DD_BUS_NUMBERS = [ '229', 'N65', 'N41', 'N28', 'N29', 'W3', '29', '139', '96', '102', '186', '263', '280', '328', '335', '368', '432','41', '121', '158', '175', '191', '194', '217', '592', '28', '81', '83', '231', '258', '476', '483', '486', 'E1', 'E2', 'E8']
-const ENVIRO200_SD_BUS_NUMBERS = ['R7', 'R9', '138', '146', '386',  '233', '322', 'B14', 'G1', 'R3', 'R8', 'W12', '192', '273', '336', '356', '367', '394', '404', '462', '464', 'E5', 'E10', 'H26', 'S3', 'U9', '162', '385', '470', 'H2', 'H3', '124', '315', '318', '354', '383', '434', 'K1', 'K4', 'K5', 'R1', 'R4', 'R5', 'R10', 'S4', 'W4']
-const ELECTRIC200_MMC_BUS_NUMBERS = ['H20', 'E11', 'B12', 'B15', '491', '484', 'N72', 'N33', '170', '246', '300', '323', 'H22', '166', '244', '246', '296', '300', '312', '324', '326', '346', '375', '386', '398',  '419', 'A10', 'B11', 'H13',  'S1', 'U1', 'U2', 'U7', 'W9', '193', '393', '395', '397', 'D6', 'W16', 'W19', '234', '327',  'R2', 'R11', 'W6', '126', '201', '206', '225', '226', '331', '382',  '488', '490', 'H25', 'W13', '167', '284', '326', '380', '440', 'P12', 'U10', '293', 'H28', 'H37', '72', '110', '112', '130', '181', '190', '195', '209', '216', '223', '224', '272', '288', '303', '309', '350', '362', '364', '411', '465', '469', '499', 'D6', 'H11', 'H17', 'H18', 'H19', 'H22', 'K2', 'K3', 'R68', '456','310', '493', '358', 'P13', 'S1', '299', '389', '399', '379', 'W5', 'W11', '339', '377', '152', '214', '290', '366', '398', 'D3', 'H9', 'H10', '39', '46', '70', '108', '163', '164', '184', '219', '226', '235', '265', '325', '339', '359', '371', '376', '396', '413', 'C1', 'SCS', 'W15', '100', '439', '450', 'B13', 'S2', '108', '444', '433', 'C10', 'P5', '143', '153', '218', '255', '268', '355', '360', '378', '485', 'C11', 'E6', 'E7', 'R70', '33', 'B16', '187', '487', '314', '228', '251', '276', '316', '384', '312']
-const SINGLEDECK_BUS_NUMBERS = ['117', '227', '410', '232', '236', '286', 'P4', '352', '424', '463']
-const ENVIRO400_CITY_BUS_NUMBERS = ['492', '65', 'N550', 'N551', 'N381', 'N133', 'N26', '47', '91', '177', '157', '301', '357', '388', '40', '43', '49', '57', '63', '69', '80', '93', '94', '106', '125', '132', '142', '154', '160', '173', '183', '212', '213', '262', '264', '281', '292', '295', '319', '353', '357', '381', 'U5']
-const ENVIRO400_MMC_BUS_NUMBERS = ['N343', 'N199', 'N205', 'N207', 'N250', 'N171', 'N136', 'N118', 'N109', 'N97', 'N89', 'N91','N68', 'N63', 'N44', 'N53', 'N31', 'N25', 'N21', 'N11', 'N1','20', '23', '51', '66', '99', '127', '150', '165', '252', '256', '289', '329', '330', '365', '401', '422', '428', '467', '474', 'U3', 'U4', 'W8', '104', '128', '136', '147', '178', '179', '207', '208', '238', '241', '252', '256', '275', '278', '285', '291', '298', '304', '372', '403', '418', '422', '496','62','36','75','31', '45', '56', '88', '156', '180', '205', '282', '345', '407', '5', '14', '25', '35', '37', '42', '53', '77', '78', '109', '115', '122', '145', '156', '161', '171', '172', '185', '197', '202', '205', '207', '241', '278', '343', '344', '363', '425', '427', '482', 'E3', 'H12', 'H14', '54', '62', '75', '136', '208', '285', '294', '498', '278', '436', '202']
-const NEW_ROUTEMASTER_BUS_NUMBERS = ['19', '24', 'N472', 'N253', 'N137', 'N87', 'N73', 'N55', 'N38', 'N27', 'N32', 'N19', 'N20', 'N15', 'N8', 'N9', 'N3','3', '8', '9', '11', '12', '15', '16', '17', '21', '27', '32', '38', '55', '59', '67', '68', '73', '76', '87', '137', '148', '149', '159', '176', '189', '211', '215', '248', '253', '254', '259', '267', '313', '390', '415', '453', 'EL1', 'EL2', 'EL3', 'H32', 'H91', 'H98']
+import thameslinkFrontImg from './assets/700_front.png'
+import thameslinkMiddleImg from './assets/700_middle.png'
+import thameslinkEndImg from './assets/700_end.png'
+import lnwrFrontImg from './assets/350_front.png'
+import lnwrMiddleImg from './assets/350_middle.png'
+import lnwrEndImg from './assets/350_back.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -120,6 +123,27 @@ function cleanStationName(name) {
   }
 
   return cleaned.trim()
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Clean up destination / towards text
+// Removes redundant "Station" and trailing bracketed
+// route descriptors, but preserves important "via ..."
+// text for branches like Northern line services.
+// ─────────────────────────────────────────────
+function cleanTowardsText(value) {
+  if (!value) return ''
+
+  return String(value)
+    .replace(/\bBus Station\b/gi, '__BUS_STATION__')
+    .replace(/\s*\([^)]*\)/g, '')      // remove bracketed suffixes
+    .replace(/\bStation\b/gi, '')      // remove the word "Station"
+    .replace(/\bUnderground\b/gi, '')
+    .replace(/\bRail\b/gi, '')
+    .replace(/\bDLR\b/gi, '')
+    .replace(/__BUS_STATION__/g, 'Bus Station')
+    .replace(/\s+/g, ' ')              // collapse spaces
+    .trim()
 }
 
 // ─────────────────────────────────────────────
@@ -371,6 +395,7 @@ const ZONE1_INTERCHANGE_STATIONS = [
   'moorgate',
   'liverpool street',
   'paddington',
+  'london paddington',
   'kings cross',
   "king's cross",
   'euston',
@@ -1047,6 +1072,17 @@ function isThroughFareValid(fromStation, toStation, legs) {
 // ─────────────────────────────────────────────
 // HELPER — Calculate total fare for a journey
 // by grouping legs into fare segments
+//
+// FIX: non-OSI walking legs are dropped from `relevantLegs` (as before),
+// but the transit leg immediately AFTER a dropped non-OSI walk is now
+// tagged with `_fareChainBreak: true`. This tells the through-fare
+// grouping logic "the passenger tapped out here and tapped back in
+// somewhere else — do NOT silently bridge this into the previous
+// through-fare group." Without this, two genuinely separate PAYG
+// journey stages (e.g. rail leg → walk between different stations →
+// tube leg) could get merged into one fare lookup and massively
+// undercharge (falls back to a generic "Default route" fare for the
+// whole span instead of pricing each stage).
 // ─────────────────────────────────────────────
 async function calculateJourneyFare(journey, allExtractedFares = []) {
   const BUS_TRAM_FARE = 175
@@ -1065,9 +1101,36 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     return null
   }
 
-  const relevantLegs = journey.legs.filter((l, idx) =>
-    l.mode?.name !== 'walking' || isOSIWalk(l, idx, journey.legs)
-  )
+  // ── Build relevantLegs, dropping non-OSI walking legs ──
+  // A walking leg that ISN'T a recognised OSI means the passenger
+  // physically taps out at one station and taps back in at another —
+  // i.e. two separate PAYG journey stages, not one continuous through
+  // fare. We still drop the walk itself (as before), but we now mark
+  // the transit leg that follows it with `_fareChainBreak: true` so the
+  // through-fare grouping logic below knows not to silently bridge two
+  // disconnected stages into a single fare lookup.
+  const relevantLegs = []
+  let pendingFareChainBreak = false
+
+  journey.legs.forEach((l, idx) => {
+    if (l.mode?.name === 'walking') {
+      if (isOSIWalk(l, idx, journey.legs)) {
+        relevantLegs.push(l)
+      } else {
+        pendingFareChainBreak = true
+      }
+      return
+    }
+
+    if (pendingFareChainBreak) {
+      relevantLegs.push({ ...l, _fareChainBreak: true })
+      pendingFareChainBreak = false
+    } else {
+      relevantLegs.push(l)
+    }
+  })
+
+  const hasFareChainBreak = relevantLegs.some(l => l._fareChainBreak)
 
   // ── Out-of-zone Gatwick Express — no PAYG fare ──
   // GEX continues to Brighton which is outside contactless zone
@@ -1098,7 +1161,10 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     isSoutheasternHighSpeedLeg(l)
   )
 
-  if (!hasFlatFareLegs && !hasExpressLegs && allExtractedFares.length > 0) {
+  // FIX: also require `!hasFareChainBreak` — a journey with a non-OSI
+  // walk in the middle (even with no bus/tram legs) must NOT be priced
+  // as one single origin→destination through fare via the fast path.
+  if (!hasFlatFareLegs && !hasExpressLegs && !hasFareChainBreak && allExtractedFares.length > 0) {
     console.log('Pure through fare journey — using allExtractedFares')
 
     console.log('All fares for matching:', allExtractedFares.map(f => ({
@@ -1138,7 +1204,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
     const nonWalkingLegs = relevantLegs.filter(l => l.mode?.name !== 'walking')
 
-        const findHigherNrLuChangeFare = () => {
+    const findHigherNrLuChangeFare = () => {
       const relevant = allExtractedFares.filter(f =>
         f.ticketTime === (peak ? 'Peak' : 'Off Peak')
       )
@@ -1287,15 +1353,9 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     }
 
     // ── Gatwick Express — check for bundled fare from actual origin ──
-    // For stations like Horley, the fares API returns a GEX-specific
-    // fare row from the origin all the way to Victoria
-    // This covers the preceding Southern leg — don't charge it separately
     if (isGatwickExpressLeg(leg)) {
       const legPeak = isPeakTime(leg.departureTime)
 
-      // ── Find the actual journey origin ──
-      // Walk back through relevantLegs to find the very first leg's
-      // departure point — this is where the passenger tapped in
       const firstRelevantLeg = relevantLegs.find(l =>
         l.mode?.name !== 'walking' || isOSIWalk(l, i, relevantLegs)
       )
@@ -1332,10 +1392,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
           const bundledGexFare = getGatwickExpressFareFromData(bundledFaresData, legPeak)
 
           if (bundledGexFare) {
-            // ── Bundled fare found ──
-            // This covers the entire journey from origin to GEX destination
-            // Reset totalFare to just this — wipe any preceding legs
-            // that were already calculated (e.g. the Southern leg to Gatwick)
             console.log('GEX bundled fare from origin:', formatFare(bundledGexFare))
             totalFare = bundledGexFare
             usedBundledFare = true
@@ -1346,8 +1402,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       }
 
       if (!usedBundledFare) {
-        // ── No bundled fare — price the GEX leg independently ──
-        // This is the pure Gatwick ↔ Victoria case
         const gexFromNaptan = resolveNaptanFromName(
           leg.departurePoint?.naptanId,
           leg.departurePoint?.commonName,
@@ -1400,7 +1454,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     }
 
     // ── Free Heathrow inter-terminal transfer (Elizabeth line or Piccadilly) ──
-    // Covers cases like HEX to T2/3 + Elizabeth line to T4
     if (isThroughFareMode(leg) && isHeathrowInterTerminalLeg(leg)) {
       console.log('Free Heathrow inter-terminal transfer (in-loop) — skipping fare')
       i++
@@ -1413,6 +1466,14 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
       while (i < relevantLegs.length) {
         const currentLeg = relevantLegs[i]
+
+        // FIX: a non-OSI walk was dropped just before this leg — the
+        // passenger tapped out and back in here, so this leg MUST start
+        // a new fare group. Stop the current group without consuming it.
+        if (currentLeg._fareChainBreak && i > groupStart) {
+          console.log('Fare chain break (non-OSI walk) — ending through fare group here')
+          break
+        }
 
         if (isThroughFareMode(currentLeg)) {
           // Stop group at any independently-priced service
@@ -1450,67 +1511,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
       const firstLeg = nonWalkingGroupLegs[0]
       const lastLeg = nonWalkingGroupLegs[nonWalkingGroupLegs.length - 1]
-  
-      /*
-      // ── Check if through fare is valid ──
-      // If origin→destination pair isn't in OSI and isn't a direct leg,
-      // break it into segments: origin→intermediate, intermediate→destination
-      const fromStationRaw = firstLeg?.departurePoint?.commonName || ''
-      const toStationRaw = lastLeg?.arrivalPoint?.commonName || ''
-      
-      if (!isThroughFareValid(fromStationRaw, toStationRaw, nonWalkingGroupLegs)) {
-        console.log('Through fare not valid for:', fromStationRaw, '→', toStationRaw)
-        console.log('Breaking into segments...')
-        
-        const intermediateStation = lastLeg?.departurePoint?.commonName || ''
-        
-        if (fromStationRaw !== intermediateStation) {
-          try {
-            const segmentFromNaptan = resolveNaptanFromName(
-              firstLeg?.departurePoint?.naptanId,
-              fromStationRaw,
-              firstLeg?.mode?.name
-            )
-            const segmentToNaptan = resolveNaptanFromName(
-              lastLeg?.departurePoint?.naptanId,
-              intermediateStation,
-              lastLeg?.mode?.name
-            )
-
-            if (segmentFromNaptan && segmentToNaptan) {
-              const segmentFaresData = await getFaresBetweenStops(
-                segmentFromNaptan,
-                segmentToNaptan,
-                firstLeg?.mode?.name,
-                lastLeg?.mode?.name
-              )
-
-              const segmentFare = getCorrectPAYGFare(
-                segmentFaresData,
-                [intermediateStation],
-                allExtractedFares,
-                groupLegs,
-                peak
-              )
-
-              if (segmentFare) {
-                console.log(`Segment fare ${cleanStationName(fromStationRaw)} → ${cleanStationName(intermediateStation)}: ${formatFare(segmentFare)}`)
-                totalFare += segmentFare
-              } else {
-                console.log('No segment fare found')
-                return null
-              }
-            }
-          } catch (err) {
-            console.log('Segment fare lookup failed:', err)
-            return null
-          }
-        }
-        
-        //console.log(`${cleanStationName(intermediateStation)} → ${cleanStationName(toStationRaw)} is free walking`)
-        //continue
-      }
-      */
 
       // ── Check if this through fare group is a free Heathrow transfer ──
       const fromStation = cleanStationName(
@@ -1524,29 +1524,26 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       ).toLowerCase()
 
       const isHeathrowFreeGroup = (() => {
-      // ── Free for Piccadilly line inter-terminal transfers ──
-      // ── Also free for Elizabeth line inter-terminal transfers ──
-      // e.g. HEX arrives at T2/3, Elizabeth line to T4 is free
-      const freeLineIds = ['piccadilly', 'elizabeth']
-      const isFreeLineGroup = freeLineIds.some(id => groupLineId.includes(id))
-      if (!isFreeLineGroup) return false
+        const freeLineIds = ['piccadilly', 'elizabeth']
+        const isFreeLineGroup = freeLineIds.some(id => groupLineId.includes(id))
+        if (!isFreeLineGroup) return false
 
-      const heathrowStations = [
-        'heathrow terminal 5',
-        'heathrow terminal 4',
-        'heathrow terminals 2 & 3',
-        'heathrow terminal 2',
-        'heathrow terminal 3',
-        'hatton cross',
-      ]
-      const fromIsFree = heathrowStations.some(s =>
-        fromStation.includes(s) || s.includes(fromStation)
-      )
-      const toIsFree = heathrowStations.some(s =>
-        toStation.includes(s) || s.includes(toStation)
-      )
-      return fromIsFree && toIsFree
-    })()
+        const heathrowStations = [
+          'heathrow terminal 5',
+          'heathrow terminal 4',
+          'heathrow terminals 2 & 3',
+          'heathrow terminal 2',
+          'heathrow terminal 3',
+          'hatton cross',
+        ]
+        const fromIsFree = heathrowStations.some(s =>
+          fromStation.includes(s) || s.includes(fromStation)
+        )
+        const toIsFree = heathrowStations.some(s =>
+          toStation.includes(s) || s.includes(toStation)
+        )
+        return fromIsFree && toIsFree
+      })()
 
       if (isHeathrowFreeGroup) {
         console.log('Free Heathrow intra-terminal transfer — skipping fare')
@@ -1655,6 +1652,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
   console.log('Total calculated fare:', formatFare(totalFare))
   return totalFare
 }
+
 
 // ─────────────────────────────────────────────
 // HELPER — Detect if two journeys are same route
@@ -1863,12 +1861,14 @@ function deduplicateJourneys(journeys) {
 }
 
 
-function getLineColour(lineName, mode) {
+
+
+function getLineColour(lineName, mode, useNeutralBusColour = false) {
   if (!mode && !lineName) return '#6B7280'
-  
-  // If mode is bus — always return bus red
-  // regardless of route number
-  if (mode === 'bus') return '#E8251F'
+
+  if (mode === 'bus') {
+    return useNeutralBusColour ? '#6B7280' : '#E8251F'
+  }
 
   const key = (lineName || mode || '').toLowerCase().trim()
   return LINE_COLOURS[key] || '#6B7280'
@@ -1995,12 +1995,22 @@ const LINE_STOCK_IMAGES = {
     front:  southernElectroFront,
     middle: southernElectroMiddle,
     end:    southernElectroEnd,
+  },
+  'thameslink': {
+    front:  thameslinkFrontImg,
+    middle: thameslinkMiddleImg,
+    end:    thameslinkEndImg,
+  },
+  'west midlands trains': {
+    front:  lnwrFrontImg,
+    middle: lnwrMiddleImg,
+    end:    lnwrEndImg,
   }
 }
 
-// ───────────────────────────────────���─────────
-// HELPER — Get previous stop from leg data
 // ─────────────────────────────────────────────
+// HELPER — Get previous stop from leg data
+// ────────────────────────────────────────────
 function getPreviousStop(leg) {
   const stops = leg.path?.stopPoints || []
   if (stops.length < 2) {
@@ -2011,6 +2021,10 @@ function getPreviousStop(leg) {
   return cleanStationName(secondToLast?.name || '')
 }
 
+function isNationalRailLeg(leg) {
+  return String(leg?.mode?.name || '').toLowerCase() === 'national-rail'
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Find platform tip for a leg
 // ─────────────────────────────────────────────
@@ -2019,6 +2033,19 @@ function findPlatformTip(leg, nextLeg) {
   console.log('platformTipsData:', platformTipsData)
   console.log('tips array:', platformTipsData?.tips)
 
+  if (isNationalRailLeg(leg) && leg?.liveRail?.status === 'matched') {
+    const result = resolveNationalRailPlatformTips({
+      leg,
+      nextLeg,
+      tips: platformTipsData.tips,
+    })
+
+    // `tips[0]` is the highest-specificity safe result. When formation is
+    // unknown, the resolver returns all otherwise relevant variants; the
+    // current UI can use the primary tip until multi-variant presentation is
+    // added.
+    return result.tips[0] || null
+  }
 
   const tips = platformTipsData.tips
   const lineId = (
@@ -2047,7 +2074,17 @@ function findPlatformTip(leg, nextLeg) {
     })()
 
     const alightMatch = tip.alightAt.toLowerCase() === alightAt
-    const prevStopMatch = tip.previousStop.toLowerCase() === previousStop
+    // `previousStop` is optional for generic National Rail tips.
+    // When omitted, the tip is safe from any approach direction.
+    const prevStopMatch = !tip.previousStop || (() => {
+      const tipPreviousStops = Array.isArray(tip.previousStop)
+        ? tip.previousStop
+        : [tip.previousStop]
+
+      return tipPreviousStops.some(stop =>
+        String(stop).toLowerCase() === previousStop
+      )
+    })()
 
       const connectionMatch = (() => {
       const tipConnection = tip.connection?.connectingLine
@@ -2144,12 +2181,18 @@ function PlatformTip({ tip }) {
   // Human readable carriage label for single position
   function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
+
+    const total = Number(pos.totalCarriages)
+    const hasKnownTotal = Number.isFinite(total) && total > 0
     const positionHint = pos.carriage === 1
       ? 'front'
-      : pos.carriage === pos.totalCarriages
+      : hasKnownTotal && pos.carriage === total
       ? 'rear'
       : null
-    return `Carriage ${pos.carriage} of ${pos.totalCarriages}${positionHint ? ` (${positionHint})` : ''}`
+
+    return `Carriage ${pos.carriage}${
+      hasKnownTotal ? ` of ${total}` : ''
+    }${positionHint ? ` (${positionHint})` : ''}`
   }
 
   // Human readable side label
@@ -2271,46 +2314,192 @@ function getBusStopLetterForPoint(point, stops) {
   return getBusStopLetter(matchingStop)
 }
 
-function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, isGeminiDd, isEnviro200Sd, isElectric200Mmc, isSingleDeck, isEnviro400City, isEnviro400Mmc, isNewRoutemaster, showTip = false }) {
+function canonicaliseJourneyLine(leg) {
+  const lineId = String(
+    leg?.routeOptions?.[0]?.lineIdentifier?.id || ''
+  ).trim().toLowerCase()
+  const lineName = String(
+    leg?.routeOptions?.[0]?.name || ''
+  ).trim().toLowerCase()
+
+  const raw = lineId || lineName
+
+  if (raw === 'hammersmith & city' || raw === 'hammersmith-city') {
+    return 'hammersmith-city'
+  }
+
+  return raw
+}
+
+// ─────────────────────────────────────────────
+// COMPONENT — Single journey leg (one train/walk)
+//
+// CHANGE (this version — round 15):
+//
+//   1. FIXED grey connector-line misalignment between the intermediate
+//      "calling points" list and the straight departure→toggle→arrival
+//      line above/below it. The intermediate-stop connector column had
+//      no explicit width, so it auto-sized to its small 8px dot instead
+//      of matching the 12px (`w-3`) width used by every other row —
+//      putting its line at a different x-offset. That column (and the
+//      mobile trailing-arrival-preview column) now also carry an
+//      explicit `w-3` width, so every connector line in the leg centres
+//      at the exact same x-position, top to bottom, with no step/jump
+//      at the calling-points boundary.
+//
+//   2. UNIFIED connector line thickness. Every grey line segment (the
+//      continuous departure→toggle→arrival line, the two short segments
+//      either side of each intermediate stop's dot, and the mobile
+//      trailing-arrival-preview segment) now explicitly uses the same
+//      `w-[3px]` width, replacing the previous `w-0.5` (2px). Mixing an
+//      explicit-width main line with narrower auto-sized side columns
+//      was producing inconsistent sub-pixel rendering between different
+//      legs — a single fixed thickness everywhere removes that
+//      variability and reads as a deliberate, slightly bolder line.
+//
+//   3. The mobile trailing-arrival-preview row (small red dot appended
+//      to the bottom of the expanded calling-points list) is now
+//      NON-BUS ONLY (`!isBus`). For bus legs it duplicated the big
+//      arrival block directly beneath it almost exactly — same station
+//      name AND the same "Bus stop X" line — which read as an obvious
+//      mistake. Tube/rail/tram legs don't repeat a secondary line like
+//      that, so the preview still reads as a helpful "N stops matches
+//      the list" summary there and remains unchanged for those modes.
+//
+// Everything else is unchanged from the previous stable round:
+//   • The stops toggle lives in its own slim, real-flow row between
+//     the departure and arrival blocks (not absolutely positioned),
+//     so it can never overlap adjacent station text — it just pushes
+//     the next row down by its own (small) height. Hidden on mobile
+//     (`hidden sm:flex`) — mobile has its own inline toggle instead.
+//   • Every non-mobile context (full-width card, narrow expanded-view
+//     column) renders the exact same wide pill ("N stops ▼" / "1
+//     stop") — one consistent look everywhere.
+//   • The mobile toggle sits as a sibling (not a descendant) of the
+//     `journey-mobile-route` element, so an external stylesheet rule
+//     that hides that element for open bus legs can never take the
+//     toggle button down with it.
+//   • Darwin live times stay aligned with their station name row,
+//     since the toggle is not a flex sibling competing for space
+//     inside that row.
+//   • The stations column centres its content vertically
+//     (`justify-center`), so any extra height added by the toggle row
+//     (or a taller media panel alongside it) is split evenly above and
+//     below rather than collecting as dead space at the bottom.
+//   • No reserved right-padding hack on station names — they use
+//     `break-words` and wrap at word boundaries only if genuinely
+//     necessary.
+// ─────────────────────────────────────────────
+function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, isGeminiDd, isEnviro200Sd, isElectric200Mmc, isSingleDeck, isEnviro400City, isEnviro400Mmc, isNewRoutemaster, showTip = false }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
   const isBus = leg.mode?.name === 'bus'
+
+  function getJourneyPointDisplayName(point) {
+    const originalName = point?.commonName || point?.name || ''
+
+    // Preserve the exact TfL bus stop name for boarding,
+    // alighting and calling-point displays.
+    if (isBus) {
+      return originalName
+    }
+
+    return cleanStationName(originalName)
+  }
+
   const isTube = ['tube', 'underground'].includes(
     (leg.mode?.name || leg.mode?.id || '').toLowerCase()
   )
 
   const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
   const lineName = rawLineName.replace(/^tramway\s*/i, '').trim() || 'Tram'
-  const direction = leg.routeOptions?.[0]?.directions?.[0] || ''
+
+  const currentLine = canonicaliseJourneyLine(leg)
+
+  const currentLegInterchangeableChoices =
+    isTube &&
+    interchangeableLineChoices.length > 1 &&
+    interchangeableLineChoices.some(choice => choice.line === currentLine)
+      ? interchangeableLineChoices
+      : []
+
+  const direction = cleanTowardsText(
+    leg.routeOptions?.[0]?.directions?.[0] || ''
+  )
   const departureTime = formatTime(leg.departureTime)
   const arrivalTime = formatTime(leg.arrivalTime)
   const duration = leg.duration || 0
-  const departureStation = leg.departurePoint?.commonName || ''
-  const arrivalStation = leg.arrivalPoint?.commonName || ''
+
+  const departureStation = getJourneyPointDisplayName(leg.departurePoint)
+  const arrivalStation = getJourneyPointDisplayName(leg.arrivalPoint)
+
   const departureBusStopLetter = isBus ? getBusStopLetterForPoint(leg.departurePoint, stops) : null
   const arrivalBusStopLetter = isBus ? getBusStopLetterForPoint(leg.arrivalPoint, stops) : null
   const numberOfStops = stops.length
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
 
+  // Narrow (~29%) stations column — only true in the expanded journey view,
+  // when a platform tip / bus image / tram image is being shown alongside it.
+  const showsMediaPanel = showTip && (tip || showBusImage || showTramImage)
+
   const liveService = leg.liveRail?.status === 'matched'
     ? leg.liveRail.service
     : null
   const showDetailedCallingPointLiveTimes = Boolean(showTip)
-  const departureLivePoint = liveService ? {
-    st: liveService.std,
-    et: liveService.etd,
-    isCancelled: liveService.isCancelled,
-  } : null
   const arrivalLivePoint = getLiveCallingPoint(liveService, leg.arrivalPoint)
 
   // `liveRail` is attached asynchronously by liveRail.js for every
   // Darwin-eligible leg. A matched result contains a safely identified
   // Darwin service; an unmatched result deliberately leaves the slot blank.
-  const hasLiveRailContext = Boolean(leg.liveRail)
   const isLiveRailEligible = isDarwinEligibleLeg(leg)
+
+  // ── Shared "stops toggle" control — rendered inline wherever it's used ──
+  // (the slim flow row on desktop/expanded AND the mobile summary line) so
+  // behaviour/labels/styling never drift apart between the layouts. Both
+  // non-mobile contexts (full-width card, narrow expanded-view column) now
+  // use the exact same wide pill — no separate "compact" text-link style.
+  function StopsToggleControl({ variant }) {
+    if (isDirect) {
+      if (variant === 'mobile') {
+        return (
+          <span className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-400 shadow-sm">
+            1 stop
+          </span>
+        )
+      }
+
+      return (
+        <span className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-400 shadow-sm">
+          1 stop
+        </span>
+      )
+    }
+
+    if (variant === 'mobile') {
+      return (
+        <button
+          onClick={() => setShowStops(!showStops)}
+          className="flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-600 shadow-sm hover:text-blue-800 hover:bg-blue-50 transition-colors"
+        >
+          {numberOfStops} stops
+          <span className="text-[9px]">{showStops ? '▲' : '▼'}</span>
+        </button>
+      )
+    }
+
+    return (
+      <button
+        onClick={() => setShowStops(!showStops)}
+        className="flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 shadow-sm hover:text-blue-800 hover:bg-blue-50 transition-colors"
+      >
+        {numberOfStops} stops
+        <span className="text-xs">{showStops ? '▲' : '▼'}</span>
+      </button>
+    )
+  }
 
   // ── Walking leg ──
   if (isWalking) {
@@ -2329,19 +2518,37 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
     )
   }
 
-    // ── Transit leg ──
-    const lineColour = getLineColour(
+  // ── Transit leg ──
+  const isDefaultBusImage =
+    isBus &&
+    isDefaultBusImageLine(leg.routeOptions?.[0]?.lineIdentifier?.id || '')
+
+  const lineColour = getLineColour(
     leg.routeOptions?.[0]?.lineIdentifier?.id || lineName,
-    leg.mode?.name
-    )
+    leg.mode?.name,
+    isDefaultBusImage
+  )
+
   return (
     <div className="journey-leg-card rounded-lg border border-gray-200 overflow-hidden">
 
       {/* Colour bar at top */}
-      <div
-        style={{ backgroundColor: lineColour }}
-        className="h-1.5 w-full"
-      />
+      {currentLegInterchangeableChoices.length > 1 ? (
+        <div className="flex h-1.5 w-full">
+          {currentLegInterchangeableChoices.map(choice => (
+            <div
+              key={choice.line}
+              className="h-full flex-1"
+              style={{ backgroundColor: choice.colour }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          style={{ backgroundColor: lineColour }}
+          className="h-1.5 w-full"
+        />
+      )}
 
       {/* Leg header */}
       <div className="journey-leg-header flex items-center justify-between p-4 bg-white">
@@ -2358,6 +2565,23 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
                 </span>
               ) : null}
             </p>
+            {currentLegInterchangeableChoices.length > 1 && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-gray-500">Also possible:</span>
+
+                {currentLegInterchangeableChoices
+                  .filter(choice => choice.line !== currentLine)
+                  .map(choice => (
+                    <span
+                      key={choice.line}
+                      className="rounded-full px-2 py-0.5 font-semibold text-white"
+                      style={{ backgroundColor: choice.colour }}
+                    >
+                      {choice.label}
+                    </span>
+                  ))}
+              </div>
+            )}
             <p className="text-sm text-gray-500">
               {departureTime && arrivalTime ? (
                 <>{departureTime} → {arrivalTime} · {duration} min{duration !== 1 ? 's' : ''}</>
@@ -2366,23 +2590,6 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
               )}
             </p>
           </div>
-        </div>
-
-        {/* Stops indicator */}
-        <div className="flex shrink-0 flex-col items-end gap-1 text-right text-sm ml-2">
-          {isDirect ? (
-            <span className="text-gray-400 font-medium">
-              1 stop
-            </span>
-          ) : (
-            <button
-              onClick={() => setShowStops(!showStops)}
-              className="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 transition-colors"
-            >
-              {numberOfStops} stops
-              <span className="text-xs">{showStops ? '▲' : '▼'}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -2397,127 +2604,198 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
       />
 
       {/* Two column layout — stations left, tip right */}
-        <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${
-          showTip && (tip || showBusImage || showTramImage)
-            ? 'flex flex-col sm:flex-row'
-            : 'flex'
+      <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${
+        showsMediaPanel
+          ? 'flex flex-col sm:flex-row'
+          : 'flex'
+      }`}>
+
+        {/* LEFT — Departure, intermediate stops, arrival */}
+        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${
+          showsMediaPanel
+            ? showBusImage
+              ? 'w-full sm:w-1/2'
+              : 'w-full sm:w-[29%]'
+            : 'w-full'
         }`}>
 
-          {/* LEFT — Departure, intermediate stops, arrival */}
-          <div className={`journey-leg-stations flex flex-col ${
-            showTip && (tip || showBusImage || showTramImage)
-              ? 'w-full sm:w-1/4'
-              : 'w-full'
-          }`}>
-
-    {/* Departure station */}
-    <div className="journey-station-detail flex items-center gap-3 px-4 py-2 bg-gray-50">
-      <div className="flex flex-col items-center">
-        <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow" />
-        <div className="w-0.5 h-4 bg-gray-300" />
-      </div>
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-  <div className="min-w-0">
-    <p className="font-semibold text-gray-800 text-sm">
-      {cleanStationName(departureStation)}
-    </p>
-    {departureBusStopLetter ? (
-      <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p>
-    ) : null}
-    {showDetailedCallingPointLiveTimes && liveService ? (
-      <RailDepartureLiveTime
-        service={liveService}
-        detailed
-        className="mt-1 justify-start"
-      />
-    ) : null}
-  </div>
-  {!showDetailedCallingPointLiveTimes && liveService ? (
-    <RailDepartureLiveTime service={liveService} />
-  ) : null}
-</div>
-    </div>
-
-    <div className="journey-mobile-route px-3 py-1.5 bg-gray-50 items-center gap-1 min-w-0">
-      <span className="font-semibold text-gray-800 text-sm break-words">
-        {cleanStationName(departureStation)}
-      </span>
-      <span className="text-gray-400 shrink-0" aria-hidden="true">→</span>
-      <span className="font-semibold text-gray-800 text-sm break-words text-right">
-        {cleanStationName(arrivalStation)}
-      </span>
-    </div>
-
-      {/* Expandable intermediate stops */}
-      {!isDirect && showStops && intermediateStops.length > 0 && (
-        <div className="bg-gray-50">
-          {intermediateStops.map((stop, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-1.5">
-              <div className="flex flex-col items-center">
-                <div className="w-0.5 h-2 bg-gray-300" />
-                <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
-                <div className="w-0.5 h-2 bg-gray-300" />
-              </div>
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-  <div className="min-w-0">
-    <p className="text-sm text-gray-500">
-      {cleanStationName(stop.name)}
-    </p>
-    {isBus && getBusStopLetter(stop) ? (
-      <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p>
-    ) : null}
-    {showDetailedCallingPointLiveTimes ? (
-      <RailCallingPointLiveTime
-        point={getLiveCallingPoint(liveService, stop)}
-        detailed
-        className="mt-1 justify-start"
-      />
-    ) : null}
-  </div>
-  {!showDetailedCallingPointLiveTimes ? (
-    <RailCallingPointLiveTime
-      point={getLiveCallingPoint(liveService, stop)}
-    />
-  ) : null}
-</div>
+          {/* Departure station */}
+          <div className="journey-station-detail flex items-stretch gap-3 px-4 py-2 bg-gray-50">
+            <div className="flex w-3 shrink-0 flex-col items-center">
+              <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow shrink-0" />
+              <div className="w-[3px] flex-1 bg-gray-300" />
             </div>
-          ))}
-        </div>
-      )}
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-gray-800 text-sm">
+                  {departureStation}
+                </p>
+                {departureBusStopLetter ? (
+                  <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p>
+                ) : null}
+                {showDetailedCallingPointLiveTimes && liveService ? (
+                  <RailDepartureLiveTime
+                    service={liveService}
+                    detailed
+                    className="mt-1 justify-start"
+                  />
+                ) : null}
+              </div>
+              {!showDetailedCallingPointLiveTimes && liveService ? (
+                <RailDepartureLiveTime service={liveService} />
+              ) : null}
+            </div>
+          </div>
 
-      {/* Arrival station */}
-      <div className="journey-station-detail flex items-center gap-3 px-4 py-2 bg-gray-50">
-        <div className="flex flex-col items-center">
-          <div className="w-0.5 h-4 bg-gray-300" />
-          <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow" />
-        </div>
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-  <div className="min-w-0">
-    <p className="font-semibold text-gray-800 text-sm">
-      {cleanStationName(arrivalStation)}
-    </p>
-    {arrivalBusStopLetter ? (
-      <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p>
-    ) : null}
-    {showDetailedCallingPointLiveTimes ? (
-      <RailCallingPointLiveTime
-        point={arrivalLivePoint}
-        detailed
-        className="mt-1 justify-start"
-      />
-    ) : null}
-  </div>
-  {!showDetailedCallingPointLiveTimes ? (
-    <RailCallingPointLiveTime point={arrivalLivePoint} />
-  ) : null}
-</div>
-      </div>
+          {/* Stops toggle — real flow row between departure and arrival,
+              non-mobile only. Carries the grey connector line straight
+              through it so the departure dot and arrival dot still read
+              as one continuous timeline, with the pill sitting on top
+              at the right. Adds minimal height (py-1) — never a big
+              empty strip. Connector column is forced to the SAME width
+              (w-3) as the departure/arrival dot columns above and below
+              — otherwise this column (which only ever contains the thin
+              line, never a wide dot) auto-shrinks to the line's own
+              width and the line visibly jumps sideways out of line with
+              the dots. */}
+          <div className="hidden sm:flex items-stretch gap-3 px-4 bg-gray-50">
+            <div className="flex w-3 shrink-0 flex-col items-center">
+              <div className="w-[3px] flex-1 bg-gray-300" />
+            </div>
+            <div className="flex flex-1 items-center justify-end py-1">
+              <StopsToggleControl variant="default" />
+            </div>
+          </div>
 
-    </div>
+          {/* Mobile one-line summary — toggle is a SIBLING of the
+              journey-mobile-route element (not a child of it), so an
+              external stylesheet rule that hides that element for open
+              bus legs (journey-bus-leg-open) can never take the toggle
+              button down with it. */}
+          <div className="flex sm:hidden items-center gap-1 min-w-0 bg-gray-50">
+            <div className="journey-mobile-route flex-1 px-3 py-1.5 flex items-center gap-1 min-w-0">
+              <span className="font-semibold text-gray-800 text-sm break-words flex-1 min-w-0">
+                {departureStation}
+              </span>
+              <span className="text-gray-400 shrink-0" aria-hidden="true">→</span>
+              <span className="font-semibold text-gray-800 text-sm break-words text-right flex-1 min-w-0">
+                {arrivalStation}
+              </span>
+            </div>
+            <div className="shrink-0 pr-3">
+              <StopsToggleControl variant="mobile" />
+            </div>
+          </div>
+
+          {/* Expandable intermediate stops */}
+          {!isDirect && showStops && intermediateStops.length > 0 && (
+            <div className="bg-gray-50">
+              {intermediateStops.map((stop, i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-1.5">
+                  <div className="flex w-3 shrink-0 flex-col items-center">
+                    <div className="w-[3px] h-2 bg-gray-300" />
+                    <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
+                    <div className="w-[3px] h-2 bg-gray-300" />
+                  </div>
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-500">
+                        {isBus ? stop.name : cleanStationName(stop.name)}
+                      </p>
+                      {isBus && getBusStopLetter(stop) ? (
+                        <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p>
+                      ) : null}
+                      {showDetailedCallingPointLiveTimes ? (
+                        <RailCallingPointLiveTime
+                          point={getLiveCallingPoint(liveService, stop)}
+                          detailed
+                          className="mt-1 justify-start"
+                        />
+                      ) : null}
+                    </div>
+                    {!showDetailedCallingPointLiveTimes ? (
+                      <RailCallingPointLiveTime
+                        point={getLiveCallingPoint(liveService, stop)}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+
+              {/* Trailing arrival preview — MOBILE ONLY (flex sm:hidden),
+                  and NON-BUS modes only (!isBus). On narrow screens, adds a
+                  final row to the list so it's obvious the "N stops" count
+                  includes where you get off. Small red dot (vs the grey
+                  ones above) to match the big arrival marker's colour.
+                  Hidden from sm upward — the normal/desktop card already
+                  makes this clear via the larger, separate arrival block
+                  right below the list, so this extra preview row would
+                  just be redundant there. Also hidden for bus legs — for
+                  buses the full arrival block right below repeats the
+                  exact same station name AND "Bus stop X" line, which
+                  reads as an obvious duplicate; tube/rail/tram don't
+                  repeat a secondary line like that so the preview reads
+                  as a helpful summary rather than a duplicate there. */}
+              {!isBus && (
+                <div className="flex sm:hidden items-center gap-3 px-4 py-1.5">
+                  <div className="flex w-3 shrink-0 flex-col items-center">
+                    <div className="w-[3px] h-2 bg-gray-300" />
+                    <div className="w-2 h-2 rounded-full bg-red-500 border border-red-600" />
+                  </div>
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-gray-500">
+                        {arrivalStation}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Arrival station */}
+          <div className="journey-station-detail flex items-stretch gap-3 px-4 py-2 bg-gray-50">
+            <div className="flex w-3 shrink-0 flex-col items-center">
+              <div className="w-[3px] flex-1 bg-gray-300" />
+              <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow shrink-0" />
+            </div>
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-gray-800 text-sm">
+                  {arrivalStation}
+                </p>
+
+                {leg.liveRail?.service?.arrival?.platform ? (
+                  <p className="text-xs text-gray-400">
+                    Arrives platform {leg.liveRail.service.arrival.platform}
+                  </p>
+                ) : null}
+
+                {arrivalBusStopLetter ? (
+                  <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p>
+                ) : null}
+                {showDetailedCallingPointLiveTimes ? (
+                  <RailCallingPointLiveTime
+                    point={arrivalLivePoint}
+                    detailed
+                    className="mt-1 justify-start"
+                  />
+                ) : null}
+              </div>
+              {!showDetailedCallingPointLiveTimes ? (
+                <RailCallingPointLiveTime point={arrivalLivePoint} />
+              ) : null}
+            </div>
+          </div>
+
+        </div>
 
         {/* RIGHT — Platform tip or bus image (expanded view only) */}
-        {showTip && (tip || showBusImage || showTramImage) && (
-          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} w-full sm:w-3/4 shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center`}>
+        {showsMediaPanel && (
+          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${
+            showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[71%]'
+          } shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center`}>
             {showBusImage ? (
               <img
                 src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
@@ -2536,22 +2814,43 @@ function JourneyLeg({ leg, tip, showBusImage, showTramImage, isSuperloop, isBake
           </div>
         )}
 
-  </div>
+      </div>
 
-  </div>
+    </div>
   )
 }
+
+
+
+
+
 
 // ─────────────────────────────────────────────
 // COMPONENT — Expanded full screen journey view
 // ─────────────────────────────────────────────
-function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
+function ExpandedJourney({
+  journey,
+  index,
+  onClose,
+  extractedFares = [],
+  onRefreshArrivalPlatforms,
+  arrivalPlatformLoading = false,
+}) {
   const totalDuration = journey.duration
   const departureTime = formatTime(journey.startDateTime)
   const arrivalTime = formatTime(journey.arrivalDateTime)
   const isDirect = journey.legs.filter(l => l.mode?.name !== 'walking').length === 1
   const fareInfo = getFareInfo(journey)
   const pinkReaderStation = findPinkReaderStation(journey, extractedFares)
+
+  useEffect(() => {
+    // Arrival boards are intentionally requested only once the full journey
+    // has been opened; compact cards never make these extra Darwin requests.
+    onRefreshArrivalPlatforms?.(false)
+    // The expanded overlay mounts once per selected journey. Intentionally do
+    // not include the callback in dependencies: it is recreated by App renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="fixed inset-0 bg-gray-100 z-50 overflow-y-auto">
@@ -2578,6 +2877,16 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
+              {onRefreshArrivalPlatforms ? (
+                <button
+                  type="button"
+                  onClick={() => onRefreshArrivalPlatforms(true)}
+                  disabled={arrivalPlatformLoading}
+                  className="rounded-lg bg-blue-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-400 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {arrivalPlatformLoading ? 'Checking platforms…' : 'Refresh rail platforms'}
+                </button>
+              ) : null}
               <p className="font-bold text-3xl">{totalDuration}</p>
               <p className="text-blue-100 text-sm">mins</p>
             </div>
@@ -2633,6 +2942,18 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
               )}
             </div>
 
+
+
+
+            {journey.coordinateBusWalkProbe && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-medium text-sky-800">
+                {journey.coordinateBusWalkProbeWarning || 'Debug: itinerary returned by experimental coordinate search.'}
+              </div>
+            )}
+
+
+
+
             {/* Pink reader reminder */}
             {pinkReaderStation && (
               <div className="flex items-start gap-2 bg-pink-50 rounded-xl px-4 py-3 border border-pink-100">
@@ -2655,16 +2976,23 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
                 const isBusLeg = leg.mode?.name === 'bus'
                 const isTramLeg = leg.mode?.name === 'tram'
                 const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
-                const isSuperloopLeg = isBusLeg && lineId.toUpperCase().startsWith('SL')
-                const isBakerloopLeg = isBusLeg && lineId.trim().toUpperCase() === 'BL1'
-                const isStreetdeckLeg = isBusLeg && STREETDECK_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isGeminiDdLeg = isBusLeg && GEMINI_DD_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isEnviro200SdLeg = isBusLeg && ENVIRO200_SD_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isElectric200MmcLeg = isBusLeg && ELECTRIC200_MMC_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isSingleDeckLeg = isBusLeg && SINGLEDECK_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isEnviro400CityLeg = isBusLeg && ENVIRO400_CITY_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isEnviro400MmcLeg = isBusLeg && ENVIRO400_MMC_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
-                const isNewRoutemasterLeg = isBusLeg && NEW_ROUTEMASTER_BUS_NUMBERS.includes(lineId.trim().toUpperCase())
+                
+                const busAppearance = isBusLeg
+                ? getBusAppearanceFlags(lineId)
+                : {
+                    isSuperloop: false,
+                    isBakerloop: false,
+                    isStreetdeck: false,
+                    isGeminiDd: false,
+                    isEnviro200Sd: false,
+                    isElectric200Mmc: false,
+                    isSingleDeck: false,
+                    isEnviro400City: false,
+                    isEnviro400Mmc: false,
+                    isNewRoutemaster: false,
+                    isDefaultBusImage: false,
+                  }
+
                 const tip = leg.mode?.name !== 'walking' && !isBusLeg
                   ? findPlatformTip(leg, nextLeg)
                   : null
@@ -2674,18 +3002,19 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
                     key={i}
                     leg={leg}
                     tip={tip}
+                    interchangeableLineChoices={journey.interchangeableLineChoices || []}
                     showBusImage={isBusLeg}
                     showTramImage={isTramLeg}
-                    isSuperloop={isSuperloopLeg}
-                    isBakerloop={isBakerloopLeg}
-                    isStreetdeck={isStreetdeckLeg}
-                    isGeminiDd={isGeminiDdLeg}
-                    isEnviro200Sd={isEnviro200SdLeg}
-                    isElectric200Mmc={isElectric200MmcLeg}
-                    isSingleDeck={isSingleDeckLeg}
-                    isEnviro400City={isEnviro400CityLeg}
-                    isEnviro400Mmc={isEnviro400MmcLeg}
-                    isNewRoutemaster={isNewRoutemasterLeg}
+                    isSuperloop={busAppearance.isSuperloop}
+                    isBakerloop={busAppearance.isBakerloop}
+                    isStreetdeck={busAppearance.isStreetdeck}
+                    isGeminiDd={busAppearance.isGeminiDd}
+                    isEnviro200Sd={busAppearance.isEnviro200Sd}
+                    isElectric200Mmc={busAppearance.isElectric200Mmc}
+                    isSingleDeck={busAppearance.isSingleDeck}
+                    isEnviro400City={busAppearance.isEnviro400City}
+                    isEnviro400Mmc={busAppearance.isEnviro400Mmc}
+                    isNewRoutemaster={busAppearance.isNewRoutemaster}
                     showTip={true}
                   />
                 )
@@ -2714,6 +3043,76 @@ function ExpandedJourney({ journey, index, onClose, extractedFares = [] }) {
   )
 }
 
+function getUniqueLaterDepartures(journeys) {
+  if (!Array.isArray(journeys) || journeys.length <= 1) return []
+
+  const representative = journeys[0]
+  const representativeDeparture = representative?.startDateTime || null
+  const seenDepartures = new Set()
+
+  return journeys.slice(1).filter(journey => {
+    const departure = journey?.startDateTime || ''
+
+    // Never show the representative journey again.
+    if (!departure || departure === representativeDeparture) {
+      return false
+    }
+
+    // Only show one entry for each exact departure time.
+    // This removes duplicate 12:30 / 12:30 entries.
+    if (seenDepartures.has(departure)) {
+      return false
+    }
+
+    seenDepartures.add(departure)
+    return true
+  })
+}
+
+function getInterchangeableChoicesForDeparture(journey, fallbackChoices = []) {
+  const choices = journey?.interchangeableLineChoices?.length > 1
+    ? journey.interchangeableLineChoices
+    : fallbackChoices
+
+  if (!Array.isArray(choices) || choices.length <= 1) return null
+
+  const currentLine = (journey.legs || [])
+    .map(leg => canonicaliseJourneyLine(leg))
+    .find(line => choices.some(choice => choice.line === line))
+
+  return currentLine
+    ? { choices, currentLine }
+    : null
+}
+
+function getInterchangeableLineForJourney(journey, fallbackChoices = []) {
+  const choices = journey?.interchangeableLineChoices?.length > 1
+    ? journey.interchangeableLineChoices
+    : fallbackChoices
+
+  if (!Array.isArray(choices) || choices.length <= 1) {
+    return {
+      choices: [],
+      currentLine: null,
+      currentChoice: null,
+    }
+  }
+
+  const currentLine = (journey?.legs || [])
+    .map(leg => canonicaliseJourneyLine(leg))
+    .find(line => choices.some(choice => choice.line === line))
+
+  const currentChoice = choices.find(
+    choice => choice.line === currentLine
+  ) || null
+
+  return {
+    choices,
+    currentLine,
+    currentChoice,
+  }
+}
+
 // ─────────────────────────────────────────────
 // COMPONENT — Grouped journey card
 // ─────────────────────────────────────────────
@@ -2727,6 +3126,11 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
   const changes = transitLegs.length - 1
   const fareInfo = getFareInfo(first)
   const pinkReaderStation = findPinkReaderStation(first, extractedFares)
+  const representativeInterchangeableChoices =
+  first.interchangeableLineChoices || []
+  const [showSuppressedCoordinateJourneys, setShowSuppressedCoordinateJourneys] = useState(false)
+  const laterDepartures = getUniqueLaterDepartures(journeys)
+  const representativeChoices = first.interchangeableLineChoices || []
 
   return (
     <div className="bg-white rounded-xl shadow-md overflow-hidden">
@@ -2771,7 +3175,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
 
 
       {/* Fare section */}
-      <div className="border-t border-gray-100 px-4 py-3 bg-gray-50 flex items-center justify-between">
+      <div className="border-t border-gray-100 px-4 pt-3 pb-2 bg-gray-50 flex items-center justify-between">
         <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
           💳 {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
         </span>
@@ -2803,6 +3207,42 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
         )}
       </div>
 
+
+      {first.coordinateBusWalkProbe && (
+        <div className="mx-4 mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-800">
+          {first.coordinateBusWalkProbeWarning || 'Debug: itinerary returned by experimental coordinate search.'}
+        </div>
+      )}
+
+      {first.coordinateBusWalkProbe &&
+  first.coordinateBusWalkProbeSuppressedCount > 0 && (
+  <div className="mx-4 mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
+    <button
+      type="button"
+      onClick={() => setShowSuppressedCoordinateJourneys(value => !value)}
+      className="text-left text-xs font-semibold text-blue-700 hover:text-blue-900"
+    >
+      {showSuppressedCoordinateJourneys ? 'Hide' : 'Show'} suppressed one-stop bus itineraries
+      {' '}({first.coordinateBusWalkProbeSuppressedCount})
+    </button>
+
+    {showSuppressedCoordinateJourneys && (
+      <div className="mt-2 flex flex-col gap-2 border-t border-blue-100 pt-2">
+        {first.coordinateBusWalkProbeSuppressedJourneys.map((summary, index) => (
+          <p
+            key={index}
+            className="text-xs leading-relaxed text-blue-800"
+          >
+            {formatSuppressedJourneySummary(summary)}
+          </p>
+        ))}
+      </div>
+    )}
+  </div>
+)}
+
+
+
       {/* Pink reader reminder */}
       {pinkReaderStation && (
         <div className="mx-4 mt-3 flex items-start gap-2 bg-pink-50 rounded-lg px-3 py-2 border border-pink-100">
@@ -2814,42 +3254,64 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       )}
 
       {/* Journey legs */}
-      <div className="journey-group-legs p-4 flex flex-col gap-3">
+      <div className="journey-group-legs px-4 pb-4 pt-2 flex flex-col gap-3">
         {first.legs.map((leg, i) => (
-          <JourneyLeg key={i} leg={leg} />
+          <JourneyLeg key={i} leg={leg} interchangeableLineChoices={first.interchangeableLineChoices || []}/>
         ))}
       </div>
 
       {/* Later departures on same route */}
-      {journeys.length > 1 && (
+      {laterDepartures.length > 0 && (
         <div className="border-t border-gray-100 px-4 py-3 bg-gray-50">
           <p className="text-xs text-gray-400 font-medium mb-2 uppercase tracking-wide">
             Later departures on this route
           </p>
+
           <div className="flex flex-wrap gap-2">
-            {journeys.map((j, i) => {
+            {laterDepartures.map((j, i) => {
               const thisFare = getFareInfo(j)
               const isCheaper =
                 fareInfo &&
                 thisFare &&
                 thisFare.rawCost < fareInfo.rawCost
 
+              const interchangeable = getInterchangeableLineForJourney(
+                j,
+                representativeInterchangeableChoices
+              )
+
+              const isInterchangeable =
+                interchangeable.choices.length > 1 &&
+                interchangeable.currentChoice
+
               return (
                 <button
-                  key={i}
+                  key={`${j.startDateTime || 'departure'}-${i}`}
                   onClick={() => onSelect(j, groupIndex)}
-                  className={`text-sm font-medium px-3 py-1 rounded-full border transition-colors ${
+                  className={`w-fit whitespace-nowrap text-sm font-medium px-3 py-1 rounded-full border transition-colors ${
                     isCheaper
                       ? 'bg-green-50 hover:bg-green-100 text-green-700 border-green-200'
                       : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-100'
                   }`}
                 >
-                  {formatTime(j.startDateTime)}
-                  {isCheaper && thisFare && (
+                  <span>{formatTime(j.startDateTime)}</span>
+
+                  {isInterchangeable ? (
+                    <span
+                      className="ml-1.5 inline-block h-2.5 w-2.5 rounded-full border border-white align-[-1px] shadow-sm"
+                      style={{
+                        backgroundColor: interchangeable.currentChoice.colour,
+                      }}
+                      title={interchangeable.currentChoice.label}
+                      aria-label={interchangeable.currentChoice.label}
+                    />
+                  ) : null}
+
+                  {isCheaper && thisFare ? (
                     <span className="ml-1 text-xs">
                       · {thisFare.cost}
                     </span>
-                  )}
+                  ) : null}
                 </button>
               )
             })}
@@ -3527,6 +3989,170 @@ function isHeathrowInterTerminalLeg(leg) {
   return fromIsHeathrow && toIsHeathrow
 }
 
+
+
+
+function coordinateString(coords) {
+  if (!Array.isArray(coords) || coords.length < 2) return null
+
+  const lat = Number(coords[0])
+  const lon = Number(coords[1])
+
+  return Number.isFinite(lat) && Number.isFinite(lon)
+    ? `${lat},${lon}`
+    : null
+}
+
+function isCoordinateInput(value) {
+  return /^-?\\d+\\.?\\d*,-?\\d+\\.?\\d*$/.test(String(value || '').trim())
+}
+
+async function resolveSearchEndpointCoordinate(value) {
+  if (!value) return null
+
+  if (isCoordinateInput(value)) {
+    return String(value)
+      .split(',')
+      .map(Number)
+  }
+
+  return getStopPointCoordinates(value)
+}
+
+function getTransitPointKey(point) {
+  const naptan = String(
+    point?.naptanId || point?.id || ''
+  ).trim()
+
+  if (naptan && !naptan.startsWith('HUB')) {
+    return naptan.toLowerCase()
+  }
+
+  return String(
+    point?.commonName || point?.name || ''
+  )
+    .toLowerCase()
+    .replace(/ underground station$/i, '')
+    .replace(/ rail station$/i, '')
+    .replace(/ dlr station$/i, '')
+    .replace(/ overground station$/i, '')
+    .replace(/ elizabeth line station$/i, '')
+    .trim()
+}
+
+function getTransitSkeletonSignature(journey) {
+  return (journey?.legs || [])
+    .filter(leg => leg.mode?.name !== 'walking')
+    .map(leg => {
+      const route = String(
+        leg.routeOptions?.[0]?.lineIdentifier?.id ||
+        leg.routeOptions?.[0]?.name ||
+        leg.mode?.name ||
+        ''
+      ).trim().toLowerCase()
+
+      return [
+        String(leg.mode?.name || leg.mode?.id || '').toLowerCase(),
+        route,
+        getTransitPointKey(leg.departurePoint),
+        getTransitPointKey(leg.arrivalPoint),
+        leg.departureTime || '',
+        leg.arrivalTime || '',
+      ].join('~')
+    })
+    .join('|')
+}
+
+function mergeCoordinateProbeJourneys(originalJourneys, probeJourneys) {
+  const originalSignatures = new Set(
+    originalJourneys.map(getTransitSkeletonSignature)
+  )
+  const seenProbeSignatures = new Set()
+  const retained = []
+
+  probeJourneys.forEach(journey => {
+    const signature = getTransitSkeletonSignature(journey)
+
+    if (originalSignatures.has(signature)) {
+      console.info(
+        '[CoordinateBusProbe] Suppressed transit-duplicate probe:',
+        journey.coordinateBusWalkProbeWarning || signature
+      )
+      return
+    }
+
+    if (seenProbeSignatures.has(signature)) {
+      console.info(
+        '[CoordinateBusProbe] Suppressed duplicate probe result:',
+        journey.coordinateBusWalkProbeWarning || signature
+      )
+      return
+    }
+
+    seenProbeSignatures.add(signature)
+    retained.push(journey)
+  })
+
+  return [...originalJourneys, ...retained]
+}
+
+function getJourneyEdgeShortBusTargets(journey) {
+  return getEdgeBusCoordinateProbeTargets(journey)
+}
+
+function getSuppressedJourneySummary(journey) {
+  const targets = getJourneyEdgeShortBusTargets(journey)
+
+  return {
+    duration: journey?.duration ?? null,
+    departureTime: journey?.startDateTime || null,
+    arrivalTime: journey?.arrivalDateTime || null,
+    route: (journey?.legs || [])
+      .filter(leg => leg.mode?.name !== 'walking')
+      .map(leg => ({
+        mode: leg.mode?.name || leg.mode?.id || '',
+        line:
+          leg.routeOptions?.[0]?.lineIdentifier?.id ||
+          leg.routeOptions?.[0]?.name ||
+          '',
+        from: leg.departurePoint?.commonName || leg.departurePoint?.name || '',
+        to: leg.arrivalPoint?.commonName || leg.arrivalPoint?.name || '',
+      })),
+    shortBusTargets: targets.map(target => ({
+      side: target.side,
+      line: target.line,
+      busFrom: target.busFrom,
+      busTo: target.busTo,
+      distance: Number.isFinite(target.distance)
+        ? Math.round(target.distance)
+        : null,
+    })),
+  }
+}
+
+function formatSuppressedJourneySummary(summary) {
+  const time = [
+    summary.departureTime ? formatTime(summary.departureTime) : null,
+    summary.arrivalTime ? formatTime(summary.arrivalTime) : null,
+  ].filter(Boolean).join(' → ')
+
+  const route = summary.route
+    .map(leg => `${leg.line || leg.mode}: ${cleanStationName(leg.from)} → ${cleanStationName(leg.to)}`)
+    .join(' · ')
+
+  const reason = summary.shortBusTargets
+    .map(target =>
+      `${target.side}-edge ${target.line || '(unknown line)'} ` +
+      `${target.busFrom} → ${target.busTo}` +
+      `${target.distance != null ? ` (${target.distance}m)` : ''}`
+    )
+    .join('; ')
+
+  return [time, `${summary.duration ?? '?'} mins`, route, `Suppressed because: ${reason}`]
+    .filter(Boolean)
+    .join(' — ')
+}
+
 /// MAIN APP
 function App() {
   const [journeys, setJourneys] = useState([])
@@ -3548,7 +4174,7 @@ function App() {
   const [journeyMapState, setJourneyMapState] = useState(null)
   const [lastSearchContext, setLastSearchContext] = useState(null)
   const [pinkRouteResults, setPinkRouteResults] = useState({})
-  
+  const [arrivalPlatformLoading, setArrivalPlatformLoading] = useState(false)
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -3568,6 +4194,175 @@ function App() {
       )
       .join('|')
   }
+
+   async function addCoordinateProbeJourneys(journeys, from, to, timeOptions) {
+  if (!Array.isArray(journeys) || journeys.length === 0) {
+    return {
+      journeys: Array.isArray(journeys) ? journeys : [],
+      suppressedJourneys: [],
+      probeCount: 0,
+    }
+  }
+
+  const originalJourneys = journeys
+  const probes = originalJourneys.flatMap(journey =>
+    getEdgeBusCoordinateProbeTargets(journey).map(target => ({
+      journey,
+      side: target.side,
+      line: target.line,
+      busFrom: target.busFrom,
+      busTo: target.busTo,
+      distance: target.distance,
+    }))
+  )
+
+  if (probes.length === 0) {
+    console.info('[CoordinateBusProbe] No eligible edge one-stop bus found')
+    return {
+      journeys: originalJourneys,
+      suppressedJourneys: [],
+      probeCount: 0,
+    }
+  }
+
+  const uniqueSides = [...new Set(probes.map(probe => probe.side))]
+  const probeJourneys = []
+
+  for (const side of uniqueSides) {
+    const endpointValue = side === 'last' ? to : from
+    const endpointCoords = await resolveSearchEndpointCoordinate(endpointValue)
+    const endpointCoordinate = coordinateString(endpointCoords)
+
+    if (!endpointCoordinate) {
+      console.warn(
+        `[CoordinateBusProbe] Could not resolve ${side} search endpoint to coordinates`,
+        endpointValue
+      )
+      continue
+    }
+
+    const probeFrom = side === 'first' ? endpointCoordinate : from
+    const probeTo = side === 'last' ? endpointCoordinate : to
+
+    console.info('[CoordinateBusProbe] Running coordinate search:', {
+      side,
+      from: probeFrom,
+      to: probeTo,
+    })
+
+    try {
+      const result = await planJourney(probeFrom, probeTo, timeOptions)
+      const returned = Array.isArray(result?.journeys)
+        ? result.journeys
+        : []
+      const source = probes.find(probe => probe.side === side)
+
+      returned.forEach(journey => {
+        const coordinateProbeJourney = {
+          ...journey,
+          coordinateBusWalkProbe: true,
+          coordinateBusWalkProbeSide: side,
+          coordinateBusWalkProbeWarning:
+            `Debug: Experimental coordinate search used for ${side}-edge ` +
+            `one-stop bus ${source?.line || '(unknown line)'} ` +
+            `near ${source?.busTo || source?.busFrom || 'the station'}.`,
+          coordinateBusWalkProbeDebug: {
+            side,
+            probeFrom,
+            probeTo,
+            originalBusLine: source?.line || null,
+            originalBusFrom: source?.busFrom || null,
+            originalBusTo: source?.busTo || null,
+            originalBusDistanceMetres: Number.isFinite(source?.distance)
+              ? Math.round(source.distance)
+              : null,
+          },
+        }
+
+        console.warn(
+          '[CoordinateBusProbe] Candidate coordinate itinerary returned:',
+          coordinateProbeJourney.coordinateBusWalkProbeWarning
+        )
+
+        probeJourneys.push(coordinateProbeJourney)
+      })
+    } catch (error) {
+      console.warn('[CoordinateBusProbe] Coordinate search failed:', error)
+    }
+  }
+
+  // Only suppress originals when at least one coordinate-search itinerary
+  // was actually returned. This leaves the normal results untouched if the
+  // experimental search fails.
+  if (probeJourneys.length === 0) {
+    console.info('[CoordinateBusProbe] No coordinate itinerary returned; originals retained')
+    return {
+      journeys: originalJourneys,
+      suppressedJourneys: [],
+      probeCount: 0,
+    }
+  }
+
+  const suppressedJourneys = originalJourneys.filter(journey =>
+    getJourneyEdgeShortBusTargets(journey).length > 0
+  )
+
+  const retainedOriginals = originalJourneys.filter(journey =>
+    !getJourneyEdgeShortBusTargets(journey).length
+  )
+
+  const originalSignatures = new Set(
+    retainedOriginals.map(getTransitSkeletonSignature)
+  )
+  const seenProbeSignatures = new Set()
+
+  const retainedProbes = probeJourneys.filter(journey => {
+    const signature = getTransitSkeletonSignature(journey)
+
+    if (originalSignatures.has(signature)) {
+      console.info(
+        '[CoordinateBusProbe] Suppressed transit-duplicate probe:',
+        journey.coordinateBusWalkProbeWarning || signature
+      )
+      return false
+    }
+
+    if (seenProbeSignatures.has(signature)) {
+      console.info(
+        '[CoordinateBusProbe] Suppressed duplicate probe result:',
+        journey.coordinateBusWalkProbeWarning || signature
+      )
+      return false
+    }
+
+    seenProbeSignatures.add(signature)
+    return true
+  })
+
+  const suppressedSummaries = suppressedJourneys.map(getSuppressedJourneySummary)
+
+  const annotatedProbes = retainedProbes.map(journey => ({
+    ...journey,
+    coordinateBusWalkProbeSuppressedJourneys: suppressedSummaries,
+    coordinateBusWalkProbeSuppressedCount: suppressedSummaries.length,
+  }))
+
+  const merged = [...retainedOriginals, ...annotatedProbes]
+
+  console.info(
+    `[CoordinateBusProbe] ${originalJourneys.length} original journey(s); ` +
+    `${suppressedJourneys.length} short-edge journey(s) hidden; ` +
+    `${annotatedProbes.length} coordinate itinerary(ies) retained`
+  )
+
+  return {
+    journeys: merged,
+    suppressedJourneys,
+    probeCount: annotatedProbes.length,
+  }
+}
+
+    
 
   async function handleSearch(from, to, timeOptions) {
     setLoading(true)
@@ -3613,7 +4408,29 @@ function App() {
         }
       }
 
-      // Step 3 — find fastest duration
+      // Step 3 — add coordinate probe journeys for edge one-stop buses
+      const originalJourneyCount = allJourneys.length
+
+      const coordinateProbeResult = await addCoordinateProbeJourneys(
+        allJourneys,
+        from,
+        to,
+        timeOptions
+      )
+
+      allJourneys = coordinateProbeResult.journeys
+
+      const coordinateProbeJourneys = allJourneys.filter(
+        journey => journey.coordinateBusWalkProbe
+      )
+
+      console.info(
+        `[CoordinateBusProbe] ${originalJourneyCount} original journey(s); ` +
+        `${coordinateProbeResult.suppressedJourneys.length} short-edge journey(s) hidden; ` +
+        `${coordinateProbeJourneys.length} coordinate itinerary(ies) retained`
+      )
+
+      // existing step 3(now step 3b) — find fastest duration
       const fastestDuration = Math.min(...allJourneys.map(j => j.duration))
 
       // Step 4 — get all fares from fares API
@@ -3842,6 +4659,29 @@ function App() {
       const journeysWithFares = await Promise.all(
         fastestJourneys.map(async journey => {
 
+          const hasDefaultBusImageLeg = journey.legs.some(leg => {
+            if (leg.mode?.name !== 'bus') return false
+            const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+            return isDefaultBusImageLine(lineId)
+          })
+
+          if (hasDefaultBusImageLeg) {
+            return {
+              ...journey,
+              fare: {
+                ...journey.fare,
+                totalCost: null,
+                crossedOutFare: null,
+                tflFare: null,
+                faresMatch: false,
+                fares: journey.fare?.fares || [],
+                calculated: false,
+                validatorStation: null,
+                suppressedAsUnknown: true,
+              }
+            }
+          }
+
           const { fromId, toId, fromMode: journeyFromMode, toMode: journeyToMode } =
             resolveJourneyFareNaptans(journey, from, to)
 
@@ -3863,8 +4703,11 @@ function App() {
               journeyExtractedFares = allExtractedFares
             }
           }
-
-          const calculatedFare = await calculateJourneyFare(journey, journeyExtractedFares)
+          
+          const calculatedFare = await calculateJourneyFare(
+            journey,
+            journeyExtractedFares
+          )
           const tflFare = journey.fare?.totalCost || null
 
           if (calculatedFare !== null && calculatedFare !== undefined) {
@@ -3977,23 +4820,27 @@ function App() {
       )
 
       const grouped = groupJourneys(journeysWithFares)
+      const groupedWithInterchangeableLines = mergeInterchangeableLineGroups(grouped)
 
       console.log('journeysWithFares count:', journeysWithFares.length)
-      console.log('grouped count:', grouped.length)
-      console.log('grouped structure:', grouped.map(g => ({
+      console.log('grouped count:', groupedWithInterchangeableLines.length)
+      console.log('grouped structure:', groupedWithInterchangeableLines.map(g => ({
         groupSize: g.length,
-        route: g[0].legs.map(l => `${l.mode?.name}-${l.arrivalPoint?.commonName}`).join('|')
+        route: g[0].legs
+          .map(l => `${l.mode?.name}-${l.arrivalPoint?.commonName}`)
+          .join('|'),
+        interchangeableLines: g[0].interchangeableLineChoices || [],
       })))
 
-      setJourneys(grouped)
+      setJourneys(groupedWithInterchangeableLines)
 
-      void enrichJourneyGroupsWithLiveRail(grouped)
-      .then(result => {
-        setJourneys(result.groups)
-      })
-      .catch(error => {
-        console.warn('Live rail enrichment failed:', error)
-      })
+      void enrichJourneyGroupsWithLiveRail(groupedWithInterchangeableLines)
+        .then(result => {
+          setJourneys(result.groups)
+        })
+        .catch(error => {
+          console.warn('Live rail enrichment failed:', error)
+        })
 
       // ── Collapse map when results arrive ──
       setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
@@ -4058,7 +4905,7 @@ function App() {
         })
 
       // Step 8 — find cheapest displayed fare across all grouped journeys
-      const groupedFares = grouped.map(group => {
+      const groupedFares = groupedWithInterchangeableLines.map(group => {
         const first = group[0]
         const fareInfo = getFareInfo(first)
         return {
@@ -4099,7 +4946,7 @@ function App() {
         }, cheapestGroups[0])
 
         if (fastestCheapestGroup) {
-          const groupIdx = grouped.indexOf(fastestCheapestGroup.group)
+          const groupIdx = groupedWithInterchangeableLines.indexOf(fastestCheapestGroup.group)
           setCheapestGroupIndex(groupIdx)
           console.log(
             'Cheapest group found:',
@@ -4129,6 +4976,27 @@ function App() {
       console.error(err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function refreshExpandedArrivalPlatforms(forceRefresh = false) {
+    if (!selectedJourney?.journey || arrivalPlatformLoading) return
+
+    setArrivalPlatformLoading(true)
+    try {
+      const result = await enrichJourneyWithArrivalPlatforms(
+        selectedJourney.journey,
+        { forceRefresh }
+      )
+
+      setSelectedJourney(current => current
+        ? { ...current, journey: result.journey }
+        : current
+      )
+    } catch (error) {
+      console.warn('Arrival-platform enrichment failed:', error)
+    } finally {
+      setArrivalPlatformLoading(false)
     }
   }
 
@@ -4201,6 +5069,8 @@ function App() {
           index={selectedJourney.index}
           onClose={() => setSelectedJourney(null)}
           extractedFares={extractedFares}
+          onRefreshArrivalPlatforms={refreshExpandedArrivalPlatforms}
+          arrivalPlatformLoading={arrivalPlatformLoading}
         />
       )}
 
@@ -4346,6 +5216,7 @@ function App() {
                     fromCoords={journeyMapState.fromCoords}
                     toCoords={journeyMapState.toCoords}
                     onMapClick={journeyMapState.onMapClick}
+                    onMarkerDrag={journeyMapState.onMarkerDrag}
                     onSetMode={journeyMapState.onSetMode}
                     selectingMode={journeyMapState.selectingMode}
                     hideControls

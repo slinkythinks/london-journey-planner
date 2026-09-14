@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Lightbulb, Search, X } from 'lucide-react'
 import { searchStations } from '../api/tfl'
-import platformTipsData from '../data/platformTips.json'
 
 // ── HELPER — Clean up station names (same as PlatformTipsResults.jsx) ──
 function cleanStationName(name) {
@@ -44,12 +43,404 @@ function cleanStationName(name) {
   return cleaned.trim()
 }
 
+// ── PLATFORM TIPS STATION MERGE WHITELIST ──
+// This is intentionally scoped ONLY to the Platform Tips feature.
+// Only add fully-reviewed station merges here.
+const PLATFORM_TIPS_STATION_ALIASES = {
+  blackfriars: {
+    displayName: 'Blackfriars',
+    aliases: ['blackfriars', 'london blackfriars'],
+  },
+  'cannon street': {
+    displayName: 'Cannon Street',
+    aliases: ['cannon street', 'london cannon street'],
+  },
+  victoria: {
+    displayName: 'Victoria',
+    aliases: ['victoria', 'london victoria'],
+  },
+  paddington: {
+    displayName: 'Paddington',
+    aliases: ['paddington', 'london paddington'],
+  },
+  euston: {
+    displayName: 'Euston',
+    aliases: ['euston', 'london euston'],
+  },
+  'liverpool street': {
+    displayName: 'Liverpool Street',
+    aliases: ['liverpool street', 'london liverpool street'],
+  },
+  waterloo: {
+    displayName: 'Waterloo',
+    aliases: ['waterloo', 'london waterloo'],
+  },
+  'gatwick airport': {
+    displayName: 'Gatwick Airport',
+    aliases: ['gatwick airport', 'london gatwick airport'],
+  },
+  'charing cross': {
+    displayName: 'Charing Cross',
+    aliases: ['charing cross', 'london charing cross'],
+  },
+  'waterloo east': {
+    displayName: 'Waterloo East',
+    aliases: ['waterloo east', 'london waterloo east'],
+  },
+  marylebone: {
+    displayName: 'Marylebone',
+    aliases: ['marylebone', 'london marylebone'],
+  },
+  'southend airport': {
+    displayName: 'Southend Airport',
+    aliases: ['southend airport', 'london southend airport'],
+  },
+  'stansted airport': {
+    displayName: 'Stansted Airport',
+    aliases: ['stansted airport', 'london stansted airport'],
+  },
+
+}
+
+function normalisePlatformTipsStationName(name) {
+  return cleanStationName(name).toLowerCase().trim()
+}
+
+function getCanonicalPlatformTipsStationKey(name) {
+  const cleaned = normalisePlatformTipsStationName(name)
+
+  for (const [canonicalKey, config] of Object.entries(PLATFORM_TIPS_STATION_ALIASES)) {
+    if (config.aliases.some(alias => alias === cleaned)) {
+      return canonicalKey
+    }
+  }
+
+  return cleaned
+}
+
+function getPlatformTipsDisplayName(name) {
+  const canonicalKey = getCanonicalPlatformTipsStationKey(name)
+  return PLATFORM_TIPS_STATION_ALIASES[canonicalKey]?.displayName || cleanStationName(name)
+}
+
+function getPlatformTipsSearchAliases(name) {
+  const canonicalKey = getCanonicalPlatformTipsStationKey(name)
+  const whitelistAliases = PLATFORM_TIPS_STATION_ALIASES[canonicalKey]?.aliases || []
+
+  return Array.from(new Set([
+    normalisePlatformTipsStationName(name),
+    ...whitelistAliases,
+  ]))
+}
+
+function isKingsCrossHubPlatformTipsGroup(station) {
+  const rawId = String(station?.id || '').trim().toUpperCase()
+  const cleaned = normalisePlatformTipsStationName(station?.name || '')
+
+  return (
+    rawId === 'HUBKGX' ||
+    cleaned === "king's cross & st pancras international" ||
+    cleaned === 'kings cross & st pancras international'
+  )
+}
+
+function isKingsCrossTubePlatformTipsGroup(station) {
+  const cleaned = normalisePlatformTipsStationName(station?.name || '')
+  const modes = station?.modes || []
+  const hasTubeLikeMode = modes.some(mode =>
+    ['tube', 'dlr', 'overground', 'elizabeth-line'].includes(String(mode || '').toLowerCase())
+  )
+
+  if (!hasTubeLikeMode) return false
+
+  return (
+    cleaned.includes("king's cross st. pancras") ||
+    cleaned.includes("king's cross st pancras") ||
+    cleaned.includes('kings cross st pancras') ||
+    cleaned.includes("king's cross & st pancras intl") ||
+    cleaned.includes('kings cross & st pancras intl')
+  )
+}
+
+function isKingsCrossNationalRailPlatformTipsGroup(station) {
+  const cleaned = normalisePlatformTipsStationName(station?.name || '')
+  const modes = station?.modes || []
+  const hasNationalRail = modes.some(mode =>
+    ['national-rail', 'international-rail'].includes(String(mode || '').toLowerCase())
+  )
+
+  if (!hasNationalRail) return false
+
+  return (
+    cleaned === "king's cross" ||
+    cleaned === 'kings cross' ||
+    cleaned === "london king's cross" ||
+    cleaned === 'london kings cross'
+  )
+}
+
+function isStPancrasNationalRailPlatformTipsGroup(station) {
+  const cleaned = normalisePlatformTipsStationName(station?.name || '')
+  const modes = station?.modes || []
+  const hasNationalRail = modes.some(mode =>
+    ['national-rail', 'international-rail'].includes(String(mode || '').toLowerCase())
+  )
+
+  if (!hasNationalRail) return false
+
+  return (
+    cleaned === 'st pancras international' ||
+    cleaned === 'london st pancras international' ||
+    cleaned === 'st pancras'
+  )
+}
+
+function createKingsCrossPlatformTipsSyntheticOptions(station) {
+  const baseModes = Array.isArray(station?.modes) ? station.modes : []
+
+  return [
+    {
+      ...station,
+      name: "King's Cross St Pancras (Underground)",
+      platformTipsCanonicalName: "king's cross st. pancras",
+      platformTipsSelectionType: 'kings-cross-st-pancras-underground',
+      platformTipsSearchAliases: [
+        "king's cross st pancras",
+        "king's cross st. pancras",
+        'kings cross st pancras',
+        "king's cross underground",
+        'kings cross underground',
+        'st pancras underground',
+        "king's cross & st pancras international",
+        'kings cross & st pancras international',
+      ],
+      modes: ['tube', 'dlr', 'overground', 'elizabeth-line'],
+    },
+    {
+      ...station,
+      name: "King's Cross",
+      platformTipsCanonicalName: "king's cross",
+      platformTipsSelectionType: 'kings-cross-national-rail',
+      platformTipsSearchAliases: [
+        "king's cross",
+        'kings cross',
+        "london king's cross",
+        'london kings cross',
+        "king's cross & st pancras international",
+        'kings cross & st pancras international',
+      ],
+      modes: ['national-rail', 'bus'],
+    },
+    {
+      ...station,
+      name: 'St Pancras International',
+      platformTipsCanonicalName: 'st pancras international',
+      platformTipsSelectionType: 'st-pancras-international',
+      platformTipsSearchAliases: [
+        'st pancras international',
+        'london st pancras international',
+        'st pancras',
+        "king's cross & st pancras international",
+        'kings cross & st pancras international',
+      ],
+      modes: ['national-rail', 'international-rail'],
+    },
+  ].map(option => ({
+    ...option,
+    platformTipsSourceStations: [{
+      originalName: station?.name || '',
+      cleanedName: cleanStationName(station?.name || ''),
+      normalisedName: normalisePlatformTipsStationName(station?.name || ''),
+      id: station?.id || null,
+      modes: baseModes,
+      matchedSpecialGroup: option.platformTipsSelectionType,
+    }],
+  }))
+}
+
+function getSpecialPlatformTipsMergeMeta(station) {
+  if (isKingsCrossTubePlatformTipsGroup(station)) {
+    return {
+      mergeKey: 'kings-cross-st-pancras-underground',
+      displayName: "King's Cross St Pancras (Underground)",
+      searchAliases: [
+        "king's cross st pancras",
+        "king's cross st. pancras",
+        'kings cross st pancras',
+        "king's cross underground",
+        'kings cross underground',
+        'st pancras underground',
+      ],
+      platformTipsSelectionType: 'kings-cross-st-pancras-underground',
+      platformTipsCanonicalName: "king's cross st. pancras",
+    }
+  }
+
+  if (isKingsCrossNationalRailPlatformTipsGroup(station)) {
+    return {
+      mergeKey: 'kings-cross-national-rail',
+      displayName: "King's Cross",
+      searchAliases: [
+        "king's cross",
+        'kings cross',
+        "london king's cross",
+        'london kings cross',
+      ],
+      platformTipsSelectionType: 'kings-cross-national-rail',
+      platformTipsCanonicalName: "king's cross",
+    }
+  }
+
+  if (isStPancrasNationalRailPlatformTipsGroup(station)) {
+    return {
+      mergeKey: 'st-pancras-international',
+      displayName: 'St Pancras International',
+      searchAliases: [
+        'st pancras international',
+        'london st pancras international',
+        'st pancras',
+      ],
+      platformTipsSelectionType: 'st-pancras-international',
+      platformTipsCanonicalName: 'st pancras international',
+    }
+  }
+
+  return null
+}
+
+function buildMergedPlatformTipsSearchResults(stations, query) {
+  const expandedStations = stations.flatMap(station => {
+    if (isKingsCrossHubPlatformTipsGroup(station)) {
+      return createKingsCrossPlatformTipsSyntheticOptions(station)
+    }
+    return [station]
+  })
+
+  const grouped = new Map()
+
+  expandedStations.forEach(station => {
+    const selectionTypeKey = station.platformTipsSelectionType || null
+
+    if (selectionTypeKey) {
+      const specialKey = `selection:${selectionTypeKey}`
+      const existing = grouped.get(specialKey)
+
+      if (existing) {
+        grouped.set(specialKey, {
+          ...existing,
+          platformTipsSearchAliases: Array.from(new Set([
+            ...(existing.platformTipsSearchAliases || []),
+            ...(station.platformTipsSearchAliases || []),
+          ])),
+          platformTipsSourceStations: [
+            ...(existing.platformTipsSourceStations || []),
+            ...(station.platformTipsSourceStations || []),
+          ],
+        })
+        return
+      }
+
+      grouped.set(specialKey, station)
+      return
+    }
+
+    const specialMeta = getSpecialPlatformTipsMergeMeta(station)
+
+    if (specialMeta) {
+      const existing = grouped.get(specialMeta.mergeKey)
+      const mergedAliases = Array.from(new Set([
+        ...(existing?.platformTipsSearchAliases || []),
+        ...specialMeta.searchAliases,
+        normalisePlatformTipsStationName(station.name),
+      ]))
+
+      const mergedSources = [
+        ...(existing?.platformTipsSourceStations || []),
+        {
+          originalName: station.name,
+          cleanedName: cleanStationName(station.name),
+          normalisedName: normalisePlatformTipsStationName(station.name),
+          id: station.id || null,
+          modes: station.modes || [],
+          matchedSpecialGroup: specialMeta.platformTipsSelectionType,
+        },
+      ]
+
+      grouped.set(specialMeta.mergeKey, {
+        ...(existing || station),
+        ...station,
+        name: specialMeta.displayName,
+        platformTipsCanonicalName: specialMeta.platformTipsCanonicalName,
+        platformTipsSearchAliases: mergedAliases,
+        platformTipsSelectionType: specialMeta.platformTipsSelectionType,
+        platformTipsSourceStations: mergedSources,
+      })
+      return
+    }
+
+    const canonicalKey = getCanonicalPlatformTipsStationKey(station.name)
+    const displayName = getPlatformTipsDisplayName(station.name)
+    const aliases = getPlatformTipsSearchAliases(station.name)
+
+    if (!grouped.has(canonicalKey)) {
+      grouped.set(canonicalKey, {
+        ...station,
+        name: displayName,
+        platformTipsCanonicalName: canonicalKey,
+        platformTipsSearchAliases: aliases,
+        platformTipsSourceStations: [{
+          originalName: station.name,
+          cleanedName: cleanStationName(station.name),
+          normalisedName: normalisePlatformTipsStationName(station.name),
+          id: station.id || null,
+          modes: station.modes || [],
+          matchedSpecialGroup: null,
+        }],
+      })
+      return
+    }
+
+    const existing = grouped.get(canonicalKey)
+    grouped.set(canonicalKey, {
+      ...existing,
+      platformTipsSearchAliases: Array.from(new Set([
+        ...(existing.platformTipsSearchAliases || []),
+        ...aliases,
+      ])),
+      platformTipsSourceStations: [
+        ...(existing.platformTipsSourceStations || []),
+        {
+          originalName: station.name,
+          cleanedName: cleanStationName(station.name),
+          normalisedName: normalisePlatformTipsStationName(station.name),
+          id: station.id || null,
+          modes: station.modes || [],
+          matchedSpecialGroup: null,
+        },
+      ],
+    })
+  })
+
+  const queryLower = String(query || '').toLowerCase().trim()
+
+  return Array.from(grouped.values()).filter(station => {
+    if (!queryLower) return true
+
+    const displayName = normalisePlatformTipsStationName(station.name)
+    const aliases = station.platformTipsSearchAliases || []
+
+    return (
+      displayName.includes(queryLower) ||
+      aliases.some(alias => alias.includes(queryLower))
+    )
+  })
+}
+
 function PlatformTipsSearch({ onSelection }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [selectedStation, setSelectedStation] = useState(null)
 
-  // ── Search for stations ──
   const handleStationSearch = async (query) => {
     setSearchQuery(query)
     setSelectedStation(null)
@@ -64,20 +455,21 @@ function PlatformTipsSearch({ onSelection }) {
       const transitStations = results.filter(s =>
         !s.isAddress &&
         s.modes?.some(m =>
-          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail'].includes(m)
+          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail'].includes(m)
         )
       )
-      setSearchResults(transitStations)
+
+      const mergedResults = buildMergedPlatformTipsSearchResults(transitStations, query)
+      setSearchResults(mergedResults)
     } catch (err) {
       console.error('Station search failed:', err)
       setSearchResults([])
     }
   }
 
-  // ── Select a station from dropdown ──
   const handleSelectStation = (station) => {
     setSelectedStation(station)
-    setSearchQuery(cleanStationName(station.name))
+    setSearchQuery(station.name)
     setSearchResults([])
   }
 
@@ -87,7 +479,6 @@ function PlatformTipsSearch({ onSelection }) {
     setSelectedStation(null)
   }
 
-  // ── Submit — show platform tips ──
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!selectedStation) {
@@ -101,16 +492,12 @@ function PlatformTipsSearch({ onSelection }) {
 
   return (
     <div className="bg-white rounded-xl shadow-md overflow-visible">
-
-      {/* Header */}
       <div className="bg-purple-600 text-white px-4 py-3 rounded-t-xl">
         <p className="font-bold text-lg flex items-center gap-2"><Lightbulb size={20} aria-hidden="true" />Platform Tips</p>
         <p className="text-purple-100 text-sm">Find the best carriage position</p>
       </div>
 
       <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
-
-        {/* Search input */}
         <div className="relative z-50">
           <input
             type="text"
@@ -134,26 +521,24 @@ function PlatformTipsSearch({ onSelection }) {
             <ul className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 z-50 max-h-48 overflow-y-auto">
               {searchResults.map((station, i) => (
                 <li
-                  key={i}
+                  key={`${station.platformTipsSelectionType || station.platformTipsCanonicalName || station.name}-${i}`}
                   onClick={() => handleSelectStation(station)}
                   className="p-2.5 hover:bg-purple-50 cursor-pointer border-b border-gray-100 last:border-0 text-sm text-gray-800"
                 >
-                  {cleanStationName(station.name)}
+                  {station.name}
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        {/* Submit button — only shown once a station is selected */}
-         <button
+        <button
           type="submit"
           className="bg-purple-600 text-white font-bold py-2.5 text-sm rounded-lg hover:bg-purple-700 transition-colors"
         >
           <Search size={17} className="inline mr-1.5 -mt-0.5" aria-hidden="true" />
           Show Platform Tips
         </button>
-
       </form>
     </div>
   )

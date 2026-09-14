@@ -9,18 +9,170 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
 
-function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMode, hideControls = false }) {
+function MapSelector({
+  fromCoords,
+  toCoords,
+  onMapClick,
+  onMarkerDrag,
+  selectingMode,
+  onSetMode,
+  hideControls = false,
+}) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const fromMarkerRef = useRef(null)
   const toMarkerRef = useRef(null)
   const selectionLineRef = useRef(null)
+  const directionArrowRef = useRef(null)
+
+  function updateDirectionArrow(fromPoint, toPoint) {
+  if (!mapInstanceRef.current) return
+
+  const [fromLat, fromLng] = fromPoint
+  const [toLat, toLng] = toPoint
+
+  // Put the arrow just beyond the midpoint, towards "To".
+  const arrowPosition = [
+    fromLat + (toLat - fromLat) * 0.55,
+    fromLng + (toLng - fromLng) * 0.55,
+  ]
+
+  // Bearing clockwise from north.
+  const bearing = Math.atan2(
+    toLng - fromLng,
+    toLat - fromLat
+  ) * (180 / Math.PI)
+
+  // The SVG arrow points right by default.
+  // Subtract 90° so 0° bearing points north.
+  const rotation = bearing - 90
+
+  const arrowHtml = `
+    <div
+      style="
+        width:30px;
+        height:30px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        transform:rotate(${rotation}deg);
+        transform-origin:center;
+        pointer-events:none;
+        filter:drop-shadow(0 1px 1px rgba(0,0,0,0.3));
+      "
+      aria-hidden="true"
+    >
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 30 30"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <!-- Simple shaft -->
+        <path
+          d="M4 15 H23"
+          fill="none"
+          stroke="white"
+          stroke-width="5"
+          stroke-linecap="round"
+        />
+
+        <!-- White-backed open arrowhead -->
+        <path
+          d="M16 8 L24 15 L16 22"
+          fill="none"
+          stroke="white"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Blue arrow -->
+        <path
+          d="M4 15 H23"
+          fill="none"
+          stroke="#2563eb"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+
+        <path
+          d="M16 8 L24 15 L16 22"
+          fill="none"
+          stroke="#2563eb"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+  `
+
+  const icon = L.divIcon({
+    className: '',
+    html: arrowHtml,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  })
+
+  if (!directionArrowRef.current) {
+    directionArrowRef.current = L.marker(arrowPosition, {
+      icon,
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 500,
+    }).addTo(mapInstanceRef.current)
+  } else {
+    directionArrowRef.current.setLatLng(arrowPosition)
+    directionArrowRef.current.setIcon(icon)
+  }
+}
+
+  function updateLineAndArrow(fromPoint, toPoint) {
+    if (!mapInstanceRef.current) return
+
+    if (!selectionLineRef.current) {
+      selectionLineRef.current = L.polyline([fromPoint, toPoint], {
+        color: '#2563eb',
+        weight: 3,
+        opacity: 0.8,
+        dashArray: '8 6',
+      }).addTo(mapInstanceRef.current)
+    } else {
+      selectionLineRef.current.setLatLngs([fromPoint, toPoint])
+    }
+
+    updateDirectionArrow(fromPoint, toPoint)
+  }
+
+  function updateLineDuringDrag(type, latlng) {
+    const draggedPoint = [latlng.lat, latlng.lng]
+
+    if (type === 'from' && toMarkerRef.current) {
+      const toPosition = toMarkerRef.current.getLatLng()
+
+      updateLineAndArrow(
+        draggedPoint,
+        [toPosition.lat, toPosition.lng]
+      )
+    }
+
+    if (type === 'to' && fromMarkerRef.current) {
+      const fromPosition = fromMarkerRef.current.getLatLng()
+
+      updateLineAndArrow(
+        [fromPosition.lat, fromPosition.lng],
+        draggedPoint
+      )
+    }
+  }
 
   // ── Keep both callback refs in sync with latest props ──
   // Leaflet's click handler is registered once on mount and would
   // otherwise capture stale closures
   const selectingModeRef = useRef(selectingMode)
   const onMapClickRef = useRef(onMapClick)
+  const onMarkerDragRef = useRef(onMarkerDrag)
 
   useEffect(() => {
     selectingModeRef.current = selectingMode
@@ -29,6 +181,10 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
   useEffect(() => {
     onMapClickRef.current = onMapClick
   }, [onMapClick])
+
+  useEffect(() => {
+    onMarkerDragRef.current = onMarkerDrag
+  }, [onMarkerDrag])
 
   useEffect(() => {
     if (mapInstanceRef.current) return
@@ -46,6 +202,16 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
 
     // ── Cleanup — remove map when component unmounts ──
     return () => {
+      if (directionArrowRef.current) {
+        directionArrowRef.current.remove()
+        directionArrowRef.current = null
+      }
+
+      if (selectionLineRef.current) {
+        selectionLineRef.current.remove()
+        selectionLineRef.current = null
+      }
+
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove()
         mapInstanceRef.current = null
@@ -59,13 +225,45 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
     if (fromMarkerRef.current) fromMarkerRef.current.remove()
     if (fromCoords) {
       fromMarkerRef.current = L.marker(fromCoords, {
+        draggable: true,
+        autoPan: true,
         icon: L.divIcon({
           className: '',
-          html: '<div style="background:#22c55e;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.3)"></div>',
+          html: `
+            <div
+              style="
+                background:#22c55e;
+                width:14px;
+                height:14px;
+                border-radius:50%;
+                border:2px solid white;
+                box-shadow:0 1px 3px rgba(0,0,0,0.3);
+                cursor:grab;
+              "
+              aria-label="Draggable From marker"
+            ></div>
+          `,
           iconSize: [14, 14],
           iconAnchor: [7, 7],
-        })
-      }).addTo(mapInstanceRef.current).bindPopup('From')
+        }),
+      })
+        .addTo(mapInstanceRef.current)
+        .bindPopup('From — drag to move')
+
+      fromMarkerRef.current.on('drag', event => {
+        const position = event.target.getLatLng()
+        updateLineDuringDrag('from', position)
+      })
+
+      fromMarkerRef.current.on('dragend', event => {
+        const position = event.target.getLatLng()
+
+        onMarkerDragRef.current?.(
+          position.lat,
+          position.lng,
+          'from'
+        )
+      })
     }
   }, [fromCoords])
 
@@ -75,28 +273,64 @@ function MapSelector({ fromCoords, toCoords, onMapClick, selectingMode, onSetMod
     if (toMarkerRef.current) toMarkerRef.current.remove()
     if (toCoords) {
       toMarkerRef.current = L.marker(toCoords, {
+        draggable: true,
+        autoPan: true,
         icon: L.divIcon({
           className: '',
-          html: '<div style="background:#ef4444;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.3)"></div>',
+          html: `
+            <div
+              style="
+                background:#ef4444;
+                width:14px;
+                height:14px;
+                border-radius:50%;
+                border:2px solid white;
+                box-shadow:0 1px 3px rgba(0,0,0,0.3);
+                cursor:grab;
+              "
+              aria-label="Draggable To marker"
+            ></div>
+          `,
           iconSize: [14, 14],
           iconAnchor: [7, 7],
-        })
-      }).addTo(mapInstanceRef.current).bindPopup('To')
+        }),
+      })
+        .addTo(mapInstanceRef.current)
+        .bindPopup('To — drag to move')
+      
+      toMarkerRef.current.on('drag', event => {
+        const position = event.target.getLatLng()
+        updateLineDuringDrag('to', position)
+      })
+
+      toMarkerRef.current.on('dragend', event => {
+        const position = event.target.getLatLng()
+
+        onMarkerDragRef.current?.(
+          position.lat,
+          position.lng,
+          'to'
+        )
+      })
     }
   }, [toCoords])
 
   // Draw a direct connection once both map points have been selected.
   useEffect(() => {
     if (!mapInstanceRef.current) return
-    if (selectionLineRef.current) selectionLineRef.current.remove()
+
+    if (selectionLineRef.current) {
+      selectionLineRef.current.remove()
+      selectionLineRef.current = null
+    }
+
+    if (directionArrowRef.current) {
+      directionArrowRef.current.remove()
+      directionArrowRef.current = null
+    }
 
     if (fromCoords && toCoords) {
-      selectionLineRef.current = L.polyline([fromCoords, toCoords], {
-        color: '#2563eb',
-        weight: 3,
-        opacity: 0.8,
-        dashArray: '8 6',
-      }).addTo(mapInstanceRef.current)
+      updateLineAndArrow(fromCoords, toCoords)
     }
   }, [fromCoords, toCoords])
 

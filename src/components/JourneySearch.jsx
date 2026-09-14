@@ -145,6 +145,7 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
         toCoords,
         selectingMode,
         onMapClick: handleMapClick,
+        onMarkerDrag: handleMarkerDrag,
         onSetMode: handleSetMode,
       })
     }
@@ -255,6 +256,21 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
       setToCoords([lat, lng])
     }
   }
+
+  async function handleMarkerDrag(lat, lng, mode) {
+  const result = await reverseGeocode(lat, lng)
+  const locationId = result.naptanId || result.id
+
+  if (mode === 'from') {
+    setFrom(result.name)
+    setFromId(locationId)
+    setFromCoords([lat, lng])
+  } else {
+    setTo(result.name)
+    setToId(locationId)
+    setToCoords([lat, lng])
+  }
+}
 
   function handleSetMode(mode) {
     setSelectingMode(mode)

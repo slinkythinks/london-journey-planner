@@ -250,6 +250,7 @@
       "previousStop": "London Bridge",
       "alightAt": "Bank",
       "connection": {
+        "type": "interchange",
         "connectingLine": ["central"]
       },
       "position": 
@@ -292,7 +293,7 @@
         "carriage": 1,
         "door": 1,
         "totalCarriages": 6,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Front of train — for exit"
     },
@@ -309,7 +310,7 @@
         "carriage": 3,
         "door": 3,
         "totalCarriages": 6,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Middle or rear of train for cross-platform interchange for northbound Victoria line. If traveling southbound on Victoria line to Brixton, use the passageway at the very front of the train."
     },
@@ -1563,7 +1564,7 @@
       "id": "shep-eb",
       "line": "central",
       "previousStop": "White City",
-      "alightAt": "Shepherd's Bush",
+      "alightAt": "Shepherd's Bush (Central)",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -1580,7 +1581,7 @@
       "id": "shep-wb",
       "line": "central",
       "previousStop": "Holland Park",
-      "alightAt": "Shepherd's Bush",
+      "alightAt": "Shepherd's Bush (Central)",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -3649,6 +3650,31 @@
       "reason": "Cross-platform connection to all eastbound District line trains."
     },
 
+    
+
+
+
+    {
+      "id": "sk-pic-wbany",
+      "line": "piccadilly",
+      "previousStop": "Knightsbridge",
+      "alightAt": "South Kensington",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Follow signs for interchange or street exit."
+    },
+
+
+
+
 
     {
       "id": "hpc-eb1",
@@ -4096,11 +4122,39 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
     {
-      "id": "southernlbgnwd-arr-nb",
+      "id": "southernlbgnwd-conn-nb",
       "line": "southern",
-      "previousStop": "Norwood Junction",
       "alightAt": "London Bridge",
+      "allowWithoutArrivalPlatform": true,
+      "platforms": ["10", "11", "12", "13", "14", "15"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["national-rail", "northern", "jubilee"]
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Carriage 4 for stairs down to main concourse for any interchange or all exits."
+    },
+    {
+      "id": "southernlbgnwd-exit-nb",
+      "line": "southern",
+      "alightAt": "London Bridge",
+      "allowWithoutArrivalPlatform": true,
+      "platforms": ["10", "11", "12", "13", "14", "15"],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4108,11 +4162,185 @@
       "position": {
         "carriage": 1,
         "door": 1,
-        "totalCarriages": 5,
         "side": null
       },
-      "reason": "Very back of train - go up stairs for any interchange or exit"
+      "reason": "Very front of train for street exit."
+    },
+
+
+
+
+
+    {
+      "id": "southernvic-anyarrival-nb",
+      "line": "southern",
+      "alightAt": "London Victoria",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+
+
+
+    {
+    "id": "southern-clj-p14-nb",
+    "line": "southern",
+    "alightAt": "Clapham Junction",
+    "platforms": ["14"],
+    "trainImageHint": "middle",
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": [
+        {
+          "label": "For interchange subway (fastest way to all other platforms) or street exit.",
+          "formation": [4, 5],
+          "carriage": 2,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For interchange subway (fastest way to all other platforms) or street exit.",
+          "formation": [8, 10],
+          "carriage": 4,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For interchange bridge, street exit or toilets.",
+          "formation": [4, 5],
+          "carriage": 4,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For interchange bridge, street exit or toilets.",
+          "formation": [8, 10],
+          "carriage": 7,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ]
+    },
+
+
+
+
+
+
+
+
+
+
+    {
+      "id": "southern-suo-p1",
+      "line": "southern",
+      "alightAt": "Sutton (London)",
+      "platforms": ["1"],
+      "trainImageHint": "middle",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "side": "left"
+      },
+      "reason": "Carriage 4 for stairs up to street exit or Platforms 2-4. Lift available from Carriage 5 Door 2."
+    },
+    {
+      "id": "thameslink-suo-p1",
+      "line": "thameslink",
+      "alightAt": "Sutton (London)",
+      "platforms": ["1"],
+      "trainImageHint": "middle",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Carriage 4 for stairs up to street exit or Platforms 2-4. Lift available from Carriage 5 Door 2."
+    },
+
+    {
+    "id": "southern-suo-p2",
+    "line": "southern",
+    "alightAt": "Sutton (London)",
+    "platforms": ["2"],
+    "trainImageHint": "middle",
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": [
+        {
+          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+          "formation": [4, 5],
+          "carriage": 4,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+          "formation": [8],
+          "carriage": 6,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+          "formation": [10],
+          "carriage": 9,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ]
+    },
+    {
+    "id": "thameslink-suo-p2",
+    "line": "thameslink",
+    "alightAt": "Sutton (London)",
+    "platforms": ["2"],
+    "trainImageHint": "middle",
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 6,
+          "door": 2,
+          "totalCarriages": 8,
+          "side": "left",
+          "trainImageHint": "middle"
+    },
+    "reason": "For stairs up to main concourse or Platforms 1 and 4."
     }
+
+    
+    
 
 
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
+import { isDefaultBusImageLine } from '../utils/busAppearance'
 
 // ── Reuse the same line colours from App.jsx ──
 const LINE_COLOURS = {
@@ -27,12 +28,17 @@ const LINE_COLOURS = {
   'overground':        '#EE7C0E',
   'tram':              '#84B817',
   'bus':               '#E8251F',
-  'walking':           '#9CA3AF',
+  'walking':           '#4B5563',
 }
 
 function getColour(leg) {
   if (leg.mode?.name === 'walking') return '#9CA3AF'
-  if (leg.mode?.name === 'bus') return '#E8251F'
+
+  if (leg.mode?.name === 'bus') {
+    const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+    return isDefaultBusImageLine(lineId) ? '#6B7280' : '#E8251F'
+  }
+
   const lineId = (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase()
   const modeName = (leg.mode?.name || '').toLowerCase()
   return LINE_COLOURS[lineId] || LINE_COLOURS[modeName] || '#6B7280'

@@ -2,7 +2,6 @@ import { useState, useMemo, useEffect } from 'react'
 import platformTipsData from '../data/platformTips.json'
 import { LINE_COLOURS } from '../data/lineColours'
 
-// ── HELPER — Clean up station names (same as App.jsx) ──
 function cleanStationName(name) {
   if (!name) return ''
 
@@ -43,30 +42,114 @@ function cleanStationName(name) {
   return cleaned.trim()
 }
 
-// ── HELPER — Normalise station name for tips lookup ──
-// Collapses variants of the same physical location to one name
-function normaliseStationName(name) {
-  const cleaned = cleanStationName(name).toLowerCase()
-  if (cleaned.includes('hammersmith')) return 'hammersmith'
+const PLATFORM_TIPS_STATION_ALIASES = {
+  blackfriars: {
+    displayName: 'Blackfriars',
+    aliases: ['blackfriars', 'london blackfriars'],
+  },
+  'cannon street': {
+    displayName: 'Cannon Street',
+    aliases: ['cannon street', 'london cannon street'],
+  },
+  victoria: {
+    displayName: 'Victoria',
+    aliases: ['victoria', 'london victoria'],
+  },
+  paddington: {
+    displayName: 'Paddington',
+    aliases: ['paddington', 'london paddington'],
+  },
+  euston: {
+    displayName: 'Euston',
+    aliases: ['euston', 'london euston'],
+  },
+  'liverpool street': {
+    displayName: 'Liverpool Street',
+    aliases: ['liverpool street', 'london liverpool street'],
+  },
+  waterloo: {
+    displayName: 'Waterloo',
+    aliases: ['waterloo', 'london waterloo'],
+  },
+  'gatwick airport': {
+    displayName: 'Gatwick Airport',
+    aliases: ['gatwick airport', 'london gatwick airport'],
+  },
+  'charing cross': {
+    displayName: 'Charing Cross',
+    aliases: ['charing cross', 'london charing cross'],
+  },
+  'waterloo east': {
+    displayName: 'Waterloo East',
+    aliases: ['waterloo east', 'london waterloo east'],
+  },
+  marylebone: {
+    displayName: 'Marylebone',
+    aliases: ['marylebone', 'london marylebone'],
+  },
+  'southend airport': {
+    displayName: 'Southend Airport',
+    aliases: ['southend airport', 'london southend airport'],
+  },
+  'stansted airport': {
+    displayName: 'Stansted Airport',
+    aliases: ['stansted airport', 'london stansted airport'],
+  },
+}
+
+function normalisePlatformTipsStationName(name) {
+  const cleaned = cleanStationName(name).toLowerCase().trim()
+
+  for (const [canonicalKey, config] of Object.entries(PLATFORM_TIPS_STATION_ALIASES)) {
+    if (config.aliases.some(alias => alias === cleaned)) {
+      return canonicalKey
+    }
+  }
+
   return cleaned
 }
 
-// ── Stations where separate single-line tips should be merged into
-// a combined line group button, because they share the same platform
-// and have identical positioning regardless of which line you arrive on.
-// Key is normalised station name, value is an array of line sets to merge.
-// Each entry in the array is a set of lineIds that should appear together.
-const MERGED_LINE_GROUPS = {
-  'high street kensington': [
-    ['district', 'circle'],  // northbound platform shared
-  ],
-  // Add future stations here, e.g.:
-  // 'some other station': [
-  //   ['circle', 'district'],
-  // ],
+function matchesSelectedPlatformTipsStation(tipStationName, selectedStation) {
+  const selectedType = selectedStation?.platformTipsSelectionType
+  const cleanedTip = normalisePlatformTipsStationName(tipStationName)
+
+  if (selectedType === 'kings-cross-st-pancras-underground') {
+    return (
+      cleanedTip === "king's cross st. pancras" ||
+      cleanedTip === "king's cross st pancras" ||
+      cleanedTip === 'kings cross st pancras'
+    )
+  }
+
+  if (selectedType === 'kings-cross-national-rail') {
+    return (
+      cleanedTip === "king's cross" ||
+      cleanedTip === 'kings cross' ||
+      cleanedTip === "london king's cross" ||
+      cleanedTip === 'london kings cross'
+    )
+  }
+
+  if (selectedType === 'st-pancras-international') {
+    return (
+      cleanedTip === 'st pancras international' ||
+      cleanedTip === 'london st pancras international' ||
+      cleanedTip === 'st pancras'
+    )
+  }
+
+  const normalisedSelectedStation = selectedStation?.platformTipsCanonicalName ||
+    normalisePlatformTipsStationName(selectedStation?.name || '')
+
+  return cleanedTip === normalisedSelectedStation
 }
 
-// ── Import all train images ──
+const MERGED_LINE_GROUPS = {
+  'high street kensington': [
+    ['district', 'circle'],
+  ],
+}
+
 import frontImg from '../assets/1995_stock_front.png'
 import middleImg from '../assets/1995_stock_middle.png'
 import endImg from '../assets/1995_stock_end.png'
@@ -109,111 +192,38 @@ import bakerlooFrontImg from '../assets/bakerloo_start.png'
 import bakerlooMiddleImg from '../assets/bakerloo_middle.png'
 import bakerlooEndImg from '../assets/bakerloo_end.png'
 
-// ── LINE STOCK IMAGES ──
+import thameslinkFrontImg from '../assets/700_front.png'
+import thameslinkMiddleImg from '../assets/700_middle.png'
+import thameslinkEndImg from '../assets/700_end.png'
+import lnwrFrontImg from '../assets/350_front.png'
+import lnwrMiddleImg from '../assets/350_middle.png'
+import lnwrEndImg from '../assets/350_back.png'
+
 const LINE_STOCK_IMAGES = {
-  'northern': {
-    front:  frontImg,
-    middle: middleImg,
-    end:    endImg,
-  },
-  'jubilee': {
-    front:  frontImg,
-    middle: middleImg,
-    end:    endImg,
-  },
-  'victoria': {
-    front:  victoriaFrontImg,
-    middle: victoriaMiddleImg,
-    end:    victoriaEndImg,
-  },
-  'elizabeth': {
-    front:  elizabethFrontImg,
-    middle: elizabethMiddleImg,
-    end:    elizabethEndImg,
-  },
-  'central': {
-    front:  centralFrontImg,
-    middle: centralMiddleImg,
-    end:    centralEndImg,
-  },
-  'circle': {
-    front:  sStockFrontImg,
-    middle: sStockMiddleImg,
-    end:    sStockEndImg,
-  },
-  'district': {
-    front:  sStockFrontImg,
-    middle: sStockMiddleImg,
-    end:    sStockEndImg,
-  },
-  'metropolitan': {
-    front:  sStockFrontImg,
-    middle: sStockMiddleImg,
-    end:    sStockEndImg,
-  },
-  'hammersmith-city': {
-    front:  sStockFrontImg,
-    middle: sStockMiddleImg,
-    end:    sStockEndImg,
-  },
-  'mildmay': {
-    front:  oldOverFrontImg,
-    middle: oldOverMiddleImg,
-    end:    oldOverEndImg,
-  },
-  'windrush': {
-    front:  oldOverFrontImg,
-    middle: oldOverMiddleImg,
-    end:    oldOverEndImg,
-  },
-  'lioness': {
-    front:  newOverFrontImg,
-    middle: newOverMiddleImg,
-    end:    newOverEndImg,
-  },
-  'suffragette': {
-    front:  newOverFrontImg,
-    middle: newOverMiddleImg,
-    end:    newOverEndImg,
-  },
-  'liberty': {
-    front:  newOverFrontImg,
-    middle: newOverMiddleImg,
-    end:    newOverEndImg,
-  },
-  'weaver': {
-    front:  newOverFrontImg,
-    middle: newOverMiddleImg,
-    end:    newOverEndImg,
-  },
-  'dlr': {
-    front:  dlrImg,
-    middle: dlrImg,
-    end:    dlrImg,
-  },
-  'piccadilly': {
-    front:  piccFrontImg,
-    middle: piccMiddleImg,
-    end:    piccEndImg,
-  },
-  'waterloo-city': {
-    front:  centralFrontImg,
-    middle: centralMiddleImg,    
-    end:    centralEndImg,
-  },
-  'bakerloo': {
-    front:  bakerlooFrontImg,
-    middle: bakerlooMiddleImg,    
-    end:    bakerlooEndImg,
-  },
-  'southern': {
-    front:  southernElectroFront,
-    middle: southernElectroMiddle,
-    end:    southernElectroEnd,
-  }
+  northern: { front: frontImg, middle: middleImg, end: endImg },
+  jubilee: { front: frontImg, middle: middleImg, end: endImg },
+  victoria: { front: victoriaFrontImg, middle: victoriaMiddleImg, end: victoriaEndImg },
+  elizabeth: { front: elizabethFrontImg, middle: elizabethMiddleImg, end: elizabethEndImg },
+  central: { front: centralFrontImg, middle: centralMiddleImg, end: centralEndImg },
+  circle: { front: sStockFrontImg, middle: sStockMiddleImg, end: sStockEndImg },
+  district: { front: sStockFrontImg, middle: sStockMiddleImg, end: sStockEndImg },
+  metropolitan: { front: sStockFrontImg, middle: sStockMiddleImg, end: sStockEndImg },
+  'hammersmith-city': { front: sStockFrontImg, middle: sStockMiddleImg, end: sStockEndImg },
+  mildmay: { front: oldOverFrontImg, middle: oldOverMiddleImg, end: oldOverEndImg },
+  windrush: { front: oldOverFrontImg, middle: oldOverMiddleImg, end: oldOverEndImg },
+  lioness: { front: newOverFrontImg, middle: newOverMiddleImg, end: newOverEndImg },
+  suffragette: { front: newOverFrontImg, middle: newOverMiddleImg, end: newOverEndImg },
+  liberty: { front: newOverFrontImg, middle: newOverMiddleImg, end: newOverEndImg },
+  weaver: { front: newOverFrontImg, middle: newOverMiddleImg, end: newOverEndImg },
+  dlr: { front: dlrImg, middle: dlrImg, end: dlrImg },
+  piccadilly: { front: piccFrontImg, middle: piccMiddleImg, end: piccEndImg },
+  'waterloo-city': { front: centralFrontImg, middle: centralMiddleImg, end: centralEndImg },
+  bakerloo: { front: bakerlooFrontImg, middle: bakerlooMiddleImg, end: bakerlooEndImg },
+  southern: { front: southernElectroFront, middle: southernElectroMiddle, end: southernElectroEnd },
+  thameslink: { front: thameslinkFrontImg, middle: thameslinkMiddleImg, end: thameslinkEndImg },
+  'west midlands trains': { front: lnwrFrontImg, middle: lnwrMiddleImg, end: lnwrEndImg },
 }
 
-// ── Lines where background colour is light — needs dark text ──
 const LIGHT_COLOUR_LINES = new Set([
   'circle',
   'hammersmith-city',
@@ -222,48 +232,49 @@ const LIGHT_COLOUR_LINES = new Set([
   'waterloo-city',
 ])
 
-// ── Get train image based on carriage position ──
 function getTrainImage(carriage, totalCarriages, lineId) {
   const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
   if (!stock) return null
 
+  if (carriage === 'rear') return stock.end
   if (carriage === 1) return stock.front
-  if (carriage === totalCarriages) return stock.end
+  if (Number.isFinite(totalCarriages) && carriage === totalCarriages) return stock.end
   return stock.middle
 }
 
-// ── Format line names for display ──
 function formatLineName(lineId) {
   const lineId_lower = lineId.toLowerCase()
 
   const formattedNames = {
     'hammersmith-city': 'Hammersmith & City',
-    'bakerloo':         'Bakerloo',
-    'central':          'Central',
-    'circle':           'Circle',
-    'district':         'District',
-    'jubilee':          'Jubilee',
-    'metropolitan':     'Metropolitan',
-    'northern':         'Northern',
-    'piccadilly':       'Piccadilly',
-    'victoria':         'Victoria',
-    'waterloo-city':    'Waterloo & City',
-    'elizabeth':        'Elizabeth',
-    'dlr':              'DLR',
-    'lioness':          'Lioness',
-    'mildmay':          'Mildmay',
-    'windrush':         'Windrush',
-    'weaver':           'Weaver',
-    'suffragette':      'Suffragette',
-    'liberty':          'Liberty',
-    'overground':       'Overground',
-    'national-rail':    'National Rail',
+    bakerloo: 'Bakerloo',
+    central: 'Central',
+    circle: 'Circle',
+    district: 'District',
+    jubilee: 'Jubilee',
+    metropolitan: 'Metropolitan',
+    northern: 'Northern',
+    piccadilly: 'Piccadilly',
+    victoria: 'Victoria',
+    'waterloo-city': 'Waterloo & City',
+    elizabeth: 'Elizabeth',
+    dlr: 'DLR',
+    lioness: 'Lioness',
+    mildmay: 'Mildmay',
+    windrush: 'Windrush',
+    weaver: 'Weaver',
+    suffragette: 'Suffragette',
+    liberty: 'Liberty',
+    overground: 'Overground',
+    'national-rail': 'National Rail',
+    southern: 'Southern',
+    thameslink: 'Thameslink',
+    'west midlands trains': 'West Midlands Trains',
   }
 
   return formattedNames[lineId_lower] || (lineId.charAt(0).toUpperCase() + lineId.slice(1))
 }
 
-// ── Extract direction from tip ID ──
 function getDirectionFromTipId(tipId) {
   if (!tipId) return null
   const id = tipId.toLowerCase()
@@ -271,32 +282,155 @@ function getDirectionFromTipId(tipId) {
   if (!directionMatch) return null
   const direction = directionMatch[1].toLowerCase()
   const directionMap = {
-    'eb': 'Eastbound',
-    'wb': 'Westbound',
-    'nb': 'Northbound',
-    'sb': 'Southbound',
+    eb: 'Eastbound',
+    wb: 'Westbound',
+    nb: 'Northbound',
+    sb: 'Southbound',
   }
   return directionMap[direction] || null
+}
+
+function isNationalRailTip(tip) {
+  const lines = Array.isArray(tip?.line) ? tip.line : [tip?.line]
+  return lines.some(line => {
+    const cleaned = String(line || '').toLowerCase().trim()
+    return cleaned === 'national-rail' || cleaned === 'southern' || cleaned.includes('rail') || cleaned === 'thameslink'
+  })
+}
+
+function normalisePlatformValue(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^platform\s*/i, '')
+    .replace(/\s+/g, '')
+    .toUpperCase()
+}
+
+function parsePlatformNumber(value) {
+  const cleaned = normalisePlatformValue(value)
+  return /^\d+$/.test(cleaned) ? Number(cleaned) : null
+}
+
+function getNationalRailPlatforms(tip) {
+  const platforms = tip?.arrivalPlatform ?? tip?.platforms
+
+  if (platforms == null || platforms === '' || String(platforms).toLowerCase() === 'any') {
+    return []
+  }
+
+  if (Array.isArray(platforms)) {
+    return Array.from(new Set(
+      platforms
+        .map(normalisePlatformValue)
+        .filter(Boolean)
+    ))
+  }
+
+  const single = normalisePlatformValue(platforms)
+  return single ? [single] : []
+}
+
+function formatPlatformGroupLabel(platforms) {
+  if (!Array.isArray(platforms) || platforms.length === 0) {
+    return 'Any platform'
+  }
+
+  const numeric = platforms.map(parsePlatformNumber)
+  const allNumeric = numeric.every(value => Number.isFinite(value))
+
+  if (platforms.length === 1) {
+    return `Platform ${platforms[0]}`
+  }
+
+  if (allNumeric) {
+    const sortedNumeric = [...numeric].sort((a, b) => a - b)
+    const isConsecutive = sortedNumeric.every((value, index) =>
+      index === 0 || value === sortedNumeric[index - 1] + 1
+    )
+
+    if (isConsecutive) {
+      return `Platforms ${sortedNumeric[0]}-${sortedNumeric[sortedNumeric.length - 1]}`
+    }
+  }
+
+  return `Platforms ${platforms.join(' / ')}`
+}
+
+function getFormationLabel(values) {
+  const list = Array.isArray(values) ? values : [values]
+  const cleaned = list
+    .map(value => String(value || '').trim())
+    .filter(Boolean)
+
+  if (cleaned.length === 0) return null
+  return cleaned.join('/')
+}
+
+function getPositionFormationLabel(pos, tip) {
+  if (Array.isArray(pos?.formation) && pos.formation.length > 0) {
+    return getFormationLabel(pos.formation)
+  }
+
+  if (pos?.formation && pos.formation !== 'any') {
+    return getFormationLabel(pos.formation)
+  }
+
+  if (pos?.totalCarriages != null && pos.totalCarriages !== '') {
+    return String(pos.totalCarriages)
+  }
+
+  if (Array.isArray(tip?.formation) && tip.formation.length > 0) {
+    return getFormationLabel(tip.formation)
+  }
+
+  if (tip?.formation && tip.formation !== 'any') {
+    return getFormationLabel(tip.formation)
+  }
+
+  return null
+}
+
+function getPositionFormationValues(pos, tip) {
+  if (Array.isArray(pos?.formation) && pos.formation.length > 0) {
+    return pos.formation
+      .map(value => Number(value))
+      .filter(value => Number.isFinite(value))
+  }
+
+  if (pos?.formation && pos.formation !== 'any') {
+    const single = Number(pos.formation)
+    return Number.isFinite(single) ? [single] : []
+  }
+
+  if (pos?.totalCarriages != null && pos.totalCarriages !== '') {
+    const total = Number(pos.totalCarriages)
+    return Number.isFinite(total) ? [total] : []
+  }
+
+  if (Array.isArray(tip?.formation)) {
+    return tip.formation
+      .map(value => Number(value))
+      .filter(value => Number.isFinite(value))
+  }
+
+  const single = Number(tip?.formation)
+  return Number.isFinite(single) ? [single] : []
 }
 
 function PlatformTipsResults({ selectedStation }) {
   const [selectedLine, setSelectedLine] = useState(null)
   const [selectedDirection, setSelectedDirection] = useState(null)
 
-  // ── Reset line and direction when station changes ──
   useEffect(() => {
     setSelectedLine(null)
     setSelectedDirection(null)
   }, [selectedStation])
 
-  // ── Get all line groups at this station ──
   const lineGroupsAtStation = useMemo(() => {
     if (!selectedStation) return []
 
-    const normalisedStation = normaliseStationName(selectedStation.name)
-
     const stationTips = platformTipsData.tips.filter(tip =>
-      normaliseStationName(tip.alightAt) === normalisedStation
+      matchesSelectedPlatformTipsStation(tip.alightAt, selectedStation)
     )
 
     const groupMap = new Map()
@@ -306,21 +440,17 @@ function PlatformTipsResults({ selectedStation }) {
       if (!groupMap.has(key)) groupMap.set(key, lines)
     })
 
-    // ── Apply merged line group whitelist ──
-    // If this station has entries in MERGED_LINE_GROUPS, collapse
-    // individual single-line groups into the combined group
+    const normalisedStation = selectedStation.platformTipsCanonicalName ||
+      normalisePlatformTipsStationName(selectedStation.name)
+
     const mergeRules = MERGED_LINE_GROUPS[normalisedStation] || []
 
     mergeRules.forEach(linesToMerge => {
       const mergedKey = [...linesToMerge].sort().join('|')
-
-      // Check if all individual lines exist as separate groups
       const allExist = linesToMerge.every(lineId => groupMap.has(lineId))
 
       if (allExist) {
-        // Add the merged group
         groupMap.set(mergedKey, linesToMerge)
-        // Remove the individual single-line entries
         linesToMerge.forEach(lineId => groupMap.delete(lineId))
       }
     })
@@ -328,20 +458,17 @@ function PlatformTipsResults({ selectedStation }) {
     return Array.from(groupMap.values())
   }, [selectedStation])
 
-  // ── Get directions for selected line group ──
   const directionsForLine = useMemo(() => {
     if (!selectedLine || !selectedStation) return []
 
-    const normalisedStation = normaliseStationName(selectedStation.name)
     const selectedLineIds = selectedLine.split('|')
 
     const stationTips = platformTipsData.tips.filter(tip => {
-      const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+      const stationMatch = matchesSelectedPlatformTipsStation(tip.alightAt, selectedStation)
 
       const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
       const tipKey = [...tipLines].sort().join('|')
 
-      // ── Match exact key OR any individual line in the selected group ──
       const lineMatch =
         tipKey === selectedLine ||
         tipLines.some(l => selectedLineIds.includes(l))
@@ -349,9 +476,32 @@ function PlatformTipsResults({ selectedStation }) {
       return stationMatch && lineMatch
     })
 
-    // ── Euston Northern line special case ──
+    const normalisedStation = selectedStation.platformTipsCanonicalName ||
+      normalisePlatformTipsStationName(selectedStation.name)
+
     const isEustonNorthern =
       normalisedStation === 'euston' && selectedLine === 'northern'
+
+    if (stationTips.every(isNationalRailTip)) {
+      const seen = new Set()
+      const groups = []
+
+      stationTips.forEach(tip => {
+        const platforms = getNationalRailPlatforms(tip)
+        const key = platforms.length > 0 ? platforms.join('|') : 'any-platform'
+
+        if (seen.has(key)) return
+        seen.add(key)
+
+        groups.push({
+          key,
+          isNationalRail: true,
+          platformLabel: formatPlatformGroupLabel(platforms),
+        })
+      })
+
+      return groups
+    }
 
     if (isEustonNorthern) {
       const groups = {}
@@ -377,21 +527,21 @@ function PlatformTipsResults({ selectedStation }) {
       })
 
       const LABELS = {
-        'Northbound-Bank':    'Northbound (Bank branch)',
+        'Northbound-Bank': 'Northbound (Bank branch)',
         'Northbound-Charing': 'Northbound (Charing Cross branch)',
         'Southbound-Charing': 'Southbound (Charing Cross branch)',
-        'Southbound-Bank':    'Southbound (Bank branch)',
-        'no-direction':       'ERROR',
+        'Southbound-Bank': 'Southbound (Bank branch)',
+        'no-direction': 'ERROR',
       }
 
       return Object.keys(groups).map(key => ({
         key,
         directionPrefix: LABELS[key] || key,
         previousStops: [...new Set(groups[key])],
+        isNationalRail: false,
       }))
     }
 
-    // ── Default grouping ──
     const directionGroups = {}
     stationTips.forEach(tip => {
       const dirPrefix = getDirectionFromTipId(tip.id)
@@ -404,39 +554,37 @@ function PlatformTipsResults({ selectedStation }) {
       key,
       directionPrefix: key === 'no-direction' ? null : key,
       previousStops: [...new Set(directionGroups[key])],
+      isNationalRail: false,
     }))
   }, [selectedLine, selectedStation])
 
-  // ── Auto-select line group if only one available ──
   useEffect(() => {
     if (lineGroupsAtStation.length === 1 && !selectedLine) {
       setSelectedLine([...lineGroupsAtStation[0]].sort().join('|'))
     }
   }, [lineGroupsAtStation, selectedLine])
 
-  // ── Auto-select direction if only one available ──
   useEffect(() => {
     if (directionsForLine.length === 1 && !selectedDirection) {
       setSelectedDirection(directionsForLine[0].key)
     }
   }, [directionsForLine, selectedDirection])
 
-  // ── Get tips for selected line + direction ──
   const tips = useMemo(() => {
     if (!selectedLine || !selectedDirection || !selectedStation) return []
 
-    const normalisedStation = normaliseStationName(selectedStation.name)
+    const selectedLineIds = selectedLine.split('|')
+
+    const normalisedStation = selectedStation.platformTipsCanonicalName ||
+      normalisePlatformTipsStationName(selectedStation.name)
+
     const isEustonNorthern =
       normalisedStation === 'euston' && selectedLine === 'northern'
 
-    // ── Selected line IDs — handles both single and merged groups ──
-    const selectedLineIds = selectedLine.split('|')
-
     return platformTipsData.tips.filter(tip => {
-      const stationMatch = normaliseStationName(tip.alightAt) === normalisedStation
+      const stationMatch = matchesSelectedPlatformTipsStation(tip.alightAt, selectedStation)
       if (!stationMatch) return false
 
-      // ── Line matching — tip must belong to at least one selected line ──
       const tipLines = Array.isArray(tip.line) ? tip.line : [tip.line]
       const tipKey = [...tipLines].sort().join('|')
 
@@ -445,6 +593,12 @@ function PlatformTipsResults({ selectedStation }) {
         tipLines.some(l => selectedLineIds.includes(l))
 
       if (!lineMatch) return false
+
+      if (isNationalRailTip(tip)) {
+        const platforms = getNationalRailPlatforms(tip)
+        const platformKey = platforms.length > 0 ? platforms.join('|') : 'any-platform'
+        return platformKey === selectedDirection
+      }
 
       const dirPrefix = getDirectionFromTipId(tip.id)
       const prev = tip.previousStop?.toLowerCase() || ''
@@ -463,14 +617,14 @@ function PlatformTipsResults({ selectedStation }) {
     })
   }, [selectedLine, selectedDirection, selectedStation])
 
-  // ── Deduplicate tips ──
   const uniqueTips = useMemo(() => {
     if (tips.length === 0) return []
     const seen = new Set()
     return tips.filter(tip => {
       const pos = Array.isArray(tip.position) ? tip.position[0] : tip.position
       const connectingLine = tip.connection?.connectingLine || 'none'
-      const key = `${pos.carriage}-${pos.door}-${pos.side || 'any'}-${connectingLine}`
+      const platformKey = getNationalRailPlatforms(tip).join('|') || 'any-platform'
+      const key = `${platformKey}-${pos.carriage}-${pos.door}-${pos.side || 'any'}-${connectingLine}`
       if (seen.has(key)) return false
       seen.add(key)
       return true
@@ -497,10 +651,9 @@ function PlatformTipsResults({ selectedStation }) {
         </div>
       ) : (
         <>
-          {/* Line Selection */}
           <div className="bg-white rounded-xl shadow-md overflow-hidden">
             <div className="bg-purple-600 text-white px-4 py-3">
-              <p className="font-bold text-lg">📍 {selectedStation.name}</p>
+              <p className="font-bold text-lg">📍 {selectedStation.name || cleanStationName(selectedStation.name)}</p>
               <p className="text-purple-100 text-sm">Select a line</p>
             </div>
 
@@ -544,17 +697,21 @@ function PlatformTipsResults({ selectedStation }) {
             </div>
           </div>
 
-          {/* Direction Selection */}
           {selectedLine && directionsForLine.length > 0 && (
             <div className="bg-white rounded-xl shadow-md overflow-hidden">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-200">
-                <p className="font-medium text-gray-700 text-sm">Direction:</p>
+                <p className="font-medium text-gray-700 text-sm">
+                  {directionsForLine[0]?.isNationalRail ? 'Platforms:' : 'Direction:'}
+                </p>
               </div>
               <div className="p-4 flex flex-col gap-2">
                 {directionsForLine.map((dirGroup) => {
-                  const displayLabel = dirGroup.directionPrefix
+                  const displayLabel = dirGroup.isNationalRail
+                    ? dirGroup.platformLabel
+                    : dirGroup.directionPrefix
                     ? `${dirGroup.directionPrefix} - from ${dirGroup.previousStops.join(' / ')}`
                     : `From ${dirGroup.previousStops.join(' / ')}`
+
                   return (
                     <button
                       key={dirGroup.key}
@@ -573,7 +730,6 @@ function PlatformTipsResults({ selectedStation }) {
             </div>
           )}
 
-          {/* Tips Display */}
           {selectedLine && selectedDirection && uniqueTips.length > 0 && (
             <div className="flex flex-col gap-4 items-center lg:items-stretch">
               {uniqueTips.map((tip, i) => (
@@ -584,7 +740,6 @@ function PlatformTipsResults({ selectedStation }) {
             </div>
           )}
 
-          {/* No tips message */}
           {selectedLine && selectedDirection && uniqueTips.length === 0 && (
             <div className="bg-white rounded-xl shadow-md p-8 text-center">
               <p className="text-gray-400 text-lg">
@@ -598,7 +753,6 @@ function PlatformTipsResults({ selectedStation }) {
   )
 }
 
-// ── Platform Tip Display with Train Image ──
 function PlatformTipDisplay({ tip, selectedLine, tips }) {
   if (!tip) return null
 
@@ -607,22 +761,130 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
   const isMultiple = Array.isArray(position)
   const positions = isMultiple ? position : [position]
   const isAny = !isMultiple && position.carriage === 'any'
+  const isNationalRail = isNationalRailTip(tip)
 
   const firstPos = positions[0]
   const primaryLine = selectedLine.split('|')[0]
+  const tipImageHint = String(tip?.trainImageHint || '').toLowerCase().trim()
 
-  const trainImage = (isMultiple || isAny)
-    ? getTrainImage(2, firstPos.totalCarriages, primaryLine)
-    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, primaryLine)
+  function resolveTrainImageHint(pos) {
+    const posHint = String(pos?.trainImageHint || '').toLowerCase().trim()
 
-  function carriageLabel(pos) {
+    if (posHint === 'front' || posHint === 'middle' || posHint === 'rear') {
+      return posHint
+    }
+
+    if (tipImageHint === 'front' || tipImageHint === 'middle' || tipImageHint === 'rear') {
+      return tipImageHint
+    }
+
+    if (isMultiple) return 'middle'
+    if (pos?.carriage === 'rear') return 'rear'
+    if (Number(pos?.carriage) === 1) return 'front'
+    return 'middle'
+  }
+
+  function getTrainImageForHint(hint, lineId) {
+    const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
+    if (!stock) return null
+
+    if (hint === 'front') return stock.front
+    if (hint === 'rear') return stock.end
+    return stock.middle
+  }
+
+  const resolvedImageHint = resolveTrainImageHint(firstPos)
+  const trainImage = getTrainImageForHint(resolvedImageHint, primaryLine)
+
+  function getFormationDisplayLabel(pos, tip) {
+    const posTotal = pos?.totalCarriages
+
+    if (posTotal != null && posTotal !== '') {
+      return String(posTotal)
+    }
+
+    const formation = pos?.formation ?? tip?.formation
+
+    if (Array.isArray(formation) && formation.length > 0) {
+      return formation.map(String).join('/')
+    }
+
+    if (formation != null && formation !== '' && formation !== 'any') {
+      return String(formation)
+    }
+
+    return null
+  }
+
+  function getFormationVariantLabel(pos) {
+    const formation = pos?.formation
+
+    if (Array.isArray(formation) && formation.length > 0) {
+      return `${formation.map(String).join('/')} car trains`
+    }
+
+    if (formation != null && formation !== '' && formation !== 'any') {
+      return `${String(formation)} car trains`
+    }
+
+    return null
+  }
+
+    function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
-    const positionHint = pos.carriage === 1
+
+    const formationLabel = getFormationDisplayLabel(pos, tip)
+
+    const numericFormationValues = (() => {
+      if (pos?.totalCarriages != null && pos.totalCarriages !== '') {
+        const num = Number(pos.totalCarriages)
+        return Number.isFinite(num) ? [num] : []
+      }
+
+      const posFormation = pos?.formation
+      if (Array.isArray(posFormation) && posFormation.length > 0) {
+        return posFormation
+          .map(value => Number(value))
+          .filter(value => Number.isFinite(value))
+      }
+      if (posFormation != null && posFormation !== '' && posFormation !== 'any') {
+        const num = Number(posFormation)
+        if (Number.isFinite(num)) return [num]
+      }
+
+      if (Array.isArray(tip?.formation)) {
+        return tip.formation
+          .map(value => Number(value))
+          .filter(value => Number.isFinite(value))
+      }
+
+      const single = Number(tip?.formation)
+      return Number.isFinite(single) ? [single] : []
+    })()
+
+    if (pos.carriage === 'rear') {
+      if (formationLabel) {
+        return numericFormationValues.length === 1
+          ? `Carriage ${numericFormationValues[0]} of ${formationLabel} (rear)`
+          : `Rear carriage of ${formationLabel}`
+      }
+      return 'Rear carriage'
+    }
+
+    const isFront = Number(pos.carriage) === 1
+    const isRear =
+      numericFormationValues.length > 0 &&
+      numericFormationValues.every(total => Number(pos.carriage) === total)
+
+    const positionHint = isFront
       ? 'front'
-      : pos.carriage === pos.totalCarriages
+      : isRear
       ? 'rear'
       : null
-    return `Carriage ${pos.carriage} of ${pos.totalCarriages}${positionHint ? ` (${positionHint})` : ''}`
+
+    return `Carriage ${pos.carriage}${
+      formationLabel ? ` of ${formationLabel}` : ''
+    }${positionHint ? ` (${positionHint})` : ''}`
   }
 
   function sideLabel(pos) {
@@ -648,17 +910,14 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
       const formattedLines = lineNames.map(l => formatLineName(l))
 
       if (lineNames.length > 0 && hasExit) {
-        if (formattedLines.length === 1)
-          return `For connecting to: ${formattedLines[0]} line or exiting the station`
-        if (formattedLines.length === 2)
-          return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines or exiting the station`
+        if (formattedLines.length === 1) return `For connecting to: ${formattedLines[0]} line or exiting the station`
+        if (formattedLines.length === 2) return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines or exiting the station`
         const allButLast = formattedLines.slice(0, -1).join(', ')
         return `For connecting to: ${allButLast} or ${formattedLines[formattedLines.length - 1]} lines or exiting the station`
       }
 
       if (formattedLines.length === 1) return `For connecting to: ${formattedLines[0]} line`
-      if (formattedLines.length === 2)
-        return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines`
+      if (formattedLines.length === 2) return `For connecting to: ${formattedLines[0]} or ${formattedLines[1]} lines`
       const allButLast = formattedLines.slice(0, -1).join(', ')
       return `For connecting to: ${allButLast} or ${formattedLines[formattedLines.length - 1]} lines`
     }
@@ -680,75 +939,143 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
     ? 'For any other transfer or exit'
     : connectionLabel
 
+  const showSharedReasonAboveBoxes = isNationalRail && isMultiple
+
+  const groupedNationalRailPositions = (() => {
+    if (!isNationalRail || !isMultiple) return []
+
+    const groups = new Map()
+
+    positions.forEach((pos, index) => {
+      const groupLabel = pos?.label || 'General'
+      const existing = groups.get(groupLabel)
+
+      const entry = {
+        ...pos,
+        _index: index,
+      }
+
+      if (!existing) {
+        groups.set(groupLabel, [entry])
+      } else {
+        existing.push(entry)
+      }
+    })
+
+    return Array.from(groups.entries()).map(([label, entries]) => ({
+      label,
+      entries,
+    }))
+  })()
+
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
       <div className="p-4">
         <div className="platform-tips-display-main flex flex-col lg:flex-row gap-4">
+          <div className="platform-tips-display-details flex-1 lg:w-2/5 flex flex-col gap-3">
+            {displayLabel && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                <p className="text-xs font-semibold text-blue-700">{displayLabel}</p>
+              </div>
+            )}
 
-        {/* LEFT — Text content */}
-        <div className="platform-tips-display-details flex-1 lg:w-2/5 flex flex-col gap-3">
-          {displayLabel && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-              <p className="text-xs font-semibold text-blue-700">{displayLabel}</p>
+            <div>
+              <p className="text-xs font-bold text-gray-700 mb-2">📍 Best position</p>
+
+              {!isMultiple && !isAny && (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+                  {getFormationVariantLabel(positions[0]) && (
+                    <p className="text-xs font-semibold text-blue-600 mb-1">{getFormationVariantLabel(positions[0])}</p>
+                  )}
+                  {positions[0].label && (
+                    <p className="text-xs font-semibold text-blue-600 mb-1">{positions[0].label}</p>
+                  )}
+                  <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(positions[0])}</p>
+                  <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                    Door {positions[0].door}
+                    {sideLabel(positions[0]) ? <span className="font-medium text-gray-500"> · {sideLabel(positions[0])}</span> : ''}
+                  </p>
+                </div>
+              )}
+
+              {!isMultiple && isAny && (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
+                  <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
+                  {sideLabel(firstPos) && (
+                    <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
+                  )}
+                </div>
+              )}
+
+              {isMultiple && !isNationalRail && (
+                <div className="flex flex-col gap-2 mt-1">
+                  {positions.map((pos, i) => (
+                    <div
+                      key={i}
+                      className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
+                    >
+                      {getFormationVariantLabel(pos) && (
+                        <p className="text-xs font-semibold text-blue-600 mb-1">{getFormationVariantLabel(pos)}</p>
+                      )}
+                      {pos.label && (
+                        <p className="text-xs font-semibold text-blue-600 mb-1">{pos.label}</p>
+                      )}
+                      <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(pos)}</p>
+                      <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                        Door {pos.door}
+                        {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {isMultiple && isNationalRail && (
+                <div className="flex flex-col gap-3 mt-1">
+                  {groupedNationalRailPositions.map((group, groupIndex) => (
+                    <div key={`${group.label}-${groupIndex}`} className="flex flex-col gap-2">
+                      {group.label && group.label !== 'General' && (
+                        <p className="text-sm font-semibold text-blue-700 leading-snug">{group.label}</p>
+                      )}
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {group.entries.map((pos) => (
+                          <div
+                            key={`pos-${pos._index}`}
+                            className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
+                          >
+                            {getFormationVariantLabel(pos) && (
+                              <p className="text-xs font-semibold text-blue-600 mb-1">{getFormationVariantLabel(pos)}</p>
+                            )}
+                            <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(pos)}</p>
+                            <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                              Door {pos.door}
+                              {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {trainImage && (
+            <div className="platform-tips-display-image flex items-center justify-center lg:w-3/5 shrink-0 w-full">
+              <img
+                src={trainImage}
+                alt="Train diagram"
+                className="w-full max-w-xs lg:max-w-none h-auto object-contain"
+              />
             </div>
           )}
-
-          <div>
-            <p className="text-xs font-bold text-gray-700 mb-2">📍 Best position</p>
-
-            {!isMultiple && !isAny && (
-              <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
-                <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(positions[0])}</p>
-                <p className="mt-1.5 text-sm font-semibold text-blue-700">
-                  Door {positions[0].door}
-                  {sideLabel(positions[0]) ? <span className="font-medium text-gray-500"> · {sideLabel(positions[0])}</span> : ''}
-                </p>
-              </div>
-            )}
-
-            {/* ── Any carriage ── */}
-            {!isMultiple && isAny && (
-              <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
-                <p className="text-base font-bold text-gray-800 leading-tight">Any carriage</p>
-                {sideLabel(firstPos) && (
-                  <p className="mt-1.5 text-sm font-semibold text-blue-700">{sideLabel(firstPos)}</p>
-                )}
-              </div>
-            )}
-
-            {isMultiple && (
-              <div className="flex flex-col gap-2">
-                {positions.map((pos, i) => (
-                  <div key={`pos-${i}`} className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left">
-                    {pos.label && (
-                      <p className="text-xs font-semibold text-blue-600 mb-1">{pos.label}</p>
-                    )}
-                    <p className="text-base font-bold text-gray-800 leading-tight">{carriageLabel(pos)}</p>
-                    <p className="mt-1.5 text-sm font-semibold text-blue-700">
-                      Door {pos.door}
-                      {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
         </div>
 
-        {/* RIGHT — Train image */}
-        {trainImage && (
-          <div className="platform-tips-display-image flex items-center justify-center lg:w-3/5 shrink-0 w-full">
-            <img
-              src={trainImage}
-              alt="Train diagram"
-              className="w-full max-w-xs lg:max-w-none h-auto object-contain"
-            />
-          </div>
+        {!showSharedReasonAboveBoxes && (
+          <p className="platform-tips-display-reason text-xs text-gray-400 leading-tight">{reason}</p>
         )}
-
-        </div>
-        <p className="platform-tips-display-reason text-xs text-gray-400 leading-tight">{reason}</p>
       </div>
     </div>
   )
