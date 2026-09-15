@@ -3,6 +3,7 @@
     { "station1": "Aldgate", "station2": "Aldgate East", "note": "Tube to Tube" },
     { "station1": "Aldgate", "station2": "Tower Gateway", "note": "Tube to DLR" },
     { "station1": "Aldgate", "station2": "Fenchurch Street", "note": "Tube to NR" },
+    { "station1": "Aldgate", "station2": "London Fenchurch Street", "note": "Tube to NR" },
     { "station1": "Archway", "station2": "Upper Holloway", "note": "Tube to Overground" },
     { "station1": "Baker Street", "station2": "Marylebone", "note": "Tube to NR" },
     { "station1": "Balham", "station2": "Balham", "note": "Tube to NR" },

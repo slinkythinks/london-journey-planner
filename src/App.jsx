@@ -2412,34 +2412,44 @@ function canonicaliseJourneyLine(leg) {
 //     `break-words` and wrap at word boundaries only if genuinely
 //     necessary.
 // ─────────────────────────────────────────────
-function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, showTramImage, isSuperloop, isBakerloop, isStreetdeck, isGeminiDd, isEnviro200Sd, isElectric200Mmc, isSingleDeck, isEnviro400City, isEnviro400Mmc, isNewRoutemaster, showTip = false }) {
+function JourneyLeg({
+  leg,
+  tip,
+  interchangeableLineChoices = [],
+  showBusImage,
+  showTramImage,
+  isSuperloop,
+  isBakerloop,
+  isStreetdeck,
+  isGeminiDd,
+  isEnviro200Sd,
+  isElectric200Mmc,
+  isSingleDeck,
+  isEnviro400City,
+  isEnviro400Mmc,
+  isNewRoutemaster,
+  showTip = false,
+}) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
   const isBus = leg.mode?.name === 'bus'
-
-  function getJourneyPointDisplayName(point) {
-    const originalName = point?.commonName || point?.name || ''
-
-    // Preserve the exact TfL bus stop name for boarding,
-    // alighting and calling-point displays.
-    if (isBus) {
-      return originalName
-    }
-
-    return cleanStationName(originalName)
-  }
-
   const isTube = ['tube', 'underground'].includes(
     (leg.mode?.name || leg.mode?.id || '').toLowerCase()
   )
 
+  function getJourneyPointDisplayName(point) {
+    const originalName = point?.commonName || point?.name || ''
+    return isBus ? originalName : cleanStationName(originalName)
+  }
+
   const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
   const lineName = rawLineName.replace(/^tramway\s*/i, '').trim() || 'Tram'
-
   const currentLine = canonicaliseJourneyLine(leg)
 
+  // These choices are supplied for the current leg by App.jsx. This extra
+  // check prevents corridor metadata from leaking onto unrelated Tube legs.
   const currentLegInterchangeableChoices =
     isTube &&
     interchangeableLineChoices.length > 1 &&
@@ -2447,6 +2457,7 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
       ? interchangeableLineChoices
       : []
 
+  const isMultiLineCorridor = currentLegInterchangeableChoices.length > 1
   const direction = cleanTowardsText(
     leg.routeOptions?.[0]?.directions?.[0] || ''
   )
@@ -2457,14 +2468,16 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
   const departureStation = getJourneyPointDisplayName(leg.departurePoint)
   const arrivalStation = getJourneyPointDisplayName(leg.arrivalPoint)
 
-  const departureBusStopLetter = isBus ? getBusStopLetterForPoint(leg.departurePoint, stops) : null
-  const arrivalBusStopLetter = isBus ? getBusStopLetterForPoint(leg.arrivalPoint, stops) : null
+  const departureBusStopLetter = isBus
+    ? getBusStopLetterForPoint(leg.departurePoint, stops)
+    : null
+  const arrivalBusStopLetter = isBus
+    ? getBusStopLetterForPoint(leg.arrivalPoint, stops)
+    : null
   const numberOfStops = stops.length
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
 
-  // Narrow (~29%) stations column — only true in the expanded journey view,
-  // when a platform tip / bus image / tram image is being shown alongside it.
   const showsMediaPanel = showTip && (tip || showBusImage || showTramImage)
 
   const liveService = leg.liveRail?.status === 'matched'
@@ -2472,61 +2485,39 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
     : null
   const showDetailedCallingPointLiveTimes = Boolean(showTip)
   const arrivalLivePoint = getLiveCallingPoint(liveService, leg.arrivalPoint)
-
-  // `liveRail` is attached asynchronously by liveRail.js for every
-  // Darwin-eligible leg. A matched result contains a safely identified
-  // Darwin service; an unmatched result deliberately leaves the slot blank.
   const isLiveRailEligible = isDarwinEligibleLeg(leg)
 
-  // ── Shared "stops toggle" control — rendered inline wherever it's used ──
-  // (the slim flow row on desktop/expanded AND the mobile summary line) so
-  // behaviour/labels/styling never drift apart between the layouts. Both
-  // non-mobile contexts (full-width card, narrow expanded-view column) now
-  // use the exact same wide pill — no separate "compact" text-link style.
   function StopsToggleControl({ variant }) {
     if (isDirect) {
-      if (variant === 'mobile') {
-        return (
-          <span className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-400 shadow-sm">
-            1 stop
-          </span>
-        )
-      }
-
       return (
-        <span className="whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-400 shadow-sm">
+        <span
+          className={variant === 'mobile'
+            ? 'whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-400 shadow-sm'
+            : 'whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-400 shadow-sm'}
+        >
           1 stop
         </span>
-      )
-    }
-
-    if (variant === 'mobile') {
-      return (
-        <button
-          onClick={() => setShowStops(!showStops)}
-          className="flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-600 shadow-sm hover:text-blue-800 hover:bg-blue-50 transition-colors"
-        >
-          {numberOfStops} stops
-          <span className="text-[9px]">{showStops ? '▲' : '▼'}</span>
-        </button>
       )
     }
 
     return (
       <button
         onClick={() => setShowStops(!showStops)}
-        className="flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 shadow-sm hover:text-blue-800 hover:bg-blue-50 transition-colors"
+        className={variant === 'mobile'
+          ? 'flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-blue-600 shadow-sm hover:bg-blue-50 hover:text-blue-800 transition-colors'
+          : 'flex items-center gap-1 whitespace-nowrap rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-600 shadow-sm hover:bg-blue-50 hover:text-blue-800 transition-colors'}
       >
         {numberOfStops} stops
-        <span className="text-xs">{showStops ? '▲' : '▼'}</span>
+        <span className={variant === 'mobile' ? 'text-[9px]' : 'text-xs'}>
+          {showStops ? '▲' : '▼'}
+        </span>
       </button>
     )
   }
 
-  // ── Walking leg ──
   if (isWalking) {
     return (
-      <div className="flex items-start gap-3 py-3 px-4 bg-gray-50 rounded-lg border border-gray-200">
+      <div className="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
         <span className="text-2xl">🚶</span>
         <div>
           <p className="font-semibold text-gray-700">
@@ -2540,7 +2531,6 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
     )
   }
 
-  // ── Transit leg ──
   const isDefaultBusImage =
     isBus &&
     isDefaultBusImageLine(leg.routeOptions?.[0]?.lineIdentifier?.id || '')
@@ -2551,11 +2541,52 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
     isDefaultBusImage
   )
 
-  return (
-    <div className="journey-leg-card rounded-lg border border-gray-200 overflow-hidden">
+  const availableLineNames = currentLegInterchangeableChoices.map(choice => (
+    <span
+      key={choice.line}
+      className="font-bold text-gray-800"
+    >
+      {choice.label}
+    </span>
+  ))
 
-      {/* Colour bar at top */}
-      {currentLegInterchangeableChoices.length > 1 ? (
+  const otherInterchangeableLines = currentLegInterchangeableChoices.filter(
+    choice => choice.line !== currentLine
+  )
+
+  const transitHeader = isMultiLineCorridor ? (
+    <>
+      {/* Order deliberately matches the split colour bar above. */}
+      <p className="font-bold leading-tight text-gray-800">
+        {availableLineNames.map((name, index) => (
+          <span key={currentLegInterchangeableChoices[index].line}>
+            {index > 0 ? ' / ' : null}
+            {name}
+          </span>
+        ))}
+      </p>
+      <p className="mt-0.5 text-sm leading-tight text-gray-500">
+        <span className="font-semibold text-gray-700">
+          This departure: {lineName}
+        </span>
+        {direction ? ` → towards ${cleanStationName(direction)}` : ''}
+      </p>
+    </>
+  ) : (
+    <p className="font-bold text-gray-800">
+      {lineName}
+      {direction ? (
+        <span className={`ml-2 text-sm font-normal text-gray-500 ${isTube ? 'journey-tube-destination' : ''}`}>
+          → towards {cleanStationName(direction)}
+        </span>
+      ) : null}
+    </p>
+  )
+
+  return (
+    <div className="journey-leg-card overflow-hidden rounded-lg border border-gray-200">
+      {/* Matching corridor only: solid sections in metadata order. */}
+      {isMultiLineCorridor ? (
         <div className="flex h-1.5 w-full">
           {currentLegInterchangeableChoices.map(choice => (
             <div
@@ -2572,121 +2603,55 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
         />
       )}
 
-      {/* Leg header */}
-      <div className="journey-leg-header flex items-center justify-between p-4 bg-white">
+      <div className="journey-leg-header flex items-center justify-between bg-white p-4">
         <div className="flex items-center gap-3">
-          <span className="text-2xl">
-            {isBus ? '🚌' : '🚇'}
-          </span>
-          <div>
-            <p className="font-bold text-gray-800">
-              {lineName}
-              {direction ? (
-                <span className={`font-normal text-gray-500 text-sm ml-2 ${isTube ? 'journey-tube-destination' : ''}`}>
-                  → towards {cleanStationName(direction)}
-                </span>
-              ) : null}
-            </p>
-            {currentLegInterchangeableChoices.length > 1 && (
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-gray-500">Also possible:</span>
+          <span className="text-2xl">{isBus ? '🚌' : '🚇'}</span>
+          <div className="min-w-0">
+            {transitHeader}
 
-                {currentLegInterchangeableChoices
-                  .filter(choice => choice.line !== currentLine)
-                  .map(choice => (
-                    <span
-                      key={choice.line}
-                      className="rounded-full px-2 py-0.5 font-semibold text-white"
-                      style={{ backgroundColor: choice.colour }}
-                    >
-                      {choice.label}
-                    </span>
-                  ))}
-              </div>
-            )}
             <p className="text-sm text-gray-500">
               {departureTime && arrivalTime ? (
-                <>{departureTime} → {arrivalTime} · {duration} min{duration !== 1 ? 's' : ''}</>
+                <>
+                  {departureTime} → {arrivalTime} · {duration} min
+                  {duration !== 1 ? 's' : ''}
+                </>
               ) : (
-                <>{duration} min{duration !== 1 ? 's' : ''}</>
+                <>
+                  {duration} min{duration !== 1 ? 's' : ''}
+                </>
               )}
             </p>
           </div>
         </div>
       </div>
 
-      {/*
-        This is intentionally blank for eligible legs when Darwin has not
-        safely matched a service. When a match arrives in the background it
-        becomes the green/amber/red live-service strip without hiding TfL data.
-      */}
       <RailLiveStatus
         liveRail={leg.liveRail}
         reserveSpace={isLiveRailEligible}
       />
 
-      {/* Two column layout — stations left, tip right */}
-      <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${
-        showsMediaPanel
-          ? 'flex flex-col sm:flex-row'
-          : 'flex'
-      }`}>
-
-        {/* LEFT — Departure, intermediate stops, arrival */}
-        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${
-          showsMediaPanel
-            ? showBusImage
-              ? 'w-full sm:w-1/2'
-              : 'w-full sm:w-[29%]'
-            : 'w-full'
-        }`}>
-
-          {/* Departure station */}
-          <div className="journey-station-detail flex items-stretch gap-3 px-4 py-2 bg-gray-50">
+      <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${showsMediaPanel ? 'flex flex-col sm:flex-row' : 'flex'}`}>
+        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${showsMediaPanel ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[29%]') : 'w-full'}`}>
+          <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
             <div className="flex w-3 shrink-0 flex-col items-center">
-              <div className="w-3 h-3 rounded-full bg-green-500 border-2 border-white shadow shrink-0" />
+              <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-green-500 shadow" />
               <div className="w-[3px] flex-1 bg-gray-300" />
             </div>
             <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold text-gray-800 text-sm">
-                  {departureStation}
-                </p>
-                {departureBusStopLetter ? (
-                  <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p>
-                ) : null}
+                <p className="text-sm font-semibold text-gray-800">{departureStation}</p>
+                {departureBusStopLetter ? <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p> : null}
                 {showDetailedCallingPointLiveTimes && liveService ? (
-                  <RailDepartureLiveTime
-                    service={liveService}
-                    detailed
-                    className="mt-1 hidden justify-start sm:flex"
-                  />
+                  <RailDepartureLiveTime service={liveService} detailed className="mt-1 hidden justify-start sm:flex" />
                 ) : null}
               </div>
               {showDetailedCallingPointLiveTimes && liveService ? (
-                <RailDepartureLiveTime
-                  service={liveService}
-                  detailed
-                  className="shrink-0 sm:hidden"
-                />
-              ) : liveService ? (
-                <RailDepartureLiveTime service={liveService} />
-              ) : null}
+                <RailDepartureLiveTime service={liveService} detailed className="shrink-0 sm:hidden" />
+              ) : liveService ? <RailDepartureLiveTime service={liveService} /> : null}
             </div>
           </div>
 
-          {/* Stops toggle — real flow row between departure and arrival,
-              non-mobile only. Carries the grey connector line straight
-              through it so the departure dot and arrival dot still read
-              as one continuous timeline, with the pill sitting on top
-              at the right. Adds minimal height (py-1) — never a big
-              empty strip. Connector column is forced to the SAME width
-              (w-3) as the departure/arrival dot columns above and below
-              — otherwise this column (which only ever contains the thin
-              line, never a wide dot) auto-shrinks to the line's own
-              width and the line visibly jumps sideways out of line with
-              the dots. */}
-          <div className="hidden sm:flex items-stretch gap-3 px-4 bg-gray-50">
+          <div className="hidden items-stretch gap-3 bg-gray-50 px-4 sm:flex">
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="w-[3px] flex-1 bg-gray-300" />
             </div>
@@ -2695,154 +2660,77 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
             </div>
           </div>
 
-          {/* Mobile one-line summary — toggle is a SIBLING of the
-              journey-mobile-route element (not a child of it), so an
-              external stylesheet rule that hides that element for open
-              bus legs (journey-bus-leg-open) can never take the toggle
-              button down with it. */}
-          <div className="flex sm:hidden items-center gap-1 min-w-0 bg-gray-50">
-            <div className="journey-mobile-route flex-1 px-3 py-1.5 flex items-center gap-1 min-w-0">
-              <span className="font-semibold text-gray-800 text-sm break-words flex-1 min-w-0">
-                {departureStation}
-              </span>
-              <span className="text-gray-400 shrink-0" aria-hidden="true">→</span>
-              <span className="font-semibold text-gray-800 text-sm break-words text-right flex-1 min-w-0">
-                {arrivalStation}
-              </span>
+          <div className="flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden">
+            <div className="journey-mobile-route flex min-w-0 flex-1 items-center gap-1 px-3 py-1.5">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold text-gray-800">{departureStation}</span>
+              <span className="shrink-0 text-gray-400" aria-hidden="true">→</span>
+              <span className="min-w-0 flex-1 break-words text-right text-sm font-semibold text-gray-800">{arrivalStation}</span>
             </div>
-            <div className="shrink-0 pr-3">
-              <StopsToggleControl variant="mobile" />
-            </div>
+            <div className="shrink-0 pr-3"><StopsToggleControl variant="mobile" /></div>
           </div>
 
-          {/* Expandable intermediate stops */}
           {!isDirect && showStops && intermediateStops.length > 0 && (
             <div className="bg-gray-50">
               {intermediateStops.map((stop, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-1">
                   <div className="flex w-3 shrink-0 flex-col items-center">
-                    <div className="w-[3px] h-1.5 bg-gray-300" />
-                    <div className="w-2 h-2 rounded-full bg-gray-300 border border-gray-400" />
-                    <div className="w-[3px] h-1.5 bg-gray-300" />
+                    <div className="h-1.5 w-[3px] bg-gray-300" />
+                    <div className="h-2 w-2 rounded-full border border-gray-400 bg-gray-300" />
+                    <div className="h-1.5 w-[3px] bg-gray-300" />
                   </div>
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm text-gray-500">
-                        {isBus ? stop.name : cleanStationName(stop.name)}
-                      </p>
-                      {isBus && getBusStopLetter(stop) ? (
-                        <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p>
-                      ) : null}
+                      <p className="text-sm text-gray-500">{isBus ? stop.name : cleanStationName(stop.name)}</p>
+                      {isBus && getBusStopLetter(stop) ? <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p> : null}
                       {showDetailedCallingPointLiveTimes ? (
-                        <RailCallingPointLiveTime
-                          point={getLiveCallingPoint(liveService, stop)}
-                          detailed
-                          className="mt-1 hidden justify-start sm:flex"
-                        />
+                        <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} detailed className="mt-1 hidden justify-start sm:flex" />
                       ) : null}
                     </div>
                     {showDetailedCallingPointLiveTimes ? (
-                      <RailCallingPointLiveTime
-                        point={getLiveCallingPoint(liveService, stop)}
-                        detailed
-                        className="shrink-0 sm:hidden"
-                      />
-                    ) : (
-                      <RailCallingPointLiveTime
-                        point={getLiveCallingPoint(liveService, stop)}
-                      />
-                    )}
+                      <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} detailed className="shrink-0 sm:hidden" />
+                    ) : <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} />}
                   </div>
                 </div>
               ))}
 
-              {/* Trailing arrival preview — MOBILE ONLY (flex sm:hidden),
-                  and NON-BUS modes only (!isBus). On narrow screens, adds a
-                  final row to the list so it's obvious the "N stops" count
-                  includes where you get off. Small red dot (vs the grey
-                  ones above) to match the big arrival marker's colour.
-                  Hidden from sm upward — the normal/desktop card already
-                  makes this clear via the larger, separate arrival block
-                  right below the list, so this extra preview row would
-                  just be redundant there. Also hidden for bus legs — for
-                  buses the full arrival block right below repeats the
-                  exact same station name AND "Bus stop X" line, which
-                  reads as an obvious duplicate; tube/rail/tram don't
-                  repeat a secondary line like that so the preview reads
-                  as a helpful summary rather than a duplicate there. */}
               {!isBus && (
-                <div className="flex sm:hidden items-center gap-3 px-4 py-1.5">
+                <div className="flex items-center gap-3 px-4 py-1.5 sm:hidden">
                   <div className="flex w-3 shrink-0 flex-col items-center">
-                    <div className="w-[3px] h-2 bg-gray-300" />
-                    <div className="w-2 h-2 rounded-full bg-red-500 border border-red-600" />
+                    <div className="h-2 w-[3px] bg-gray-300" />
+                    <div className="h-2 w-2 rounded-full border border-red-600 bg-red-500" />
                   </div>
-
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-500">
-                        {arrivalStation}
-                      </p>
-                    </div>
-
-                    <RailCallingPointLiveTime
-                      point={arrivalLivePoint}
-                      detailed
-                      className="shrink-0"
-                    />
+                    <p className="text-sm text-gray-500">{arrivalStation}</p>
+                    <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="shrink-0" />
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* Arrival station */}
-          <div className="journey-station-detail flex items-stretch gap-3 px-4 py-2 bg-gray-50">
+          <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="w-[3px] flex-1 bg-gray-300" />
-              <div className="w-3 h-3 rounded-full bg-red-500 border-2 border-white shadow shrink-0" />
+              <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-red-500 shadow" />
             </div>
             <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold text-gray-800 text-sm">
-                  {arrivalStation}
-                </p>
-
-                {leg.liveRail?.service?.arrival?.platform ? (
-                  <p className="text-xs text-gray-400">
-                    Arrives platform {leg.liveRail.service.arrival.platform}
-                  </p>
-                ) : null}
-
-                {arrivalBusStopLetter ? (
-                  <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p>
-                ) : null}
+                <p className="text-sm font-semibold text-gray-800">{arrivalStation}</p>
+                {leg.liveRail?.service?.arrival?.platform ? <p className="text-xs text-gray-400">Arrives platform {leg.liveRail.service.arrival.platform}</p> : null}
+                {arrivalBusStopLetter ? <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p> : null}
                 {showDetailedCallingPointLiveTimes ? (
-                  <RailCallingPointLiveTime
-                    point={arrivalLivePoint}
-                    detailed
-                    className="mt-1 hidden justify-start sm:flex"
-                  />
+                  <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="mt-1 hidden justify-start sm:flex" />
                 ) : null}
               </div>
               {showDetailedCallingPointLiveTimes ? (
-                <RailCallingPointLiveTime
-                  point={arrivalLivePoint}
-                  detailed
-                  className="shrink-0 sm:hidden"
-                />
-              ) : (
-                <RailCallingPointLiveTime point={arrivalLivePoint} />
-              )}
+                <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="shrink-0 sm:hidden" />
+              ) : <RailCallingPointLiveTime point={arrivalLivePoint} />}
             </div>
           </div>
-
         </div>
 
-        {/* RIGHT — Platform tip or bus image (expanded view only) */}
         {showsMediaPanel && (
-          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${
-            showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[71%]'
-          } shrink-0 bg-gray-50 sm:border-l border-t sm:border-t-0 border-gray-100 px-3 py-3 flex items-center justify-center`}>
+          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[71%]'} shrink-0 border-t border-gray-100 bg-gray-50 px-3 py-3 flex items-center justify-center sm:border-l sm:border-t-0`}>
             {showBusImage ? (
               <img
                 src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
@@ -2850,22 +2738,15 @@ function JourneyLeg({ leg, tip, interchangeableLineChoices = [], showBusImage, s
                 className="w-full max-w-[180px] object-contain"
               />
             ) : showTramImage ? (
-              <img
-                src={tramImg}
-                alt="Tram"
-                className="w-full max-w-[320px] object-contain"
-              />
-            ) : (
-              <PlatformTip tip={tip} />
-            )}
+              <img src={tramImg} alt="Tram" className="w-full max-w-[320px] object-contain" />
+            ) : <PlatformTip tip={tip} />}
           </div>
         )}
-
       </div>
-
     </div>
   )
 }
+
 
 
 
@@ -2884,10 +2765,18 @@ function ExpandedJourney({
   arrivalPlatformLoading = false,
 }) {
   const totalDuration = journey.duration
+  const durationParts = formatJourneyDurationParts(totalDuration)
   const departureTime = formatTime(journey.startDateTime)
   const arrivalTime = formatTime(journey.arrivalDateTime)
-  const isDirect =
-    journey.legs.filter(l => l.mode?.name !== 'walking').length <= 1
+
+  const transitLegCount = journey.legs.filter(
+    leg => leg.mode?.name !== 'walking'
+  ).length
+
+  const isWalkingOnly = transitLegCount === 0
+  const isDirect = transitLegCount <= 1
+  const changes = Math.max(0, transitLegCount - 1)
+
   const fareInfo = getFareInfo(journey)
   const pinkReaderStation = findPinkReaderStation(journey, extractedFares)
 
@@ -2925,8 +2814,30 @@ function ExpandedJourney({
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
-              <p className="font-bold text-3xl">{totalDuration}</p>
-              <p className="text-blue-100 text-sm">mins</p>
+              {durationParts.underOneHour ? (
+                <p className="text-3xl font-bold leading-none">
+                  <span>{durationParts.minutes}</span>
+                  <span className="ml-1 text-[0.95rem] font-medium text-white/92">
+                    min{durationParts.minutes === 1 ? '' : 's'}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-3xl font-bold leading-none">
+                  <span>{durationParts.hours}</span>
+                  <span className="ml-1 text-[0.95rem] font-medium text-white/92">
+                    hr{durationParts.hours === 1 ? '' : 's'}
+                  </span>
+
+                  {durationParts.minutes > 0 && (
+                    <>
+                      <span className="ml-2">{durationParts.minutes}</span>
+                      <span className="ml-1 text-[0.95rem] font-medium text-white/92">
+                        min{durationParts.minutes === 1 ? '' : 's'}
+                      </span>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
             <button
               onClick={onClose}

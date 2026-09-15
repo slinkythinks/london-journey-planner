@@ -57,6 +57,90 @@ function isRailNaptan(id) {
   return id?.startsWith('940G') || id?.startsWith('910G')
 }
 
+function normaliseBoardStationName(value) {
+  return String(value || '')
+    .replace(/ Underground Station$/i, '')
+    .replace(/ Rail Station$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+function isPaddingtonCirclePlatform(platformName) {
+  const platform = String(platformName || '')
+    .trim()
+    .toLowerCase()
+
+  return (
+    /outer rail\s*-\s*platform\s*2\b/.test(platform) ||
+    /inner rail\s*-\s*platform\s*1\b/.test(platform)
+  )
+}
+
+function isEdgwareRoadCirclePlatform(platformName) {
+  const platform = String(platformName || '')
+    .trim()
+    .toLowerCase()
+
+  return (
+    /\bplatform\s*2\b/.test(platform) ||
+    /\bplatform\s*3\b/.test(platform) ||
+    /^2$/.test(platform) ||
+    /^3$/.test(platform)
+  )
+}
+
+function correctPaddingtonCircleDeparture(dep, stationName) {
+  const normalisedStation = normaliseBoardStationName(stationName)
+
+  const isPaddington =
+    normalisedStation === 'paddington'
+
+  const isEdgwareRoadCircle =
+    normalisedStation.includes('edgware road') &&
+    normalisedStation.includes('circle line')
+
+  const isKnownCirclePlatform =
+    isPaddington
+      ? isPaddingtonCirclePlatform(dep?.platformName)
+      : isEdgwareRoadCircle &&
+        isEdgwareRoadCirclePlatform(dep?.platformName)
+
+  if (!isKnownCirclePlatform) {
+    return dep
+  }
+
+  const lineId = String(dep?.lineId || '').trim().toLowerCase()
+  const lineName = String(dep?.lineName || '').trim().toLowerCase()
+
+  const isReportedAsHammersmithAndCity =
+    lineId === 'hammersmith-city' ||
+    lineId === 'hammersmith & city' ||
+    lineName === 'hammersmith & city' ||
+    lineName === 'hammersmith and city'
+
+  if (!isReportedAsHammersmithAndCity) {
+    return dep
+  }
+
+  console.info(
+    '[LiveDepartureBoard] Correcting Circle departure reported as Hammersmith & City:',
+    {
+      stationName,
+      platform: dep.platformName,
+      originalLineId: dep.lineId,
+      originalLineName: dep.lineName,
+      correctedLine: 'circle',
+    }
+  )
+
+  return {
+    ...dep,
+    lineId: 'circle',
+    lineName: 'Circle',
+  }
+}
+
 function LinePill({ lineId, label }) {
   const colour = LINE_COLOURS[lineId?.toLowerCase()] || '#E8251F'
   const rawName = label || LINE_DISPLAY_NAMES[lineId?.toLowerCase()] || lineId
@@ -150,6 +234,38 @@ const PLATFORM_CARVEOUTS = {
       ],
     },
   ],
+  'Paddington': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        { platformName: 'Westbound - Platform 15', columnLabel: 'Platform 15 — Westbound' },
+        { platformName: 'Eastbound - Platform 16', columnLabel: 'Platform 16 — Eastbound' },
+      ],
+    },
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Outer Rail - Platform 2', columnLabel: 'Platform 2 — to Edgware Road only' },
+        { platformName: 'Inner Rail - Platform 1', columnLabel: 'Platform 1 - Southbound' },
+      ],
+    },
+  ],
+  'Edgware Road (Circle Line)': [
+    {
+      lineIds: ['hammersmith-city', 'circle'],
+      platforms: [
+        { platformName: 'Eastbound - Platform 1', columnLabel: 'Platform 1 — Eastbound' },
+        { platformName: 'Westbound - Platform 4', columnLabel: 'Platform 4 — Eastbound' },
+      ],
+    },
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Platform 2', columnLabel: 'Platform 2 — Southbound' },
+        { platformName: 'Platform 3', columnLabel: 'Platform 3 - Southbound' },
+      ],
+    },
+  ],
   'Baker Street': [
     {
       lineIds: ['hammersmith-city', 'circle'],
@@ -222,6 +338,37 @@ const PLATFORM_CARVEOUTS = {
       ],
     },
   ],
+
+  'Bayswater': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Inner Rail - Platform 1', columnLabel: 'Platform 1 - Southbound' },
+        { platformName: 'Outer Rail - Platform 2', columnLabel: 'Platform 2 - towards Paddington' },
+      ],
+    },
+  ],
+  'Notting Hill Gate': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Inner Rail - Platform 1', columnLabel: 'Platform 1 - Southbound' },
+        { platformName: 'Outer Rail - Platform 2', columnLabel: 'Platform 2 - towards Paddington' },
+      ],
+    },
+  ],
+  'High Street Kensington': [
+    {
+      lineIds: ['circle', 'district'],
+      platforms: [
+        { platformName: 'Westbound - Platform 1', columnLabel: 'Platform 1 - Southbound' },
+        { platformName: 'Eastbound - Platform 2', columnLabel: 'Platform 2 - towards Paddington' },
+        { platformName: 'Westbound - Platform 3', columnLabel: 'Platform 3 - Southbound' },
+        { platformName: 'Westbound - Platform 4', columnLabel: 'Platform 4 - Southbound' },
+      ],
+    },
+  ],
+
   'Gloucester Road': [
     {
       lineIds: ['circle', 'district'],
@@ -440,6 +587,10 @@ function LiveDepartureBoard({ data }) {
 
   const { stationName, stationId, departures, empty } = data
 
+  const correctedDepartures = departures.map(dep =>
+    correctPaddingtonCircleDeparture(dep, stationName)
+  )
+
   if (empty || departures.length === 0) {
     return (
       <div className="bg-white rounded-xl shadow-md p-8 text-center text-gray-400">
@@ -451,9 +602,9 @@ function LiveDepartureBoard({ data }) {
   }
 
   // ── Three-way split by NaPTAN prefix ──
-  const busDepartures = departures.filter(dep => isBusNaptan(dep._stopId))
-  const tramDepartures = departures.filter(dep => isTramNaptan(dep._stopId))
-  const railDepartures = departures.filter(dep =>
+  const busDepartures = correctedDepartures.filter(dep => isBusNaptan(dep._stopId))
+  const tramDepartures = correctedDepartures.filter(dep => isTramNaptan(dep._stopId))
+  const railDepartures = correctedDepartures.filter(dep =>
     !isBusNaptan(dep._stopId) && !isTramNaptan(dep._stopId)
   )
 

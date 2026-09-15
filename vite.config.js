@@ -11,7 +11,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'favicon.svg',
-        'icons.svg'
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
       ],
       manifest: {
         name: 'London Journey Planner',
