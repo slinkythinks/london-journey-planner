@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { ArrowUpDown, Bus, MapPin, Search, TrainFront, X } from 'lucide-react'
 import {
   searchStations,
@@ -155,6 +155,21 @@ async function getLocationCoords(station) {
   return null
 }
 
+function prepareJourneySearchResults(results, query) {
+  const prioritised = prioritisePreferredJourneyAddress(results, query)
+
+  const seen = new Set()
+  return prioritised.filter(station => {
+    const key = station.isAddress
+      ? normaliseSearchText(station.name)
+      : normaliseSearchText(cleanStationName(station.name))
+
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -172,8 +187,11 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
 
   const [fromQuery, setFromQuery] = useState('')
   const [toQuery, setToQuery] = useState('')
-  const debouncedFromQuery = useDebounce(fromQuery, 170)
-  const debouncedToQuery = useDebounce(toQuery, 170)
+  const searchCacheRef = useRef(new Map())
+  const latestFromRequestRef = useRef(0)
+  const latestToRequestRef = useRef(0)
+  const debouncedFromQuery = useDebounce(fromQuery, 220)
+  const debouncedToQuery = useDebounce(toQuery, 220)
 
   // ── Notify parent whenever map state changes ──
   // Parent uses this to render the map in the right panel on desktop
@@ -215,26 +233,31 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   }, [debouncedFromQuery])
 
   useEffect(() => {
-    if (debouncedToQuery.length > 2) {
-      searchStations(debouncedToQuery).then(results => {
-        const prioritised = prioritisePreferredJourneyAddress(results, debouncedToQuery)
-
-        const seen = new Set()
-        const deduplicated = prioritised.filter(station => {
-          const key = station.isAddress
-            ? normaliseSearchText(station.name)
-            : normaliseSearchText(cleanStationName(station.name))
-
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
-        })
-
-        setToSuggestions(deduplicated)
-      }).catch(() => setToSuggestions([]))
-    } else {
+    if (debouncedToQuery.length <= 2) {
       setToSuggestions([])
+      return
     }
+
+    const query = normaliseSearchText(debouncedToQuery)
+    const requestId = ++latestToRequestRef.current
+
+    if (searchCacheRef.current.has(query)) {
+      setToSuggestions(searchCacheRef.current.get(query))
+      return
+    }
+
+    searchStations(debouncedToQuery)
+      .then(results => {
+        if (requestId !== latestToRequestRef.current) return
+
+        const prepared = prepareJourneySearchResults(results, debouncedToQuery)
+        searchCacheRef.current.set(query, prepared)
+        setToSuggestions(prepared)
+      })
+      .catch(() => {
+        if (requestId !== latestToRequestRef.current) return
+        setToSuggestions([])
+      })
   }, [debouncedToQuery])
 
   function handleFromChange(e) {

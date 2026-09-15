@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
 import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
 import JourneySearch from './components/JourneySearch'
@@ -2431,6 +2431,10 @@ function JourneyLeg({
   showTip = false,
 }) {
   const [showStops, setShowStops] = useState(false)
+  const [mobileSummaryFitsOneLine, setMobileSummaryFitsOneLine] = useState(false)
+  const mobileSummaryMeasureRef = useRef(null)
+  const mobileSummaryOneLineTextRef = useRef(null)
+  const mobileSummaryToggleMeasureRef = useRef(null)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
@@ -2486,6 +2490,32 @@ function JourneyLeg({
   const showDetailedCallingPointLiveTimes = Boolean(showTip)
   const arrivalLivePoint = getLiveCallingPoint(liveService, leg.arrivalPoint)
   const isLiveRailEligible = isDarwinEligibleLeg(leg)
+  useLayoutEffect(() => {
+    const container = mobileSummaryMeasureRef.current
+    const text = mobileSummaryOneLineTextRef.current
+    const toggle = mobileSummaryToggleMeasureRef.current
+
+    if (!container || !text) {
+      setMobileSummaryFitsOneLine(false)
+      return
+    }
+
+    function measure() {
+      const containerWidth = container.clientWidth
+      const toggleWidth = toggle ? toggle.offsetWidth : 0
+      const availableTextWidth = containerWidth - toggleWidth - 12 // small safety gap
+      const requiredTextWidth = text.scrollWidth
+
+      setMobileSummaryFitsOneLine(requiredTextWidth <= availableTextWidth)
+    }
+
+    measure()
+    window.addEventListener('resize', measure)
+
+    return () => {
+      window.removeEventListener('resize', measure)
+    }
+  }, [departureStation, arrivalStation, numberOfStops, showStops])
 
   function StopsToggleControl({ variant }) {
     if (isDirect) {
@@ -2660,13 +2690,44 @@ function JourneyLeg({
             </div>
           </div>
 
-          <div className="flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden">
-            <div className="journey-mobile-route flex min-w-0 flex-1 items-center gap-1 px-3 py-1.5">
-              <span className="min-w-0 flex-1 break-words text-sm font-semibold text-gray-800">{departureStation}</span>
-              <span className="shrink-0 text-gray-400" aria-hidden="true">→</span>
-              <span className="min-w-0 flex-1 break-words text-right text-sm font-semibold text-gray-800">{arrivalStation}</span>
+          <div
+            ref={mobileSummaryMeasureRef}
+            className="relative flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden"
+          >
+            <div className="journey-mobile-route min-w-0 flex-1 px-3 py-1.5">
+              {mobileSummaryFitsOneLine ? (
+                <div className="min-w-0 whitespace-nowrap text-sm font-semibold text-gray-800 overflow-hidden">
+                  <span>{departureStation}</span>
+                  <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
+                  <span>{arrivalStation}</span>
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <div className="flex min-w-0 items-baseline gap-1">
+                    <span className="break-words text-sm font-semibold text-gray-800">
+                      {departureStation}
+                    </span>
+                    <span className="shrink-0 text-gray-400" aria-hidden="true">→</span>
+                  </div>
+                  <div className="mt-0 text-sm font-semibold text-gray-800 break-words">
+                    {arrivalStation}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="shrink-0 pr-3"><StopsToggleControl variant="mobile" /></div>
+
+            <div ref={mobileSummaryToggleMeasureRef} className="shrink-0 pr-3">
+              <StopsToggleControl variant="mobile" />
+            </div>
+
+            <div className="absolute invisible pointer-events-none whitespace-nowrap">
+              <span
+                ref={mobileSummaryOneLineTextRef}
+                className="text-sm font-semibold"
+              >
+                {departureStation} → {arrivalStation}
+              </span>
+            </div>
           </div>
 
           {!isDirect && showStops && intermediateStops.length > 0 && (
@@ -2791,7 +2852,7 @@ function ExpandedJourney({
 
   return (
     <div className="fixed inset-0 bg-gray-100 z-50 overflow-y-auto">
-      <div className="max-w-6xl mx-auto p-4">
+      <div className="max-w-6xl mx-auto p-4 pb-8 lg:pb-4">
 
         {/* Header */}
         <div className="bg-blue-600 rounded-xl text-white px-4 py-4 flex items-center justify-between mb-4 shadow-lg">
@@ -2804,12 +2865,11 @@ function ExpandedJourney({
                 </p>
               )}
               <span className="text-blue-200 text-sm">·</span>
-              <span className="text-blue-100 text-sm">
-                {isDirect
-                  ? '🟢 Direct'
-                  : `🔄 ${journey.legs.filter(l => l.mode?.name !== 'walking').length - 1} change(s)`
-                }
-              </span>
+                <span className="text-blue-100 text-sm">
+                    {isDirect
+                      ? 'Direct'
+                      : `${changes} change${changes !== 1 ? 's' : ''}`}
+                  </span>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -4162,6 +4222,18 @@ function App() {
   const [pinkRouteResults, setPinkRouteResults] = useState({})
   const [arrivalPlatformLoading, setArrivalPlatformLoading] = useState(false)
 
+  useEffect(() => {
+    if (selectedJourney) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [selectedJourney])
+
   function getJourneyModes(journeys) {
     const journey = journeys[0]
     if (!journey) return { fromMode: null, toMode: null }
@@ -5348,7 +5420,11 @@ function App() {
       </div>
 
       {/* ── Mobile bottom tab bar — only visible below lg ── */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-[1000]">
+      <div
+        className={`${
+          selectedJourney ? 'hidden' : 'fixed bottom-0 left-0 right-0'
+        } lg:hidden bg-white border-t border-gray-200 shadow-lg z-[1000]`}
+      >
         <div className="grid grid-cols-3 h-16">
           {[
             { id: 'journey',    Icon: MapPinned, label: 'Journey' },

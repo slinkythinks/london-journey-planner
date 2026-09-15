@@ -87,6 +87,36 @@ function getDarwinLineMeta(departure) {
   return { type: 'national-rail', lineId: 'national-rail', label: 'National Rail' };
 }
 
+function getBranchPortionLabel(index, branchCount, coachCount) {
+  const safeCoachCount = Number(coachCount)
+
+  if (branchCount === 2 && safeCoachCount === 8) {
+    return index === 0
+      ? 'Front 4 carriages continue to'
+      : 'Rear 4 carriages continue to'
+  }
+
+  if (branchCount === 2 && safeCoachCount === 10) {
+    return index === 0
+      ? 'Front 5 carriages continue to'
+      : 'Rear 5 carriages continue to'
+  }
+
+  if (branchCount === 2) {
+    return index === 0
+      ? 'Front portion continues to'
+      : 'Rear portion continues to'
+  }
+
+  if (branchCount === 3) {
+    if (index === 0) return 'Front portion continues to'
+    if (index === 1) return 'Middle portion continues to'
+    return 'Rear portion continues to'
+  }
+
+  return `Portion ${index + 1} continues to`
+}
+
 function CallingPointsPanel({ departure }) {
   const callingPoints = Array.isArray(departure?.callingPoints) ? departure.callingPoints : [];
   const destinationBranches = Array.isArray(departure?.destinationBranches)
@@ -101,6 +131,18 @@ function CallingPointsPanel({ departure }) {
   const splitStation = departure?.splitStation;
   const formation = departure?.formation || { coachCount: 0, coaches: [], hasLoadingData: false };
   const coaches = Array.isArray(formation?.coaches) ? formation.coaches : [];
+
+  const resolvedCoachCount =
+    formation?.coachCount > 0
+      ? formation.coachCount
+      : departure?.length > 0
+      ? departure.length
+      : 0
+
+  const coachesWithKnownLoading = coaches.filter(coach => {
+    const loading = coach?.loading
+    return loading != null && String(loading).toLowerCase() !== 'unknown'
+  })
 
   function CallingPointsTable({ points }) {
     const branchCancellationStats = {
@@ -179,7 +221,6 @@ function CallingPointsPanel({ departure }) {
     <div className="border-t border-gray-100 bg-gray-50 px-3 py-3 sm:px-4 sm:py-4">
       <div className="flex flex-col gap-3 sm:gap-4">
         {(
-          departure?.rsid ||
           departure?.futureDelay ||
           departure?.futureCancellation ||
           departure?.isReverseFormation ||
@@ -188,11 +229,6 @@ function CallingPointsPanel({ departure }) {
         ) ? (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2 text-xs text-gray-600">
-              {departure?.rsid ? (
-                <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
-                  RSID: {departure.rsid}
-                </span>
-              ) : null}
               {departure?.futureDelay ? (
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">
                   Future delay indicated
@@ -240,12 +276,16 @@ function CallingPointsPanel({ departure }) {
             {branches.map((branch, index) => (
               <div key={`${branch.destination || 'branch'}-${index}`} className={index > 0 ? 'mt-4 border-t border-gray-200 pt-4' : ''}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
-                    {branches.length > 1 ? `Branch ${index + 1} calling points` : 'Calling points'}
-                  </div>
                   {branches.length > 1 ? (
-                    <span className="text-sm font-semibold text-gray-800">to {cleanStationName(branch.destination || 'Unknown destination')}</span>
-                  ) : null}
+                    <span className="text-sm font-semibold text-gray-800">
+                      {getBranchPortionLabel(index, branches.length, resolvedCoachCount)}{' '}
+                      {cleanStationName(branch.destination || 'Unknown destination')}
+                    </span>
+                  ) : (
+                    <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                      Calling points
+                    </div>
+                  )}
                 </div>
                 <CallingPointsTable
                   points={sharedCallingPoints.length > 0
@@ -272,11 +312,11 @@ function CallingPointsPanel({ departure }) {
             </div>
           </div>
 
-          {coaches.length > 0 ? (
+          {coachesWithKnownLoading.length > 0 ? (
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-gray-500">Coach loading</div>
               <div className="mt-2 flex flex-col gap-2">
-                {coaches.map((coach, index) => (
+                {coachesWithKnownLoading.map((coach, index) => (
                   <div key={`${coach.number || 'coach'}-${index}`} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 ring-1 ring-gray-200">
                     <div>
                       <div className="text-sm font-medium text-gray-800">

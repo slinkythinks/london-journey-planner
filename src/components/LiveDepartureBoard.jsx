@@ -632,7 +632,7 @@ function LiveDepartureBoard({ data }) {
 
     return (
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* ── Coloured line dot ── */}
           {lineDotColour && (
             <div
@@ -721,7 +721,14 @@ function LiveDepartureBoard({ data }) {
     }, {})
 
     const stops = Object.entries(byStop).map(([stopId, stopDeps]) => {
-      const platformLetter = stopDeps[0]?.platformName || '?'
+      const rawPlatformLetter = String(stopDeps[0]?.platformName || '').trim()
+      const platformLetter =
+        rawPlatformLetter &&
+        rawPlatformLetter.toLowerCase() !== 'null' &&
+        rawPlatformLetter.toLowerCase() !== 'undefined'
+          ? rawPlatformLetter
+          : ''
+
       const stopTowards = stopDeps[0]?._stopTowards || ''
 
       const byRoute = stopDeps.reduce((acc, dep) => {
@@ -759,7 +766,7 @@ function LiveDepartureBoard({ data }) {
               <div key={stopId} className="w-full bg-white rounded-xl shadow-md overflow-hidden">
                 <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
                   <p className="font-bold text-gray-700 text-base">
-                    Bus Stop {platformLetter}
+                    Bus Stop{platformLetter ? ` ${platformLetter}` : ''}
                     {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
                   </p>
                   <button
@@ -815,7 +822,7 @@ function LiveDepartureBoard({ data }) {
             <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
               <Bus size={18} aria-hidden="true" />
               <p className="font-bold text-gray-700 text-base mr-auto">
-                Bus Stop {platformLetter}
+                Bus Stop{platformLetter ? ` ${platformLetter}` : ''}
                 {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
               </p>
               <button
