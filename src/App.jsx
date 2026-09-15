@@ -1123,14 +1123,6 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     return null
   }
 
-  // ── Build relevantLegs, dropping non-OSI walking legs ──
-  // A walking leg that ISN'T a recognised OSI means the passenger
-  // physically taps out at one station and taps back in at another —
-  // i.e. two separate PAYG journey stages, not one continuous through
-  // fare. We still drop the walk itself (as before), but we now mark
-  // the transit leg that follows it with `_fareChainBreak: true` so the
-  // through-fare grouping logic below knows not to silently bridge two
-  // disconnected stages into a single fare lookup.
   const relevantLegs = []
   let pendingFareChainBreak = false
 
@@ -2807,11 +2799,6 @@ function JourneyLeg({
     </div>
   )
 }
-
-
-
-
-
 
 
 // ─────────────────────────────────────────────
