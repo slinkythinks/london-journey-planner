@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Lightbulb, Search, X } from 'lucide-react'
 import { searchStations } from '../api/tfl'
+import { searchOfflinePlatformTipStations } from '../data/platformTipStationIndex'
 
 // ── HELPER — Clean up station names (same as PlatformTipsResults.jsx) ──
 function cleanStationName(name) {
@@ -440,6 +441,20 @@ function PlatformTipsSearch({ onSelection }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [selectedStation, setSelectedStation] = useState(null)
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
+
+  useEffect(() => {
+    const markOnline = () => setIsOnline(true)
+    const markOffline = () => setIsOnline(false)
+
+    window.addEventListener('online', markOnline)
+    window.addEventListener('offline', markOffline)
+
+    return () => {
+      window.removeEventListener('online', markOnline)
+      window.removeEventListener('offline', markOffline)
+    }
+  }, [])
 
   const handleStationSearch = async (query) => {
     setSearchQuery(query)
@@ -450,19 +465,27 @@ function PlatformTipsSearch({ onSelection }) {
       return
     }
 
+    // Offline search is deliberately limited to stations that have authored
+    // platform tips in platformTips.json. No TfL request is attempted.
+    if (!isOnline) {
+      const offlineResults = searchOfflinePlatformTipStations(query)
+      setSearchResults(buildMergedPlatformTipsSearchResults(offlineResults, query))
+      return
+    }
+
     try {
       const results = await searchStations(query)
-      const transitStations = results.filter(s =>
-        !s.isAddress &&
-        s.modes?.some(m =>
-          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail'].includes(m)
+      const transitStations = results.filter(station =>
+        !station.isAddress &&
+        station.modes?.some(mode =>
+          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail']
+            .includes(mode)
         )
       )
 
-      const mergedResults = buildMergedPlatformTipsSearchResults(transitStations, query)
-      setSearchResults(mergedResults)
-    } catch (err) {
-      console.error('Station search failed:', err)
+      setSearchResults(buildMergedPlatformTipsSearchResults(transitStations, query))
+    } catch (error) {
+      console.error('Station search failed:', error)
       setSearchResults([])
     }
   }
@@ -496,6 +519,12 @@ function PlatformTipsSearch({ onSelection }) {
         <p className="font-bold text-lg flex items-center gap-2"><Lightbulb size={20} aria-hidden="true" />Platform Tips</p>
         <p className="text-purple-100 text-sm">Find the best carriage position</p>
       </div>
+
+      {!isOnline ? (
+        <div className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <strong>Offline mode.</strong> Platform tips are available for stations in this guide. Live journeys, departures and maps need a connection.
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
         <div className="relative z-50">
