@@ -1,4 +1,5 @@
 import { getCrsForNaptan, getCrsForStationName } from '../data/naptanToCrs'
+import { isNationalRailLikeValue, normaliseNationalRailValue } from './nationalRail'
 
 const DARWIN_ELIGIBLE_MODES = new Set([
   'national-rail',
@@ -90,7 +91,7 @@ function getLegOperator(leg) {
 }
 
 function getOperatorKey(value) {
-  const normalised = normaliseText(value)
+  const normalised = normaliseNationalRailValue(value)
   if (!normalised) return null
 
   return Object.entries(OPERATOR_ALIASES).find(([, aliases]) =>
@@ -287,8 +288,22 @@ function getArrivalTimingScore(difference, label) {
 }
 
 export function isDarwinEligibleLeg(leg) {
-  const mode = String(leg?.mode?.name || leg?.mode?.id || '').toLowerCase()
-  return DARWIN_ELIGIBLE_MODES.has(mode)
+  const mode = normaliseNationalRailValue(leg?.mode?.name || leg?.mode?.id)
+  const lineId = normaliseNationalRailValue(
+    leg?.routeOptions?.[0]?.lineIdentifier?.id
+  )
+  const lineName = normaliseNationalRailValue(
+    leg?.routeOptions?.[0]?.name
+  )
+
+  return (
+    DARWIN_ELIGIBLE_MODES.has(mode) ||
+    DARWIN_ELIGIBLE_MODES.has(lineId) ||
+    DARWIN_ELIGIBLE_MODES.has(lineName) ||
+    isNationalRailLikeValue(mode) ||
+    isNationalRailLikeValue(lineId) ||
+    isNationalRailLikeValue(lineName)
+  )
 }
 
 export function getLegCrs(leg) {

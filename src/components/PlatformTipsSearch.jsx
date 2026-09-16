@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Lightbulb, Search, X } from 'lucide-react'
 import { searchStations } from '../api/tfl'
 import { searchOfflinePlatformTipStations } from '../data/platformTipStationIndex'
+import { isNationalRailLikeValue } from '../utils/nationalRail'
 
 // ── HELPER — Clean up station names (same as PlatformTipsResults.jsx) ──
 function cleanStationName(name) {
@@ -42,6 +43,69 @@ function cleanStationName(name) {
   }
 
   return cleaned.trim()
+}
+
+function normaliseSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s&-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function matchesSearchQuery(name, query, aliases = []) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText) return true
+
+  const candidates = [
+    normaliseSearchText(name),
+    ...aliases.map(normaliseSearchText),
+  ].filter(Boolean)
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  return candidates.some(candidate =>
+    candidate.includes(queryText) ||
+    queryWords.every(word => candidate.includes(word))
+  )
+}
+
+function getStationSearchScore(name, query, aliases = []) {
+  const nameLower = normaliseSearchText(cleanStationName(name))
+  const queryLower = normaliseSearchText(query)
+  const aliasTexts = aliases.map(alias => normaliseSearchText(alias))
+
+  if (!nameLower || !queryLower) return 0
+
+  const nameWords = nameLower.split(/\s+/)
+  const queryWords = queryLower.split(/\s+/).filter(Boolean)
+  const firstWord = nameWords[0] || ''
+
+  const allCandidateTexts = [nameLower, ...aliasTexts]
+
+  if (allCandidateTexts.some(text => text === queryLower)) return 10
+  if (firstWord === queryLower && nameWords.length > 1) return 9
+  if (allCandidateTexts.some(text => text.startsWith(queryLower + ' '))) return 8
+  if (allCandidateTexts.some(text => text.startsWith(queryLower))) return 7
+
+  if (
+    queryWords.length > 1 &&
+    allCandidateTexts.some(text => {
+      const words = text.split(/\s+/)
+      return queryWords.every(word => words.some(candidateWord => candidateWord.startsWith(word)))
+    })
+  ) {
+    return 6
+  }
+
+  if (firstWord.startsWith(queryLower)) return 5
+  if (nameWords.some(word => word.startsWith(queryLower))) return 4
+  if (allCandidateTexts.some(text => queryWords.every(word => text.includes(word)))) return 3
+  if (allCandidateTexts.some(text => text.includes(queryLower))) return 2
+
+  return 0
 }
 
 // ── PLATFORM TIPS STATION MERGE WHITELIST ──
@@ -167,7 +231,7 @@ function isKingsCrossNationalRailPlatformTipsGroup(station) {
   const cleaned = normalisePlatformTipsStationName(station?.name || '')
   const modes = station?.modes || []
   const hasNationalRail = modes.some(mode =>
-    ['national-rail', 'international-rail'].includes(String(mode || '').toLowerCase())
+    isNationalRailLikeValue(mode) || String(mode || '').toLowerCase() === 'international-rail'
   )
 
   if (!hasNationalRail) return false
@@ -184,7 +248,7 @@ function isStPancrasNationalRailPlatformTipsGroup(station) {
   const cleaned = normalisePlatformTipsStationName(station?.name || '')
   const modes = station?.modes || []
   const hasNationalRail = modes.some(mode =>
-    ['national-rail', 'international-rail'].includes(String(mode || '').toLowerCase())
+    isNationalRailLikeValue(mode) || String(mode || '').toLowerCase() === 'international-rail'
   )
 
   if (!hasNationalRail) return false
@@ -424,17 +488,18 @@ function buildMergedPlatformTipsSearchResults(stations, query) {
 
   const queryLower = String(query || '').toLowerCase().trim()
 
-  return Array.from(grouped.values()).filter(station => {
-    if (!queryLower) return true
-
-    const displayName = normalisePlatformTipsStationName(station.name)
-    const aliases = station.platformTipsSearchAliases || []
-
-    return (
-      displayName.includes(queryLower) ||
-      aliases.some(alias => alias.includes(queryLower))
+  return Array.from(grouped.values())
+    .filter(station =>
+      matchesSearchQuery(
+        station.name,
+        query,
+        station.platformTipsSearchAliases || []
+      )
     )
-  })
+    .sort((a, b) =>
+      getStationSearchScore(b.name, query, b.platformTipsSearchAliases || []) -
+      getStationSearchScore(a.name, query, a.platformTipsSearchAliases || [])
+    )
 }
 
 function PlatformTipsSearch({ onSelection }) {
@@ -479,7 +544,7 @@ function PlatformTipsSearch({ onSelection }) {
         !station.isAddress &&
         station.modes?.some(mode =>
           ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail']
-            .includes(mode)
+            .includes(String(mode || '').toLowerCase())
         )
       )
 

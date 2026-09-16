@@ -12,6 +12,33 @@ const HUB_KGX = 'HUBKGX'
 const KGX_NAPTAN = '910GKNGX'
 const STP_NAPTAN = '910GSTPX'
 
+function normaliseSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s&-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function matchesSearchQuery(name, query, aliases = []) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText) return true
+
+  const candidates = [
+    normaliseSearchText(name),
+    ...aliases.map(normaliseSearchText),
+  ].filter(Boolean)
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  return candidates.some(candidate =>
+    candidate.includes(queryText) ||
+    queryWords.every(word => candidate.includes(word))
+  )
+}
+
 function useDebounce(value, delay) {
   const [debouncedValue, setDebouncedValue] = useState(value)
   useEffect(() => {
@@ -41,16 +68,39 @@ function isTubeLikeMode(mode) {
   return ['tube', 'dlr', 'overground', 'elizabeth-line'].includes(String(mode || '').toLowerCase())
 }
 
-function getStationSearchScore(name, query) {
-  const nameLower = cleanStationName(name).toLowerCase().trim()
-  const queryLower = String(query || '').toLowerCase().trim()
+function getStationSearchScore(name, query, aliases = []) {
+  const nameLower = normaliseSearchText(cleanStationName(name))
+  const queryLower = normaliseSearchText(query)
+  const aliasTexts = aliases.map(alias => normaliseSearchText(alias))
 
   if (!nameLower || !queryLower) return 0
-  if (nameLower === queryLower) return 5
-  if (nameLower.startsWith(queryLower)) return 4
-  if (nameLower.split(/\s+/)[0].startsWith(queryLower)) return 3
-  if (nameLower.split(/\s+/).some(word => word.startsWith(queryLower))) return 2
-  if (nameLower.includes(queryLower)) return 1
+
+  const nameWords = nameLower.split(/\s+/)
+  const queryWords = queryLower.split(/\s+/).filter(Boolean)
+  const firstWord = nameWords[0] || ''
+
+  const allCandidateTexts = [nameLower, ...aliasTexts]
+
+  if (allCandidateTexts.some(text => text === queryLower)) return 10
+  if (firstWord === queryLower && nameWords.length > 1) return 9
+  if (allCandidateTexts.some(text => text.startsWith(queryLower + ' '))) return 8
+  if (allCandidateTexts.some(text => text.startsWith(queryLower))) return 7
+
+  if (
+    queryWords.length > 1 &&
+    allCandidateTexts.some(text => {
+      const words = text.split(/\s+/)
+      return queryWords.every(word => words.some(candidateWord => candidateWord.startsWith(word)))
+    })
+  ) {
+    return 6
+  }
+
+  if (firstWord.startsWith(queryLower)) return 5
+  if (nameWords.some(word => word.startsWith(queryLower))) return 4
+  if (allCandidateTexts.some(text => queryWords.every(word => text.includes(word)))) return 3
+  if (allCandidateTexts.some(text => text.includes(queryLower))) return 2
+
   return 0
 }
 
@@ -161,6 +211,16 @@ function getSpecialMergeMeta(station) {
       selectionType: 'kingscross-tube',
       forcedId: HUB_KGX,
       forcedModes: ['tube', 'dlr', 'overground', 'elizabeth-line'],
+      searchAliases: [
+        "king's cross",
+        'kings cross',
+        'st pancras',
+        'st pancras international',
+        "king's cross st pancras",
+        "king's cross st. pancras",
+        "king's cross & st pancras intl",
+        'kings cross & st pancras intl',
+      ],
     }
   }
 
@@ -171,6 +231,12 @@ function getSpecialMergeMeta(station) {
       modeCategory: 'interchange',
       selectionType: 'kingscross-rail-bus',
       forcedModes: ['national-rail', 'bus'],
+      searchAliases: [
+        "king's cross",
+        'kings cross',
+        "london king's cross",
+        'london kings cross',
+      ],
     }
   }
 
@@ -181,6 +247,12 @@ function getSpecialMergeMeta(station) {
       modeCategory: 'interchange',
       selectionType: 'kingscross-rail-bus',
       forcedModes: ['national-rail', 'bus'],
+      searchAliases: [
+        "king's cross",
+        'kings cross',
+        "london king's cross",
+        'london kings cross',
+      ],
     }
   }
 
@@ -191,6 +263,12 @@ function getSpecialMergeMeta(station) {
       modeCategory: 'interchange',
       selectionType: 'stpancras-rail-bus',
       forcedModes: ['national-rail', 'international-rail', 'bus'],
+      searchAliases: [
+        'st pancras',
+        'st pancras international',
+        "london st pancras",
+        "london st pancras international",
+      ],
     }
   }
 
@@ -201,6 +279,12 @@ function getSpecialMergeMeta(station) {
       modeCategory: 'interchange',
       selectionType: 'stpancras-rail-bus',
       forcedModes: ['national-rail', 'international-rail', 'bus'],
+      searchAliases: [
+        'st pancras',
+        'st pancras international',
+        "london st pancras",
+        "london st pancras international",
+      ],
     }
   }
 
@@ -211,6 +295,11 @@ function getSpecialMergeMeta(station) {
       modeCategory: 'interchange',
       selectionType: 'sutton-rail-bus',
       forcedModes: ['national-rail', 'bus'],
+      searchAliases: [
+        'sutton',
+        'sutton london',
+        'sutton (london)',
+      ],
     }
   }
 
@@ -503,6 +592,12 @@ function LiveDepartureSearch({ onDeparturesChange }) {
               const existing = mergedMap.get(mergeKey)
               existing.allIds.push(s.id)
               existing.modes = [...new Set([...(existing.modes || []), ...modes, ...(special?.forcedModes || [])])]
+              existing.searchAliases = [
+              ...new Set([
+                ...(existing.searchAliases || []),
+                ...(special?.searchAliases || []),
+              ]),
+            ]
               existing.isMerged = true
             } else {
               mergedMap.set(mergeKey, {
@@ -513,6 +608,7 @@ function LiveDepartureSearch({ onDeparturesChange }) {
                 isMerged: Boolean(special),
                 modeCategory,
                 selectionType: special?.selectionType || null,
+                searchAliases: special?.searchAliases || [],
               })
             }
           })
@@ -521,10 +617,18 @@ function LiveDepartureSearch({ onDeparturesChange }) {
             .map(item => ({
               ...item,
               allIds: [...new Set(item.allIds.filter(Boolean))],
+              searchAliases: [
+                item.name,
+                ...(item.searchAliases || []),
+              ],
             }))
+            .filter(item =>
+              matchesSearchQuery(item.name, debouncedQuery, item.searchAliases || [])
+            )
             .sort((a, b) => {
-              const scoreDifference = getStationSearchScore(b.name, debouncedQuery) -
-                getStationSearchScore(a.name, debouncedQuery)
+              const scoreDifference =
+                getStationSearchScore(b.name, debouncedQuery, b.searchAliases || []) -
+                getStationSearchScore(a.name, debouncedQuery, a.searchAliases || [])
               if (scoreDifference !== 0) return scoreDifference
 
               const aIsBusOnly = isBusOnlyStation(a)

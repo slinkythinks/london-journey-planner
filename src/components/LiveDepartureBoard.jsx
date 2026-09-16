@@ -57,6 +57,39 @@ function isRailNaptan(id) {
   return id?.startsWith('940G') || id?.startsWith('910G')
 }
 
+function formatBusTowards(value) {
+  return String(value || '')
+    .replace(/\s+or\s+/gi, ' or ')
+    .trim()
+}
+
+function getPlatformNumber(platformName) {
+  const value = String(platformName || '').trim()
+
+  const match = value.match(/\bplatform\s*(\d+)\b/i) ||
+    value.match(/^(\d+)$/)
+
+  return match ? Number(match[1]) : Number.POSITIVE_INFINITY
+}
+
+function sortPlatformsNumerically(platformEntries) {
+  return platformEntries.slice().sort(([platformA], [platformB]) => {
+    const numberA = getPlatformNumber(platformA)
+    const numberB = getPlatformNumber(platformB)
+
+    if (numberA !== numberB) {
+      return numberA - numberB
+    }
+
+    // Preserve a stable alphabetical fallback for unknown/equal labels.
+    return String(platformA).localeCompare(
+      String(platformB),
+      undefined,
+      { numeric: true, sensitivity: 'base' }
+    )
+  })
+}
+
 function normaliseBoardStationName(value) {
   return String(value || '')
     .replace(/ Underground Station$/i, '')
@@ -96,12 +129,23 @@ function correctPaddingtonCircleDeparture(dep, stationName) {
   const isPaddington =
     normalisedStation === 'paddington'
 
+  const isBayswater =
+    normalisedStation === 'bayswater'
+
+  const isNottingHillGate =
+    normalisedStation === 'notting hill gate'
+
   const isEdgwareRoadCircle =
     normalisedStation.includes('edgware road') &&
     normalisedStation.includes('circle line')
 
+  // Paddington, Bayswater and Notting Hill Gate use the same
+  // Outer Rail / Inner Rail platform correction.
+  const usesOuterInnerRailCorrection =
+    isPaddington || isBayswater || isNottingHillGate
+
   const isKnownCirclePlatform =
-    isPaddington
+    usesOuterInnerRailCorrection
       ? isPaddingtonCirclePlatform(dep?.platformName)
       : isEdgwareRoadCircle &&
         isEdgwareRoadCirclePlatform(dep?.platformName)
@@ -141,7 +185,7 @@ function correctPaddingtonCircleDeparture(dep, stationName) {
   }
 }
 
-function LinePill({ lineId, label }) {
+function LinePill({ lineId, label, compact = false }) {
   const colour = LINE_COLOURS[lineId?.toLowerCase()] || '#E8251F'
   const rawName = label || LINE_DISPLAY_NAMES[lineId?.toLowerCase()] || lineId
   const name = label ? rawName?.toUpperCase() : rawName
@@ -149,7 +193,11 @@ function LinePill({ lineId, label }) {
 
   return (
     <span
-      className="px-3 py-1.5 rounded-lg text-sm font-bold"
+      className={
+        compact
+          ? 'rounded-md px-2 py-0.5 text-xs font-bold'
+          : 'rounded-lg px-3 py-1.5 text-sm font-bold'
+      }
       style={{
         backgroundColor: colour,
         color: isLight ? '#1a1a1a' : '#ffffff',
@@ -255,7 +303,7 @@ const PLATFORM_CARVEOUTS = {
       lineIds: ['hammersmith-city', 'circle'],
       platforms: [
         { platformName: 'Eastbound - Platform 1', columnLabel: 'Platform 1 — Eastbound' },
-        { platformName: 'Westbound - Platform 4', columnLabel: 'Platform 4 — Eastbound' },
+        { platformName: 'Westbound - Platform 4', columnLabel: 'Platform 4 — Westbound' },
       ],
     },
     {
@@ -729,7 +777,9 @@ function LiveDepartureBoard({ data }) {
           ? rawPlatformLetter
           : ''
 
-      const stopTowards = stopDeps[0]?._stopTowards || ''
+      const stopTowards = formatBusTowards(
+        stopDeps[0]?._stopTowards || ''
+      )
 
       const byRoute = stopDeps.reduce((acc, dep) => {
         const route = dep.lineId || dep.lineName || 'Unknown'
@@ -789,21 +839,32 @@ function LiveDepartureBoard({ data }) {
                     return (
                       <div
                         key={`${dep.vehicleId || route}-${dep.expectedArrival || index}`}
-                        className="px-3 py-2 flex items-center gap-2"
+                        className="grid grid-cols-[auto_minmax(0,1fr)_3.5rem] items-center gap-2 px-3 py-1.5"
                       >
-                        <LinePill lineId="bus" label={route} />
-                        <div className="ml-auto min-w-0 flex items-center justify-end gap-3">
-                          <span className="text-sm text-gray-600 whitespace-normal break-words text-right">{destination}</span>
-                          <span className={`text-xs font-bold px-2 py-1 rounded-full shrink-0 ${
+                        {/* Route */}
+                        <LinePill
+                          lineId="bus"
+                          label={route}
+                          compact
+                        />
+
+                        {/* Destination — right-aligned in the flexible middle column */}
+                        <span className="min-w-0 text-right text-sm leading-tight text-gray-600 whitespace-normal break-words">
+                          {destination}
+                        </span>
+
+                        {/* Time/status — narrow fixed right-hand column */}
+                        <span
+                          className={`w-14 justify-self-end rounded-full px-1.5 py-1 text-center text-xs font-bold ${
                             minsAway <= 2
                               ? 'bg-red-100 text-red-600'
                               : minsAway <= 5
                               ? 'bg-orange-100 text-orange-600'
                               : 'bg-green-100 text-green-600'
-                          }`}>
-                            {minsAway === 0 ? 'Due' : `${minsAway}m`}
-                          </span>
-                        </div>
+                          }`}
+                        >
+                          {minsAway === 0 ? 'Due' : `${minsAway}m`}
+                        </span>
                       </div>
                     )
                   })}
@@ -950,18 +1011,25 @@ function LiveDepartureBoard({ data }) {
               : Object.keys(platforms).length === 2 ? 'md:grid-cols-2'
               : 'md:grid-cols-3'
             }`}>
-              {Object.entries(platforms).map(([platform, platformDeps]) => (
-                <div key={platform} className="p-3">
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 pb-1.5 border-b border-gray-100">
-                    {platform}
-                  </p>
-                  <div className="flex flex-col gap-1.5">
-                    {platformDeps.slice(0, 6).map((dep, j) => (
-                      <DepartureRow key={j} dep={dep} />
-                    ))}
+              {sortPlatformsNumerically(Object.entries(platforms)).map(
+                ([platform, platformDeps]) => (
+                  <div key={platform} className="p-3">
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 pb-1.5 border-b border-gray-100">
+                      {platform}
+                    </p>
+
+                    <div className="flex flex-col gap-1.5">
+                      {platformDeps
+                        .slice()
+                        .sort((a, b) => a.timeToStation - b.timeToStation)
+                        .slice(0, 6)
+                        .map((dep, j) => (
+                          <DepartureRow key={j} dep={dep} />
+                        ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              )}
             </div>
           </div>
         ))}

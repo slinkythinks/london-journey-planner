@@ -34,6 +34,46 @@ async function resolveStationId(id) {
   throw new Error(`Could not resolve hub code: ${id}`)
 }
 
+export async function resolveNationalRailUndergroundStops(stopId) {
+  const id = String(stopId || '').trim()
+  if (!id) {
+    return { nationalRailId: null, tubeId: null }
+  }
+
+  try {
+    const response = await fetch(
+      `${BASE_URL}/StopPoint/${encodeURIComponent(id)}?app_key=${API_KEY}`
+    )
+    if (!response.ok) {
+      return { nationalRailId: null, tubeId: null }
+    }
+
+    const data = await response.json()
+    const candidates = [
+      ...(Array.isArray(data?.children) ? data.children : []),
+      data,
+    ]
+
+    const nationalRail = candidates.find(point =>
+      String(point?.id || point?.naptanId || '').toUpperCase().startsWith('910G') &&
+      (point?.modes || []).includes('national-rail')
+    )
+
+    const tube = candidates.find(point =>
+      String(point?.id || point?.naptanId || '').toUpperCase().startsWith('940GZZLU') &&
+      (point?.modes || []).includes('tube')
+    )
+
+    return {
+      nationalRailId: nationalRail?.id || nationalRail?.naptanId || null,
+      tubeId: tube?.id || tube?.naptanId || null,
+    }
+  } catch (error) {
+    console.warn('Could not resolve NR/Tube interchange stops:', id, error)
+    return { nationalRailId: null, tubeId: null }
+  }
+}
+
 // ── INTERNAL HELPER — fetch journeys for a single from/to/preference ──
 async function fetchJourneys(resolvedFrom, resolvedTo, preference, timeOptions = {}) {
   // ── Guard against invalid IDs causing ERR_NAME_NOT_RESOLVED ──

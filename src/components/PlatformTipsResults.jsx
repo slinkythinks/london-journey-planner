@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import platformTipsData from '../data/platformTips.json'
 import { LINE_COLOURS } from '../data/lineColours'
+import { isNationalRailLikeTip } from '../utils/nationalRail'
 
 function cleanStationName(name) {
   if (!name) return ''
@@ -270,6 +271,24 @@ function formatLineName(lineId) {
     southern: 'Southern',
     thameslink: 'Thameslink',
     'west midlands trains': 'West Midlands Trains',
+    'south western railway': 'South Western Railway',
+    'london northwestern railway': 'London Northwestern Railway',
+    'great northern': 'Great Northern',
+    'southeastern': 'Southeastern',
+    'great western railway': 'Great Western Railway',
+    'greater anglia': 'Greater Anglia',
+    'heathrow express': 'Heathrow Express',
+    'gatwick express': 'Gatwick Express',
+    'crosscountry': 'CrossCountry',
+    'cross country': 'CrossCountry',
+    'east midlands railway': 'East Midlands Railway',
+    'avanti west coast': 'Avanti West Coast',
+    'c2c': 'c2c',
+    'chiltern railways': 'Chiltern Railways',
+    'transport for wales': 'Transport for Wales',
+    'london overground': 'London Overground',
+    'lner': 'LNER',
+    'london northeastern railway': 'LNER',
   }
 
   return formattedNames[lineId_lower] || (lineId.charAt(0).toUpperCase() + lineId.slice(1))
@@ -288,14 +307,6 @@ function getDirectionFromTipId(tipId) {
     sb: 'Southbound',
   }
   return directionMap[direction] || null
-}
-
-function isNationalRailTip(tip) {
-  const lines = Array.isArray(tip?.line) ? tip.line : [tip?.line]
-  return lines.some(line => {
-    const cleaned = String(line || '').toLowerCase().trim()
-    return cleaned === 'national-rail' || cleaned === 'southern' || cleaned.includes('rail') || cleaned === 'thameslink'
-  })
 }
 
 function normalisePlatformValue(value) {
@@ -328,6 +339,13 @@ function getNationalRailPlatforms(tip) {
 
   const single = normalisePlatformValue(platforms)
   return single ? [single] : []
+}
+
+function formatPlatformGroupDisplayLabel(platforms, platformNote) {
+  const baseLabel = formatPlatformGroupLabel(platforms)
+  const note = String(platformNote || '').trim()
+
+  return note ? `${baseLabel} - ${note}` : baseLabel
 }
 
 function formatPlatformGroupLabel(platforms) {
@@ -482,7 +500,7 @@ function PlatformTipsResults({ selectedStation }) {
     const isEustonNorthern =
       normalisedStation === 'euston' && selectedLine === 'northern'
 
-    if (stationTips.every(isNationalRailTip)) {
+    if (stationTips.every(isNationalRailLikeTip)) {
       const seen = new Set()
       const groups = []
 
@@ -496,7 +514,7 @@ function PlatformTipsResults({ selectedStation }) {
         groups.push({
           key,
           isNationalRail: true,
-          platformLabel: formatPlatformGroupLabel(platforms),
+          platformLabel: formatPlatformGroupDisplayLabel(platforms, tip.platformNote),
         })
       })
 
@@ -594,7 +612,7 @@ function PlatformTipsResults({ selectedStation }) {
 
       if (!lineMatch) return false
 
-      if (isNationalRailTip(tip)) {
+      if (isNationalRailLikeTip(tip)) {
         const platforms = getNationalRailPlatforms(tip)
         const platformKey = platforms.length > 0 ? platforms.join('|') : 'any-platform'
         return platformKey === selectedDirection
@@ -761,7 +779,7 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
   const isMultiple = Array.isArray(position)
   const positions = isMultiple ? position : [position]
   const isAny = !isMultiple && position.carriage === 'any'
-  const isNationalRail = isNationalRailTip(tip)
+  const isNationalRail = isNationalRailLikeTip(tip)
 
   const firstPos = positions[0]
   const primaryLine = selectedLine.split('|')[0]
@@ -939,8 +957,6 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
     ? 'For any other transfer or exit'
     : connectionLabel
 
-  const showSharedReasonAboveBoxes = isNationalRail && isMultiple
-
   const groupedNationalRailPositions = (() => {
     if (!isNationalRail || !isMultiple) return []
 
@@ -1032,6 +1048,7 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
 
               {isMultiple && isNationalRail && (
                 <div className="flex flex-col gap-3 mt-1">
+
                   {groupedNationalRailPositions.map((group, groupIndex) => (
                     <div key={`${group.label}-${groupIndex}`} className="flex flex-col gap-2">
                       {group.label && group.label !== 'General' && (
@@ -1073,12 +1090,11 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
           )}
         </div>
 
-        {!showSharedReasonAboveBoxes && (
+        {reason && (
           <p className="platform-tips-display-reason text-xs text-gray-400 leading-tight">{reason}</p>
         )}
       </div>
     </div>
   )
 }
-
 export default PlatformTipsResults

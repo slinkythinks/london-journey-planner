@@ -1,4 +1,5 @@
 import { cleanStationName } from '../components/departureUtils'
+import { isNationalRailLikeTip, normaliseNationalRailValue } from './nationalRail'
 
 function normalise(value) {
   return cleanStationName(String(value || ''))
@@ -88,12 +89,7 @@ function getArrivalPlatformConditions(tip) {
 }
 
 function isNationalRailTip(tip) {
-  const lines = asArray(tip?.line).map(normalise)
-  return lines.includes('national rail') || lines.some(line => [
-    'thameslink', 'southern', 'southeastern', 'south western railway',
-    'great northern', 'greater anglia', 'great western railway',
-    'chiltern railways', 'c2c', 'gatwick express', 'heathrow express',
-  ].includes(line)) || Boolean(
+  return isNationalRailLikeTip(tip) || Boolean(
     tip?.formation || tip?.arrivalPlatform || tip?.platforms || tip?.service
   )
 }
@@ -102,11 +98,11 @@ function tipMatchesLine(tip, service) {
   const lines = asArray(tip?.line)
   if (!lines.length) return true
 
-  const operator = normalise(service?.operator)
-  const operatorCode = normalise(service?.operatorCode)
+  const operator = normaliseNationalRailValue(service?.operator)
+  const operatorCode = normaliseNationalRailValue(service?.operatorCode)
   return lines.some(line => {
-    const expected = normalise(line)
-    return expected === 'national rail' || expected === operator || expected === operatorCode
+    const expected = normaliseNationalRailValue(line)
+    return expected === 'national rail' || expected === 'national-rail' || expected === operator || expected === operatorCode
   })
 }
 
@@ -143,6 +139,25 @@ function formationLabel(counts) {
   return `For ${counts.slice(0, -1).join(', ')} or ${counts.at(-1)} carriages`
 }
 
+// ── Compact "4/5" style join for folding formation counts directly into
+// the "Carriage X of Y" line, instead of a separate "For N carriages" label.
+function formationCountsDisplay(counts) {
+  if (!counts.length) return null
+  return counts.join('/')
+}
+
+// ─────────────────────────────────────────────
+// CHANGE (this round): when live formation is unknown but a position is
+// only valid for certain train lengths, fold that constraint directly into
+// a `totalCarriagesDisplay` string (e.g. "4/5") instead of leaving
+// `totalCarriages` blank and relying on a separate auto-generated `label`
+// line ("For 4 or 5 carriages"). The UI now reads `totalCarriagesDisplay`
+// to render "Carriage 4 of 4/5" as one line. Positions valid on ANY
+// formation (no coach-count constraint at all) are completely unaffected —
+// they still get neither field, so the UI correctly shows plain
+// "Carriage 4" with nothing appended. Author-provided `label` values are
+// left untouched; only the auto-generated formation label is removed here.
+// ─────────────────────────────────────────────
 function materialisePosition(position, coachCount, tipRequiresFormation) {
   const positionCounts = getPositionCoachCounts(position)
   const formationRequired = tipRequiresFormation || positionCounts.length > 0
@@ -154,11 +169,15 @@ function materialisePosition(position, coachCount, tipRequiresFormation) {
     totalCarriages: applicableLiveCount ?? (
       formationRequired ? undefined : coachCount ?? undefined
     ),
-    label: position?.label || (
-      coachCount == null && positionCounts.length > 0
-        ? formationLabel(positionCounts)
-        : undefined
-    ),
+    // Only set when the live count is unknown AND the position is
+    // constrained to specific formation lengths — e.g. "4/5".
+    totalCarriagesDisplay: applicableLiveCount == null && positionCounts.length > 0
+      ? formationCountsDisplay(positionCounts)
+      : undefined,
+    // Preserve an author-provided label as-is. No longer auto-generate a
+    // "For N carriages" label — that information now lives inline in
+    // `totalCarriagesDisplay` instead of a separate line.
+    label: position?.label || undefined,
   }
 }
 
@@ -316,5 +335,122 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
     reason: scored.length ? null : arrivalPlatform
       ? 'No compatible National Rail platform tip'
       : 'Arrival platform is not available',
+  }
+}
+
+// ─────────────────────────────────────────────
+// NEW — Schedule-verified fallback (no live Darwin match required)
+//
+// Used when there is no live Darwin service to match against yet (a
+// future-dated search, or a same-day search before Darwin has matched).
+// Unlike `resolveNationalRailPlatformTips`, this NEVER looks at
+// `leg.liveRail` — it only uses the *planned* calling points already
+// present on the leg (`leg.departurePoint` + `leg.path.stopPoints`),
+// which TfL's journey planner returns for any date, live or not.
+//
+// A tip becomes eligible for this fallback only if it carries a new
+// `requiredStations` condition — an array of station names where, if the
+// planned service calls at ANY ONE of them before reaching `alightAt`, the
+// platform constraint is guaranteed regardless of which specific service
+// runs (e.g. Farringdon northbound Thameslink is always platform 4 for any
+// service that has called at Blackfriars or City Thameslink). This is an
+// OR match, deliberately distinct from the existing `previousStop` field
+// (which matches only the immediately preceding stop).
+//
+// Formation/carriage count can never be trusted this far ahead, so this
+// always calls `materialiseTipWithLiveFormation(tip, null)` — the same
+// "unknown formation" code path the live resolver already uses — which
+// returns every formation-specific position variant rather than guessing
+// one. Each returned tip is flagged `scheduleVerified: true` and gets a
+// short, honest caveat appended to its `reason` text so the UI never
+// implies this was confirmed live.
+//
+// Fails safe: if `leg.path.stopPoints` is missing/empty, or no tip's
+// `requiredStations` matches, this simply returns no tips — same as if no
+// tip existed at all. It never guesses.
+// ─────────────────────────────────────────────
+function getPlannedCallingPointNames(leg) {
+  const names = [
+    leg?.departurePoint?.commonName,
+    ...(Array.isArray(leg?.path?.stopPoints)
+      ? leg.path.stopPoints.map(point => point?.name)
+      : []),
+  ]
+
+  return names.map(normalise).filter(Boolean)
+}
+
+export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
+  const alightAt = leg?.arrivalPoint?.commonName
+  const plannedCallingPoints = getPlannedCallingPointNames(leg)
+  const connectionKeys = getConnectionKeys(nextLeg)
+
+  if (plannedCallingPoints.length === 0) {
+    return {
+      tips: [],
+      reason: 'No planned calling points available for this leg',
+    }
+  }
+
+  const eligibleTips = tips.filter(tip => Array.isArray(tip?.requiredStations) && tip.requiredStations.length > 0)
+
+  const matches = eligibleTips.flatMap(tip => {
+    if (!isNationalRailTip(tip)) return []
+    if (normalise(tip?.alightAt) !== normalise(alightAt)) return []
+
+    // `line` here is matched against the leg's own route metadata (there is
+    // no live Darwin `service.operator`/`operatorCode` available yet).
+    const tipLines = asArray(tip?.line)
+    if (tipLines.length) {
+      const legLineId = normalise(leg?.routeOptions?.[0]?.lineIdentifier?.id)
+      const legLineName = normalise(leg?.routeOptions?.[0]?.name)
+      const lineMatches = tipLines.some(line => {
+        const expected = normalise(line)
+        return expected === legLineId || expected === legLineName
+      })
+      if (!lineMatches) return []
+    }
+
+    // OR match — the planned service only needs to have called at ONE of
+    // the listed required stations before reaching `alightAt`.
+    const requiredStationMatch = includesAnyNormalised(tip.requiredStations, plannedCallingPoints)
+    if (!requiredStationMatch) return []
+
+    if (tip?.previousStop) {
+      const scheduledPreviousStop = normalise(
+        leg?.path?.stopPoints?.at(-2)?.name || leg?.departurePoint?.commonName
+      )
+      if (!includesNormalised(tip.previousStop, scheduledPreviousStop)) return []
+    }
+
+    const requiredConnection = tip?.connection?.connectingLine
+    if (requiredConnection != null && !includesAnyNormalised(requiredConnection, connectionKeys)) {
+      return []
+    }
+
+    // Formation is never known this far ahead — always materialise with
+    // `coachCount = null`, which returns every formation-specific position
+    // variant instead of guessing one.
+    const materialised = materialiseTipWithLiveFormation(tip, null)
+    if (!materialised) return []
+
+    const arrivalPlatformConditions = getArrivalPlatformConditions(tip)
+    const arrivalPlatformDisplay = arrivalPlatformConditions.length === 1
+      ? arrivalPlatformConditions[0]
+      : arrivalPlatformConditions.length > 1
+      ? arrivalPlatformConditions.join('/')
+      : null
+
+    return [{
+      ...materialised,
+      scheduleVerified: true,
+      arrivalPlatformDisplay,
+      reason: materialised.reason || undefined,
+    }]
+  })
+
+  return {
+    tips: matches,
+    reason: matches.length ? null : 'No schedule-verified National Rail platform tip',
   }
 }

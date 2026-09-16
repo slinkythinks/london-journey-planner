@@ -244,42 +244,7 @@
       "reason": "Take stairs up for main exit"
     },
 
-    {
-      "id": "bank-nb1",
-      "line": "northern",
-      "previousStop": "London Bridge",
-      "alightAt": "Bank",
-      "connection": {
-        "type": "interchange",
-        "connectingLine": ["central"]
-      },
-      "position": 
-        {
-          "carriage": 2,
-          "door": 4,
-          "totalCarriages": 6,
-          "side": "right"
-        }
-      ,
-      "reason": "Maybe"
-    },
-    {
-      "id": "bank-sb1",
-      "line": "northern",
-      "previousStop": "Moorgate",
-      "alightAt": "Bank",
-      "connection": {
-        "type": "interchange",
-        "connectingLine": "central"
-      },
-      "position": {
-        "carriage": 6,
-        "door": 1,
-        "totalCarriages": 6,
-        "side": "right"
-      },
-      "reason": "Rear of train — directly at Central line platform entrance"
-    },
+
     {
       "id": "stockwell-nb1",
       "line": "northern",
@@ -2663,7 +2628,7 @@
 
 
     {
-      "id": "bay-cd-nb",
+      "id": "bay-cd-eb",
       "line": ["district", "circle"],
       "previousStop": "Notting Hill Gate",
       "alightAt": "Bayswater",
@@ -2672,15 +2637,15 @@
         "connectingLine": null
       },
       "position": {
-        "carriage": 5,
+        "carriage": 2,
         "door": 2,
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Towards middle of train - go up stairs for exit"
+      "reason": "Towards front of train - go up stairs for exit"
     },
     {
-      "id": "bay-cd-sb",
+      "id": "bay-cd-wb",
       "line": ["district", "circle"],
       "previousStop": "Paddington",
       "alightAt": "Bayswater",
@@ -2689,12 +2654,12 @@
         "connectingLine": null
       },
       "position": {
-        "carriage": 3,
-        "door": 2,
+        "carriage": 6,
+        "door": 1,
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Towards middle of train - go up stairs for exit"
+      "reason": "Towards back of train - go up stairs for exit"
     },
     {
       "id": "not-cd-nb1",
@@ -4187,8 +4152,163 @@
       },
       "reason": "Very front of train for any exit or interchange."
     },
+    {
+      "id": "gatexvic-anyarrival-nb",
+      "line": "gatwick express",
+      "alightAt": "London Victoria",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
 
 
+
+
+
+
+
+    {
+    "id": "southern-boxhill-sb",
+    "line": "southern",
+    "alightAt": "Box Hill & Westhumble",
+    "platforms": ["2"],
+    "trainImageHint": "middle",
+    "formation": [8],
+    "platformNote": "southbound",
+    "requiredStations": ["Leatherhead"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 7,
+          "door": 1,
+          "totalCarriages": 8,
+          "side": "left",
+          "trainImageHint": "middle"
+    },
+    "reason": "Towards back of train - for street exit"
+    },
+    {
+    "id": "swr-boxhill-sb",
+    "line": "south western railway",
+    "alightAt": "Box Hill & Westhumble",
+    "platforms": ["2"],
+    "trainImageHint": "middle",
+    "formation": [10],
+    "platformNote": "southbound",
+    "requiredStations": ["Leatherhead"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 9,
+          "door": 1,
+          "totalCarriages": 10,
+          "side": "left",
+          "trainImageHint": "middle"
+    },
+    "reason": "Towards back of train - for street exit"
+    },
+
+
+    {
+    "id": "swr-clj-p3p4fromrichmond-eb",
+    "line": "south western railway",
+    "alightAt": "Clapham Junction",
+    "platforms": ["3", "4"],
+    "trainImageHint": "middle",
+    "formation": [8, 10],
+    "platformNote": "from Putney or Richmond",
+    "requiredStations": ["Putney", "Richmond"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 4,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "middle"
+    },
+    "reason": "Towards middle of train - for subway to all other platforms or street exit"
+    },
+    {
+    "id": "swr-clj-p10-fromwim-nb",
+    "line": "south western railway",
+    "alightAt": "Clapham Junction",
+    "platforms": ["10"],
+    "trainImageHint": "middle",
+    "formation": [8, 10],
+    "platformNote": "from Wimbledon",
+    "requiredStations": ["Wimbledon"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 5,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+    },
+    "reason": "Towards middle of train - for subway to all other platforms or street exit"
+    },
+    {
+      "id": "swr-clj-p11-fromwat-sb",
+      "line": "south western railway",
+      "alightAt": "Clapham Junction",
+      "platforms": ["11"],
+      "trainImageHint": "middle",
+      "formation": [10],
+      "platformNote": "from Waterloo local platforms 1-4",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 8,
+            "door": 1,
+            "side": "left",
+            "trainImageHint": "middle"
+      },
+      "reason": "Towards middle/rear of train - for subway to all other platforms or street exit"
+    },
+    {
+      "id": "southern-clj-p12-fast-nb",
+      "line": "southern",
+      "alightAt": "Clapham Junction",
+      "platforms": ["12"],
+      "trainImageHint": "middle",
+      "formation": [12],
+      "platformNote": "fast trains from East Croydon",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 8,
+            "door": 1,
+            "side": "left",
+            "trainImageHint": "middle"
+      },
+      "reason": "Towards middle/rear of train - for subway to all other platforms or street exit"
+    },
 
     {
     "id": "southern-clj-p14-nb",
@@ -4236,10 +4356,273 @@
       ]
     },
 
+    {
+      "id": "southern-clj-p17",
+      "line": "southern",
+      "alightAt": "Clapham Junction",
+      "platforms": ["17"],
+      "formation": [5],
+      "platformNote": "Southern trains from Watford Junction",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For interchange bridge, street exit or toilets.",
+          "formation": [5],
+          "carriage": 1,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "front"
+        },
+        {
+          "label": "For interchange subway (fastest way to all other platforms) or street exit.",
+          "formation": [5],
+          "carriage": 3,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+
+      ]
+    },
 
 
 
+    {
+      "id": "gwr-dpd-eb",
+      "line": "great western railway",
+      "alightAt": "Dorking Deepdene",
+      "platforms": ["1"],
+      "trainImageHint": "rear",
+      "formation": [3],
+      "platformNote": "from Guildford",
+      "requiredStations": ["Guildford"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 3,
+            "door": 1,
+            "side": "left"
+      },
+      "reason": "Towards rear of train - for stairs down to street exit"
+    },
+    {
+      "id": "gwr-dpd-wb",
+      "line": "great western railway",
+      "alightAt": "Dorking Deepdene",
+      "platforms": ["2"],
+      "trainImageHint": "front",
+      "formation": [3],
+      "platformNote": "from Gatwick Airport / Redhill",
+      "requiredStations": ["Redhill"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 1,
+            "door": 1,
+            "side": "left"
+      },
+      "reason": "Towards front of train - for stairs down to street exit"
+    },
 
+
+    {
+      "id": "tl-ecr-p1p2",
+      "line": "thameslink",
+      "alightAt": "East Croydon",
+      "platforms": ["1", "2"],
+      "formation": [12],
+      "platformNote": "from Gatwick Airport",
+      "requiredStations": ["Gatwick Airport"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 5,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 12,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "rear"
+        }
+      ]
+    },
+        {
+      "id": "sn-ecr-p1p2",
+      "line": "southern",
+      "alightAt": "East Croydon",
+      "platforms": ["1", "2"],
+      "formation": [8],
+      "platformNote": "from Gatwick Airport",
+      "requiredStations": ["Gatwick Airport"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 3,
+          "door": 1,
+          "side": null,
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 8,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "rear"
+        }
+      ]
+    },
+    {
+      "id": "tl-ecr-p3",
+      "line": "thameslink",
+      "alightAt": "East Croydon",
+      "platforms": ["3"],
+      "formation": [12],
+      "platformNote": "from London Bridge",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 2,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 8,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ]
+    },
+        {
+      "id": "sn-ecr-p5",
+      "line": "southern",
+      "alightAt": "East Croydon",
+      "platforms": ["5"],
+      "formation": [8],
+      "platformNote": "from Norwood Junction or Selhurst",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 2,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 6,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ]
+    },
+
+
+    {
+      "id": "epsom-sn",
+      "line": "southern",
+      "alightAt": "Epsom",
+      "platforms": ["1","2"],
+      "trainImageHint": "rear",
+      "platformNote": "from Sutton",
+      "requiredStations": ["Sutton", "Cheam", "Ewell East"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": "rear",
+            "door": 1,
+            "side": null
+      },
+      "reason": "Rear of train - for stairs or lift down to street exit"
+    },
+
+    {
+      "id": "tl-zfd-nb1",
+      "line": "thameslink",
+      "alightAt": "Farringdon",
+      "platforms": ["4"],
+      "trainImageHint": "middle",
+      "platformNote": "northbound",
+      "requiredStations": ["Blackfriars", "City Thameslink"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["circle", "hammersmith-city", "metropolitan"]
+      },
+      "position": [
+        {
+          "formation": [8],
+          "carriage": 2,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+
+          "formation": [12],
+          "carriage": 4,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ],
+      "reason": "Take stairs up and cross bridge for tube interchange."
+    },
+    {
+      "id": "tl-zfd-nb2",
+      "line": "thameslink",
+      "alightAt": "Farringdon",
+      "platforms": ["4"],
+      "trainImageHint": "rear",
+      "platformNote": "northbound",
+      "requiredStations": ["Blackfriars", "City Thameslink"],
+      "formation": [8, 12],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": "rear",
+            "door": 2,
+            "side": null
+      },
+      "reason": "Rear of train - for Elizabeth line or street exit."
+    },
 
 
 
@@ -4251,6 +4634,7 @@
       "alightAt": "Sutton (London)",
       "platforms": ["1"],
       "trainImageHint": "middle",
+      "requiredStations": ["Cheam", "Ewell East", "Epsom"],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4268,6 +4652,7 @@
       "alightAt": "Sutton (London)",
       "platforms": ["1"],
       "trainImageHint": "middle",
+      "requiredStations": ["West Sutton"],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4276,6 +4661,7 @@
         "carriage": 4,
         "door": 1,
         "totalCarriages": 8,
+        "formation": [8],
         "side": "left"
       },
       "reason": "Carriage 4 for stairs up to street exit or Platforms 2-4. Lift available from Carriage 5 Door 2."
@@ -4287,13 +4673,15 @@
     "alightAt": "Sutton (London)",
     "platforms": ["2"],
     "trainImageHint": "middle",
+    "requiredStations": ["Carshalton"],
     "connection": {
       "type": "exit",
       "connectingLine": null
     },
+    
     "position": [
         {
-          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+          
           "formation": [4, 5],
           "carriage": 4,
           "door": 2,
@@ -4301,7 +4689,7 @@
           "trainImageHint": "middle"
         },
         {
-          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+
           "formation": [8],
           "carriage": 6,
           "door": 2,
@@ -4309,21 +4697,24 @@
           "trainImageHint": "middle"
         },
         {
-          "label": "For stairs up to main concourse or Platforms 1 and 4.",
+  
           "formation": [10],
           "carriage": 9,
           "door": 2,
           "side": "left",
           "trainImageHint": "middle"
         }
-      ]
+      ],
+      "reason": "For stairs up to main concourse or Platforms 1 and 4."
     },
     {
     "id": "thameslink-suo-p2",
     "line": "thameslink",
     "alightAt": "Sutton (London)",
     "platforms": ["2"],
+    
     "trainImageHint": "middle",
+    "requiredStations": ["Carshalton"],
     "connection": {
       "type": "exit",
       "connectingLine": null
@@ -4333,17 +4724,11 @@
           "carriage": 6,
           "door": 2,
           "totalCarriages": 8,
+          "formation": [8],
           "side": "left",
           "trainImageHint": "middle"
     },
     "reason": "For stairs up to main concourse or Platforms 1 and 4."
     }
-
-    
-    
-
-
-
-
   ]
 }

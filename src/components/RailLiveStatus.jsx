@@ -113,10 +113,14 @@ export function RailLiveMatchTick() {
 }
 
 export default function RailLiveStatus({ liveRail, reserveSpace = false }) {
-  if (liveRail?.status !== 'matched') {
+  const status = String(liveRail?.status || '').trim().toLowerCase()
+  const isLoading = !liveRail || status === 'loading'
+  const isMatched = status === 'matched'
+
+  if (!isMatched) {
     if (!reserveSpace) return null
 
-    if (!liveRail) {
+    if (isLoading) {
       return (
         <div
           className="flex min-h-12 items-center border-y border-gray-200 bg-gray-100 px-4 py-2.5 text-sm font-medium text-gray-500"

@@ -73,8 +73,63 @@ function normaliseSearchText(value) {
   return String(value || '')
     .toLowerCase()
     .replace(/[’']/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s&-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+function matchesSearchQuery(name, query, aliases = []) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText) return true
+
+  const candidates = [
+    normaliseSearchText(name),
+    ...aliases.map(normaliseSearchText),
+  ].filter(Boolean)
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  return candidates.some(candidate =>
+    candidate.includes(queryText) ||
+    queryWords.every(word => candidate.includes(word))
+  )
+}
+
+function getStationSearchScore(name, query, aliases = []) {
+  const nameLower = normaliseSearchText(cleanStationName(name))
+  const queryLower = normaliseSearchText(query)
+  const aliasTexts = aliases.map(alias => normaliseSearchText(alias))
+
+  if (!nameLower || !queryLower) return 0
+
+  const nameWords = nameLower.split(/\s+/)
+  const queryWords = queryLower.split(/\s+/).filter(Boolean)
+  const firstWord = nameWords[0] || ''
+
+  const allCandidateTexts = [nameLower, ...aliasTexts]
+
+  if (allCandidateTexts.some(text => text === queryLower)) return 10
+  if (firstWord === queryLower && nameWords.length > 1) return 9
+  if (allCandidateTexts.some(text => text.startsWith(queryLower + ' '))) return 8
+  if (allCandidateTexts.some(text => text.startsWith(queryLower))) return 7
+
+  if (
+    queryWords.length > 1 &&
+    allCandidateTexts.some(text => {
+      const words = text.split(/\s+/)
+      return queryWords.every(word => words.some(candidateWord => candidateWord.startsWith(word)))
+    })
+  ) {
+    return 6
+  }
+
+  if (firstWord.startsWith(queryLower)) return 5
+  if (nameWords.some(word => word.startsWith(queryLower))) return 4
+  if (allCandidateTexts.some(text => queryWords.every(word => text.includes(word)))) return 3
+  if (allCandidateTexts.some(text => text.includes(queryLower))) return 2
+
+  return 0
 }
 
 function prioritisePreferredJourneyAddress(results, query) {
@@ -159,7 +214,7 @@ function prepareJourneySearchResults(results, query) {
   const prioritised = prioritisePreferredJourneyAddress(results, query)
 
   const seen = new Set()
-  return prioritised.filter(station => {
+  const deduplicated = prioritised.filter(station => {
     const key = station.isAddress
       ? normaliseSearchText(station.name)
       : normaliseSearchText(cleanStationName(station.name))
@@ -168,6 +223,24 @@ function prepareJourneySearchResults(results, query) {
     seen.add(key)
     return true
   })
+
+  return deduplicated
+    .filter(station =>
+      matchesSearchQuery(
+        station.isAddress ? station.name : cleanStationName(station.name),
+        query
+      )
+    )
+    .sort((a, b) =>
+      getStationSearchScore(
+        b.isAddress ? b.name : cleanStationName(b.name),
+        query
+      ) -
+      getStationSearchScore(
+        a.isAddress ? a.name : cleanStationName(a.name),
+        query
+      )
+    )
 }
 
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
@@ -210,26 +283,31 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
   }, [showMap, fromCoords, toCoords, selectingMode])
 
   useEffect(() => {
-    if (debouncedFromQuery.length > 2) {
-      searchStations(debouncedFromQuery).then(results => {
-        const prioritised = prioritisePreferredJourneyAddress(results, debouncedFromQuery)
-
-        const seen = new Set()
-        const deduplicated = prioritised.filter(station => {
-          const key = station.isAddress
-            ? normaliseSearchText(station.name)
-            : normaliseSearchText(cleanStationName(station.name))
-
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
-        })
-
-        setFromSuggestions(deduplicated)
-      }).catch(() => setFromSuggestions([]))
-    } else {
+    if (debouncedFromQuery.length <= 2) {
       setFromSuggestions([])
+      return
     }
+
+    const query = normaliseSearchText(debouncedFromQuery)
+    const requestId = ++latestFromRequestRef.current
+
+    if (searchCacheRef.current.has(`from:${query}`)) {
+      setFromSuggestions(searchCacheRef.current.get(`from:${query}`))
+      return
+    }
+
+    searchStations(debouncedFromQuery)
+      .then(results => {
+        if (requestId !== latestFromRequestRef.current) return
+
+        const prepared = prepareJourneySearchResults(results, debouncedFromQuery)
+        searchCacheRef.current.set(`from:${query}`, prepared)
+        setFromSuggestions(prepared)
+      })
+      .catch(() => {
+        if (requestId !== latestFromRequestRef.current) return
+        setFromSuggestions([])
+      })
   }, [debouncedFromQuery])
 
   useEffect(() => {
@@ -241,8 +319,8 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
     const query = normaliseSearchText(debouncedToQuery)
     const requestId = ++latestToRequestRef.current
 
-    if (searchCacheRef.current.has(query)) {
-      setToSuggestions(searchCacheRef.current.get(query))
+    if (searchCacheRef.current.has(`to:${query}`)) {
+      setToSuggestions(searchCacheRef.current.get(`to:${query}`))
       return
     }
 
@@ -251,7 +329,7 @@ function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {
         if (requestId !== latestToRequestRef.current) return
 
         const prepared = prepareJourneySearchResults(results, debouncedToQuery)
-        searchCacheRef.current.set(query, prepared)
+        searchCacheRef.current.set(`to:${query}`, prepared)
         setToSuggestions(prepared)
       })
       .catch(() => {

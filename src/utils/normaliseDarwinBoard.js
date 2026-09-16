@@ -89,23 +89,52 @@ function getCallingPointKey(point) {
 
 function normaliseSplitCallingPoints(destinationBranches) {
   if (destinationBranches.length < 2) {
-    return { sharedCallingPoints: [], splitStation: null }
+    return {
+      sharedCallingPoints: [],
+      splitStation: null,
+    }
   }
 
-  const firstBranchPoints = destinationBranches[0].callingPoints
-  const laterBranchPoints = destinationBranches.slice(1).map(branch => branch.callingPoints)
-  const sharedKeys = new Set(
-    firstBranchPoints
-      .map(getCallingPointKey)
-      .filter(key => key && laterBranchPoints.every(points =>
-        points.some(point => getCallingPointKey(point) === key)
-      ))
+  const firstBranchPoints = Array.isArray(
+    destinationBranches[0]?.callingPoints
   )
-  const lastSharedIndex = firstBranchPoints.reduce(
-    (lastIndex, point, index) => sharedKeys.has(getCallingPointKey(point)) ? index : lastIndex,
-    -1
-  )
-  const sharedCallingPoints = firstBranchPoints.slice(0, lastSharedIndex + 1)
+    ? destinationBranches[0].callingPoints
+    : []
+
+  if (firstBranchPoints.length === 0) {
+    return {
+      sharedCallingPoints: [],
+      splitStation: null,
+    }
+  }
+
+  const branchStartIndices = destinationBranches
+    .slice(1)
+    .map(branch => {
+      const branchPoints = Array.isArray(branch?.callingPoints)
+        ? branch.callingPoints
+        : []
+
+      const firstBranchPoint = branchPoints[0]
+      const firstBranchKey = getCallingPointKey(firstBranchPoint)
+
+      if (!firstBranchKey) return -1
+
+      return firstBranchPoints.findIndex(point =>
+        getCallingPointKey(point) === firstBranchKey
+      )
+    })
+    .filter(index => index >= 0)
+
+  if (branchStartIndices.length === 0) {
+    return {
+      sharedCallingPoints: [],
+      splitStation: null,
+    }
+  }
+
+  const splitIndex = Math.min(...branchStartIndices)
+  const sharedCallingPoints = firstBranchPoints.slice(0, splitIndex + 1)
 
   return {
     sharedCallingPoints,

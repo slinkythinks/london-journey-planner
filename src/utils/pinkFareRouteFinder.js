@@ -494,133 +494,122 @@ function parseViaZone1ChangingDescription(routeDescription) {
   };
 }
 
+function parseNrLuChangeLocations(afterAt, singleType = 'nr-lu-change-single') {
+  const alternatives = String(afterAt || '')
+    .replace(/[()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/\s+or\s+/i)
+    .map(value => value.trim())
+    .filter(Boolean)
+
+  return alternatives.flatMap(alternative => {
+    // A slash is an ordered out-of-station/interchange corridor, such as
+    // Battersea Park/Battersea Power Station. It is one permitted pattern,
+    // not two separate single-station alternatives.
+    const corridor = alternative
+      .split(/\s*\/\s*/)
+      .map(value => value.trim())
+      .filter(Boolean)
+
+    if (corridor.length > 1) {
+      return [{
+        groups: corridor.map(station => [station]),
+        meta: {
+          type: `${singleType}-corridor`,
+          modeChangePair: corridor,
+        },
+      }]
+    }
+
+    return [{
+      groups: [[alternative]],
+      meta: {
+        type: singleType,
+        modeChangeAt: alternative,
+      },
+    }]
+  })
+}
+
 function parseNrLuChangeRouteDescription(routeDescription) {
-  const text = String(routeDescription || '').trim();
-  const lowered = text.toLowerCase();
+  const text = String(routeDescription || '').trim()
+  const lowered = text.toLowerCase()
 
   const isPlainChange =
     lowered.includes('changing between national rail and london underground at') ||
-    lowered.includes('changing between london underground and national rail at');
+    lowered.includes('changing between london underground and national rail at')
 
   const isZone1Change =
     lowered.includes('travelling on national rail and london underground in zone 1 changing at') ||
-    lowered.includes('travelling on london underground and national rail in zone 1 changing at');
+    lowered.includes('travelling on london underground and national rail in zone 1 changing at')
 
   if (!isPlainChange && !isZone1Change) {
-    return { valid: false, patterns: [] };
+    return { valid: false, patterns: [] }
   }
 
-  if (isZone1Change) {
-    const anchorText = text.replace(/^.*?changing at\s+/i, '').trim();
-    const stations = anchorText
-      .replace(/[()]/g, '')
-      .split(/,\s*|\s+or\s+/i)
-      .map((s) => s.trim())
-      .filter(Boolean);
+  /*
+   * Do not use this broken pattern:
+   *
+   *   text.replace(/^.*?changing at\s+/i, '').trim() ||
+   *     text.replace(/^.*?at\s+/i, '').trim()
+   *
+   * When the first replacement does not match, it returns the unchanged,
+   * truthy source text. JavaScript therefore never evaluates the fallback.
+   * That is exactly why the debug currently has an anchor named the complete
+   * sentence "Changing between National Rail and London Underground at
+   * Vauxhall".
+   *
+   * Instead, extract the wording after the actual standalone `at` marker.
+   */
+  const atMatch = text.match(/\bat\s+(.+)$/i)
+  const afterAt = atMatch?.[1]?.trim() || ''
 
-    return {
-      valid: true,
-      patterns: stations.map((station) => ({
-        groups: [[station]],
-        meta: { type: 'nr-lu-zone1-change', modeChangeAt: station },
-      })),
-    };
+  if (!afterAt) {
+    return { valid: false, patterns: [] }
   }
 
-  const afterAt = text.replace(/^.*?at\s+/i, '').trim();
-  const afterAtLower = afterAt.toLowerCase();
-
-  if (
-    afterAtLower.includes('london bridge or victoria') ||
-    afterAtLower.includes('victoria or london bridge')
-  ) {
-    const stations = [
-      'London Bridge',
-      'Victoria',
-      'Blackfriars',
-      'Cannon Street',
-      'Charing Cross',
-      'Waterloo',
-      'Waterloo East',
-    ];
-
-    return {
-      valid: true,
-      patterns: stations.map((station) => ({
-        groups: [[station]],
-        meta: { type: 'nr-lu-change-single', modeChangeAt: station },
-      })),
-    };
-  }
-
-  if (
-    afterAtLower.includes('battersea park/battersea power station') ||
-    afterAtLower.includes('battersea power station/battersea park')
-  ) {
-    return {
-      valid: true,
-      patterns: [
-        {
-          groups: [['Battersea Park'], ['Battersea Power Station']],
-          meta: {
-            type: 'nr-lu-change-corridor',
-            modeChangePair: ['Battersea Park', 'Battersea Power Station'],
-          },
-        },
-        {
-          groups: [['Elephant & Castle']],
-          meta: {
-            type: 'nr-lu-change-single',
-            modeChangeAt: 'Elephant & Castle',
-          },
-        },
-      ],
-    };
-  }
-
-  if (afterAtLower.includes('elephant & castle')) {
-    return {
-      valid: true,
-      patterns: [{
-        groups: [['Elephant & Castle']],
-        meta: { type: 'nr-lu-change-single', modeChangeAt: 'Elephant & Castle' },
-      }],
-    };
-  }
-
-  if (afterAtLower.includes('balham')) {
-    return {
-      valid: true,
-      patterns: [{
-        groups: [['Balham']],
-        meta: { type: 'nr-lu-change-single', modeChangeAt: 'Balham' },
-      }],
-    };
-  }
-
-  const stations = afterAt
-    .replace(/[()]/g, '')
-    .split(/,\s*|\s+or\s+/i)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const patterns = parseNrLuChangeLocations(
+    afterAt,
+    isZone1Change ? 'nr-lu-zone1-change' : 'nr-lu-change-single'
+  )
 
   return {
-    valid: true,
-    patterns: stations.map((station) => ({
-      groups: [[station]],
-      meta: { type: 'nr-lu-change-single', modeChangeAt: station },
-    })),
-  };
+    valid: patterns.length > 0,
+    patterns,
+  }
 }
 
 function parseRouteDescription(routeDescription) {
-  const viaZone1ChangingParsed = parseViaZone1ChangingDescription(routeDescription);
-  if (viaZone1ChangingParsed.valid) return viaZone1ChangingParsed;
+  const description = String(routeDescription || '')
 
-  const nrLuParsed = parseNrLuChangeRouteDescription(routeDescription);
-  if (nrLuParsed.valid) return nrLuParsed;
+  // This intentionally catches `Avoiding Zone 1`, `Avoiding Zone 2`, and
+  // `Avoiding Zones 1 and 2`. The app currently has a Zone 1 station list,
+  // so that is the practical validation made for all avoidance fare wording.
+  const requireAvoidZone1 = /\bavoiding\s+zones?\b/i.test(description)
 
-  return parsePinkRouteDescription(routeDescription);
+  const attachAvoidanceRule = parsed => ({
+    ...parsed,
+    patterns: (parsed.patterns || []).map(pattern => ({
+      ...pattern,
+      meta: {
+        ...(pattern.meta || {}),
+        requireAvoidZone1,
+      },
+    })),
+  })
+
+  const viaZone1ChangingParsed = parseViaZone1ChangingDescription(description)
+  if (viaZone1ChangingParsed.valid) {
+    return attachAvoidanceRule(viaZone1ChangingParsed)
+  }
+
+  const nrLuParsed = parseNrLuChangeRouteDescription(description)
+  if (nrLuParsed.valid) {
+    return attachAvoidanceRule(nrLuParsed)
+  }
+
+  return attachAvoidanceRule(parsePinkRouteDescription(description))
 }
 
 function reverseGroups(groups) {
@@ -856,11 +845,13 @@ function previousStopConstraintSatisfied(journey, constraint) {
 function journeyLikelyValidForPattern(journey, pattern) {
   if (!journey) return false;
   if (journeyUsesBus(journey)) return false;
-  if (journeyPassesZone1(journey)) return false;
   if (hasInvalidInternalWalking(journey)) return false;
   if (!routeGroupsSatisfied(journey, pattern.groups)) return false;
 
   const meta = pattern?.meta || {};
+  if (meta.requireAvoidZone1 && journeyPassesZone1(journey)) {
+    return false
+  }
 
   if (meta.forbidPreviousStop && !previousStopConstraintSatisfied(journey, meta.forbidPreviousStop)) {
     return false;
@@ -953,6 +944,112 @@ async function getBestSegmentJourney({
   return selected?.journey || null;
 }
 
+async function tryNrLuSingleAnchorOsiRoute({
+  variant,
+  resolvedAnchors,
+  from,
+  to,
+  timeOptions,
+  planJourneyWithPreference,
+  planJourney,
+  resolveNationalRailUndergroundStops,
+  fare,
+  attempt,
+}) {
+  const meta = variant?.meta || {}
+  const anchor = resolvedAnchors?.[0]
+
+  if (
+    meta.type !== 'nr-lu-change-single' ||
+    resolvedAnchors.length !== 1 ||
+    !anchor?.chosen?.id ||
+    typeof resolveNationalRailUndergroundStops !== 'function'
+  ) {
+    return null
+  }
+
+  const interchangeStops = await resolveNationalRailUndergroundStops(anchor.chosen.id)
+  attempt.nrLuInterchangeStops = interchangeStops
+
+  if (!interchangeStops.nationalRailId || !interchangeStops.tubeId) {
+    attempt.failure = 'Could not resolve separate National Rail and Underground stops for the interchange anchor.'
+    return null
+  }
+
+  const parts = []
+
+  const incoming = await getBestSegmentJourney({
+    planJourneyWithPreference,
+    planJourney,
+    from,
+    to: interchangeStops.nationalRailId,
+    toName: `${anchor.anchorName} National Rail`,
+    timeOptions,
+    debugAttempt: attempt,
+  })
+
+  if (!incoming) {
+    attempt.failure = `No valid National Rail segment found to ${anchor.anchorName}.`
+    return null
+  }
+  parts.push(incoming)
+
+  const osiWalk = await getBestSegmentJourney({
+    planJourneyWithPreference,
+    planJourney,
+    from: interchangeStops.nationalRailId,
+    to: interchangeStops.tubeId,
+    toName: `${anchor.anchorName} Underground`,
+    timeOptions: makeTimeOptionsAfter(incoming.arrivalDateTime),
+    debugAttempt: attempt,
+  })
+
+  if (!osiWalk) {
+    attempt.failure = `No valid National Rail to Underground interchange segment found at ${anchor.anchorName}.`
+    return null
+  }
+  parts.push(osiWalk)
+
+  const onward = await getBestSegmentJourney({
+    planJourneyWithPreference,
+    planJourney,
+    from: interchangeStops.tubeId,
+    to,
+    toName: 'destination',
+    timeOptions: makeTimeOptionsAfter(osiWalk.arrivalDateTime),
+    debugAttempt: attempt,
+  })
+
+  if (!onward) {
+    attempt.failure = 'No valid final segment found to destination.'
+    return null
+  }
+  parts.push(onward)
+
+  const stitched = stitchJourneys(parts, fare)
+  attempt.stitchedStops = buildOrderedStops(stitched)
+  attempt.validation = {
+    usesBus: journeyUsesBus(stitched),
+    passesZone1: journeyPassesZone1(stitched),
+    hasInvalidInternalWalking: hasInvalidInternalWalking(stitched),
+    groupsSatisfied: routeGroupsSatisfied(stitched, variant.groups),
+    metaType: meta.type || null,
+    startDateTime: stitched?.startDateTime || null,
+    arrivalDateTime: stitched?.arrivalDateTime || null,
+    duration: stitched?.duration || null,
+  }
+
+  if (!journeyLikelyValidForPattern(stitched, {
+    groups: variant.groups,
+    meta,
+  })) {
+    attempt.failure = 'Stitched journey failed validation.'
+    return null
+  }
+
+  return stitched
+}
+
 export async function findPinkFareRoute({
   fare,
   from,
@@ -961,6 +1058,7 @@ export async function findPinkFareRoute({
   planJourney,
   planJourneyWithPreference,
   searchStations,
+  resolveNationalRailUndergroundStops,
   debug = false,
 }) {
   const parsed = parseRouteDescription(fare?.routeDescription || '');
@@ -1029,6 +1127,35 @@ export async function findPinkFareRoute({
 
       if (failedResolution) continue;
 
+      const nrLuOsiStitched = await tryNrLuSingleAnchorOsiRoute({
+        variant,
+        resolvedAnchors,
+        from,
+        to,
+        timeOptions,
+        planJourneyWithPreference,
+        planJourney,
+        resolveNationalRailUndergroundStops,
+        fare,
+        attempt,
+      })
+
+      if (nrLuOsiStitched) {
+        return {
+          success: true,
+          journey: nrLuOsiStitched,
+          patternUsed: {
+            groups: variant.groups,
+            meta: variant.meta || null,
+            reversed: variant.reversed,
+          },
+          debug: debug ? debugInfo : undefined,
+        }
+      }
+
+      // If this was an NR/LU single-anchor attempt and the explicit OSI routing
+      // failed, continue into the existing generic route attempt. That preserves
+      // support for stations where TfL can route directly from the shared hub.
       const parts = [];
       let currentFrom = from;
       let currentTime = timeOptions;

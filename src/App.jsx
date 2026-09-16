@@ -4,7 +4,7 @@ import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
-import { planJourney, planJourneyWithPreference, getFaresBetweenStops, reverseGeocode, searchStations, getStopPointCoordinates, } from './api/tfl'
+import { planJourney, planJourneyWithPreference, getFaresBetweenStops, reverseGeocode, searchStations, getStopPointCoordinates, resolveNationalRailUndergroundStops,} from './api/tfl'
 import osiData from './data/osiPairs.json'
 import { findPinkFareRoute } from './utils/pinkFareRouteFinder'
 import JourneyMap from './components/JourneyMap'
@@ -14,7 +14,7 @@ import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
 import DarwinDepartureBoard from './components/DarwinDepartureBoard'
-import { enrichJourneyGroupsWithLiveRail } from './api/liveRail'
+import { enrichJourneyGroupsWithLiveRail, enrichJourneysWithLiveRail } from './api/liveRail'
 import { isDarwinEligibleLeg } from './utils/railServiceMatcher'
 import RailLiveStatus from './components/RailLiveStatus'
 import {
@@ -23,10 +23,14 @@ import {
   RailDepartureLiveTime,
 } from './components/RailCallingPointLiveTime'
 import { enrichJourneyWithArrivalPlatforms } from './utils/liveRailArrivalPlatforms'
-import { resolveNationalRailPlatformTips } from './utils/nationalRailPlatformTipResolver'
+import {
+  resolveNationalRailPlatformTips,
+  resolveScheduledNationalRailPlatformTips,
+} from './utils/nationalRailPlatformTipResolver'
 import { getEdgeBusCoordinateProbeTargets } from './utils/shortBusOptimizer'
 import { mergeInterchangeableLineGroups } from './utils/interchangeableLineGroups'
 import { getBusAppearanceFlags, isDefaultBusImageLine } from './utils/busAppearance'
+import { isNationalRailLikeLeg } from './utils/nationalRail'
 
 import frontImg from './assets/1995_stock_front.png'
 import middleImg from './assets/1995_stock_middle.png'
@@ -886,6 +890,50 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, isPeak =
   if (matchedFares.length === 0) return null
 
   return matchedFares.sort((a, b) => a.cost - b.cost)[0].cost
+}
+
+function seedJourneyLiveRailLoading(journey) {
+  if (!journey?.legs) return journey
+
+  return {
+    ...journey,
+    legs: journey.legs.map(leg => {
+      if (!isDarwinEligibleLeg(leg)) {
+        return leg
+      }
+
+      return {
+        ...leg,
+        liveRail: leg.liveRail?.status
+          ? leg.liveRail
+          : { status: 'loading' },
+      }
+    }),
+  }
+}
+
+function ensureJourneyLiveRailTerminalStatuses(journey) {
+  if (!journey?.legs) return journey
+
+  return {
+    ...journey,
+    legs: journey.legs.map(leg => {
+      if (!isDarwinEligibleLeg(leg)) {
+        return leg.liveRail?.status
+          ? leg
+          : { ...leg, liveRail: { status: 'ineligible' } }
+      }
+
+      if (leg.liveRail?.status) {
+        return leg
+      }
+
+      return {
+        ...leg,
+        liveRail: { status: 'unmatched' },
+      }
+    }),
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -2035,30 +2083,73 @@ function getPreviousStop(leg) {
   return cleanStationName(secondToLast?.name || '')
 }
 
-function isNationalRailLeg(leg) {
-  return String(leg?.mode?.name || '').toLowerCase() === 'national-rail'
-}
-
 // ─────────────────────────────────────────────
 // HELPER — Find platform tip for a leg
+//
+// CHANGE: National Rail legs now have a two-tier lookup instead of only
+// working when Darwin has a live matched service:
+//
+//   Tier 1 — LIVE (unchanged): if `leg.liveRail.status === 'matched'`,
+//   use `resolveNationalRailPlatformTips`, which can give the richest,
+//   most specific answer (confirmed arrival platform, live formation/
+//   carriage count, confirmed same-platform interchange, etc).
+//
+//   Tier 2 — SCHEDULE-VERIFIED (new): only tried when tier 1 didn't
+//   return anything — e.g. a future-dated search where Darwin has no
+//   live service to match yet, or a same-day search before Darwin has
+//   matched. This uses `resolveScheduledNationalRailPlatformTips`,
+//   which relies only on the *planned* calling points (safe for any
+//   date) and a tip's new `requiredStations` condition. It deliberately
+//   cannot use live formation/platform data, so it only ever returns
+//   tips that are true regardless of formation (or lists every
+//   formation variant when the tip is carriage-specific), with an
+//   honest "not live-confirmed yet" caveat appended to the reason.
+//
+// Non-National-Rail legs (tube, DLR, overground, Elizabeth line, etc)
+// are completely unaffected — same matching logic as before.
 // ─────────────────────────────────────────────
 function findPlatformTip(leg, nextLeg) {
 
   console.log('platformTipsData:', platformTipsData)
   console.log('tips array:', platformTipsData?.tips)
 
-  if (isNationalRailLeg(leg) && leg?.liveRail?.status === 'matched') {
-    const result = resolveNationalRailPlatformTips({
+  if (isNationalRailLikeLeg(leg)) {
+    // ── Tier 1 — live Darwin-matched service ──
+    if (leg?.liveRail?.status === 'matched') {
+      const result = resolveNationalRailPlatformTips({
+        leg,
+        nextLeg,
+        tips: platformTipsData.tips,
+      })
+
+      // `tips[0]` is the highest-specificity safe result. When formation is
+      // unknown, the resolver returns all otherwise relevant variants; the
+      // current UI can use the primary tip until multi-variant presentation is
+      // added.
+      if (result.tips[0]) {
+        console.log('Live-matched National Rail tip found:', result.tips[0])
+        return result.tips[0]
+      }
+
+      console.log('No live-matched tip — falling back to schedule-verified lookup')
+    }
+
+    // ── Tier 2 — schedule-verified fallback ──
+    // No live Darwin match (future-dated journey, or Darwin hasn't matched
+    // yet today). Fall back to planned-calling-point verification instead.
+    const scheduled = resolveScheduledNationalRailPlatformTips({
       leg,
       nextLeg,
       tips: platformTipsData.tips,
     })
 
-    // `tips[0]` is the highest-specificity safe result. When formation is
-    // unknown, the resolver returns all otherwise relevant variants; the
-    // current UI can use the primary tip until multi-variant presentation is
-    // added.
-    return result.tips[0] || null
+    if (scheduled.tips[0]) {
+      console.log('Schedule-verified National Rail tip found:', scheduled.tips[0])
+    } else {
+      console.log('No schedule-verified tip available:', scheduled.reason)
+    }
+
+    return scheduled.tips[0] || null
   }
 
   const tips = platformTipsData.tips
@@ -2149,6 +2240,7 @@ function findPlatformTip(leg, nextLeg) {
   return sorted[0]
 }
 
+
 // Generate a unique route signature for a journey
 function journeySignature(journey) {
   return journey.legs
@@ -2159,45 +2251,89 @@ function journeySignature(journey) {
 }
 
 // ─────────────────────────────────────────────
+// HELPER — Resolve which train diagram image to show
+// Prefers an explicit `trainImageHint` (on the position, or on the tip
+// itself) over inferring purely from a numeric carriage number — required
+// because "rear"/"front" carriage values are strings, never equal to `1`
+// or `totalCarriages` in a numeric comparison, and previously always fell
+// through to the "middle" image regardless of what the tip said.
+// ─────────────────────────────────────────────
+function resolveTrainImagePart(pos, totalCarriages, tipLevelHint) {
+  const explicitHint = pos?.trainImageHint || tipLevelHint || null
+
+  if (explicitHint === 'front') return 'front'
+  if (explicitHint === 'rear' || explicitHint === 'end') return 'end'
+  if (explicitHint === 'middle') return 'middle'
+
+  if (pos?.carriage === 'front') return 'front'
+  if (pos?.carriage === 'rear') return 'end'
+  if (pos?.carriage === 'any') return 'middle'
+
+  const carriage = Number(pos?.carriage)
+  const total = Number(totalCarriages)
+  if (carriage === 1) return 'front'
+  if (Number.isFinite(total) && carriage === total) return 'end'
+  return 'middle'
+}
+
+function getTrainImageForPart(part, lineId) {
+  const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
+  if (!stock) return null
+  if (part === 'front') return stock.front
+  if (part === 'end') return stock.end
+  return stock.middle
+}
+
+// ─────────────────────────────────────────────
 // COMPONENT — Platform position tip with train diagram
 // ─────────────────────────────────────────────
 function PlatformTip({ tip }) {
   if (!tip) return null
 
-  const { position, reason } = tip
+    const { position, reason } = tip
 
-  // ── Handle multiple positions (array) ──
-  const isMultiple = Array.isArray(position)
+    // ── Handle multiple positions (array) ──
+    const isMultiple = Array.isArray(position)
 
-  // ── Handle single position (object) ──
-  const positions = isMultiple ? position : [position]
+    // ── Handle single position (object) ──
+    const positions = isMultiple ? position : [position]
 
-  // Check if first position is "any"
-  const isAny = !isMultiple && position.carriage === 'any'
+    // Check if first position is "any"
+    const isAny = !isMultiple && position.carriage === 'any'
 
-  // Get image — always middle for multiple or any
-  const firstPos = positions[0]
+    // Get image — always middle for multiple or any
+    const firstPos = positions[0]
 
-  // Get the line ID for image lookup
-  // If array, use the first matching line that has images
-  const tipLineId = (() => {
-  if (Array.isArray(tip.line)) {
-    // Find first line in array that has stock images defined
-    return tip.line.find(l => LINE_STOCK_IMAGES[l.toLowerCase()]) || tip.line[0]
-  }
-  return tip.line
-  })()
+    // Get the line ID for image lookup
+    // If array, use the first matching line that has images
+    const tipLineId = (() => {
+    if (Array.isArray(tip.line)) {
+      // Find first line in array that has stock images defined
+      return tip.line.find(l => LINE_STOCK_IMAGES[l.toLowerCase()]) || tip.line[0]
+    }
+    return tip.line
+    })()
 
-  const trainImage = (isMultiple || isAny)
-    ? getTrainImage(2, firstPos.totalCarriages, tipLineId)
-    : getTrainImage(firstPos.carriage, firstPos.totalCarriages, tipLineId)
+    const trainImagePart = resolveTrainImagePart(firstPos, firstPos.totalCarriages, tip.trainImageHint)
+    const trainImage = getTrainImageForPart(trainImagePart, tipLineId)
 
-  // Human readable carriage label for single position
-  function carriageLabel(pos) {
+    function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
 
     const total = Number(pos.totalCarriages)
     const hasKnownTotal = Number.isFinite(total) && total > 0
+    // Prefer the exact live number when known; otherwise fall back to the
+    // "4/5" style range the resolver now attaches for formation-constrained
+    // positions. Left `null` entirely for positions valid on any formation.
+    const totalDisplay = hasKnownTotal ? String(total) : (pos.totalCarriagesDisplay || null)
+
+    if (pos.carriage === 'rear') {
+      return hasKnownTotal ? `Carriage ${total} of ${total} (rear)` : 'Rear carriage'
+    }
+    if (pos.carriage === 'front') {
+      return hasKnownTotal ? `Carriage 1 of ${total} (front)` : 'Front carriage'
+    }
+
     const positionHint = pos.carriage === 1
       ? 'front'
       : hasKnownTotal && pos.carriage === total
@@ -2205,7 +2341,7 @@ function PlatformTip({ tip }) {
       : null
 
     return `Carriage ${pos.carriage}${
-      hasKnownTotal ? ` of ${total}` : ''
+      totalDisplay ? ` of ${totalDisplay}` : ''
     }${positionHint ? ` (${positionHint})` : ''}`
   }
 
@@ -2348,61 +2484,43 @@ function canonicaliseJourneyLine(leg) {
 // ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 //
-// CHANGE (this version — round 15):
+// CHANGE (this version — round 16):
 //
-//   1. FIXED grey connector-line misalignment between the intermediate
-//      "calling points" list and the straight departure→toggle→arrival
-//      line above/below it. The intermediate-stop connector column had
-//      no explicit width, so it auto-sized to its small 8px dot instead
-//      of matching the 12px (`w-3`) width used by every other row —
-//      putting its line at a different x-offset. That column (and the
-//      mobile trailing-arrival-preview column) now also carry an
-//      explicit `w-3` width, so every connector line in the leg centres
-//      at the exact same x-position, top to bottom, with no step/jump
-//      at the calling-points boundary.
+//   1. NEW — grey "platform" line under the departure and arrival
+//      station names, independent of whether a platform tip exists:
 //
-//   2. UNIFIED connector line thickness. Every grey line segment (the
-//      continuous departure→toggle→arrival line, the two short segments
-//      either side of each intermediate stop's dot, and the mobile
-//      trailing-arrival-preview segment) now explicitly uses the same
-//      `w-[3px]` width, replacing the previous `w-0.5` (2px). Mixing an
-//      explicit-width main line with narrower auto-sized side columns
-//      was producing inconsistent sub-pixel rendering between different
-//      legs — a single fixed thickness everywhere removes that
-//      variability and reads as a deliberate, slightly bolder line.
+//        • Departure row: if `leg.liveRail.service.platform` is known
+//          (a live Darwin match), shows "Departs platform X". There is
+//          no schedule-only equivalent for a departure platform (the
+//          tip data model only ever encodes the *alighting* platform),
+//          so for a future/unmatched journey this line is simply
+//          omitted — fails clean exactly like every other optional
+//          line here.
 //
-//   3. The mobile trailing-arrival-preview row (small red dot appended
-//      to the bottom of the expanded calling-points list) is now
-//      NON-BUS ONLY (`!isBus`). For bus legs it duplicated the big
-//      arrival block directly beneath it almost exactly — same station
-//      name AND the same "Bus stop X" line — which read as an obvious
-//      mistake. Tube/rail/tram legs don't repeat a secondary line like
-//      that, so the preview still reads as a helpful "N stops matches
-//      the list" summary there and remains unchanged for those modes.
+//        • Arrival row: if `leg.liveRail.service.arrival.platform` is
+//          known (live-confirmed), keeps the existing "Arrives
+//          platform X" wording, unchanged. Otherwise, if the schedule-
+//          verified fallback tip (`tip.scheduleVerified`) carries a
+//          resolved `arrivalPlatformDisplay` (e.g. "4"), shows
+//          "Expected platform 4" instead — clearly flagged as expected
+//          rather than confirmed, using the exact wording requested.
+//          The equivalent caveat sentence that used to be appended to
+//          the tip's `reason` text has been removed now that this is
+//          shown structurally instead.
+//
+//      Both lines are computed directly off `leg`/`tip` with simple
+//      fallback-to-null chains, so they degrade gracefully to "show
+//      nothing" whenever the data isn't available — no different from
+//      how the existing "Arrives platform" line already behaved.
 //
 // Everything else is unchanged from the previous stable round:
-//   • The stops toggle lives in its own slim, real-flow row between
-//     the departure and arrival blocks (not absolutely positioned),
-//     so it can never overlap adjacent station text — it just pushes
-//     the next row down by its own (small) height. Hidden on mobile
-//     (`hidden sm:flex`) — mobile has its own inline toggle instead.
-//   • Every non-mobile context (full-width card, narrow expanded-view
-//     column) renders the exact same wide pill ("N stops ▼" / "1
-//     stop") — one consistent look everywhere.
-//   • The mobile toggle sits as a sibling (not a descendant) of the
-//     `journey-mobile-route` element, so an external stylesheet rule
-//     that hides that element for open bus legs can never take the
-//     toggle button down with it.
-//   • Darwin live times stay aligned with their station name row,
-//     since the toggle is not a flex sibling competing for space
-//     inside that row.
-//   • The stations column centres its content vertically
-//     (`justify-center`), so any extra height added by the toggle row
-//     (or a taller media panel alongside it) is split evenly above and
-//     below rather than collecting as dead space at the bottom.
-//   • No reserved right-padding hack on station names — they use
-//     `break-words` and wrap at word boundaries only if genuinely
-//     necessary.
+//   • The stops toggle lives in its own row between the departure and
+//     arrival blocks on non-mobile widths, and inline (as a pill) in
+//     the one-line mobile summary, with dynamic one-line/two-line
+//     measurement for the mobile summary.
+//   • Multi-line ("interchangeable line") corridor header handling.
+//   • Grey connector-line alignment/thickness, calling-points list,
+//     and the non-bus mobile trailing-arrival preview row.
 // ─────────────────────────────────────────────
 function JourneyLeg({
   leg,
@@ -2662,6 +2780,9 @@ function JourneyLeg({
             <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-800">{departureStation}</p>
+                {leg.liveRail?.service?.platform ? (
+                  <p className="text-xs text-gray-400">Departs platform {leg.liveRail.service.platform}</p>
+                ) : null}
                 {departureBusStopLetter ? <p className="text-xs text-gray-400">Bus stop {departureBusStopLetter}</p> : null}
                 {showDetailedCallingPointLiveTimes && liveService ? (
                   <RailDepartureLiveTime service={liveService} detailed className="mt-1 hidden justify-start sm:flex" />
@@ -2769,7 +2890,11 @@ function JourneyLeg({
             <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-800">{arrivalStation}</p>
-                {leg.liveRail?.service?.arrival?.platform ? <p className="text-xs text-gray-400">Arrives platform {leg.liveRail.service.arrival.platform}</p> : null}
+                {leg.liveRail?.service?.arrival?.platform ? (
+                  <p className="text-xs text-gray-400">Arrives platform {leg.liveRail.service.arrival.platform}</p>
+                ) : tip?.scheduleVerified && tip?.arrivalPlatformDisplay ? (
+                  <p className="text-xs text-gray-400">Expected platform {tip.arrivalPlatformDisplay}</p>
+                ) : null}
                 {arrivalBusStopLetter ? <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p> : null}
                 {showDetailedCallingPointLiveTimes ? (
                   <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="mt-1 hidden justify-start sm:flex" />
@@ -2799,6 +2924,7 @@ function JourneyLeg({
     </div>
   )
 }
+
 
 
 // ─────────────────────────────────────────────
@@ -2937,18 +3063,6 @@ function ExpandedJourney({
                 <span className="text-xs text-gray-400 italic">Fare not available</span>
               )}
             </div>
-
-
-
-
-            {journey.coordinateBusWalkProbe && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-medium text-sky-800">
-                {journey.coordinateBusWalkProbeWarning || 'Debug: itinerary returned by experimental coordinate search.'}
-              </div>
-            )}
-
-
-
 
             {/* Pink reader reminder */}
             {pinkReaderStation && (
@@ -3127,7 +3241,6 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
   const pinkReaderStation = findPinkReaderStation(first, extractedFares)
   const representativeInterchangeableChoices =
   first.interchangeableLineChoices || []
-  const [showSuppressedCoordinateJourneys, setShowSuppressedCoordinateJourneys] = useState(false)
   const laterDepartures = getUniqueLaterDepartures(journeys)
   const representativeChoices = first.interchangeableLineChoices || []
 
@@ -3234,42 +3347,6 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
           </span>
         )}
       </div>
-
-
-      {first.coordinateBusWalkProbe && (
-        <div className="mx-4 mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-800">
-          {first.coordinateBusWalkProbeWarning || 'Debug: itinerary returned by experimental coordinate search.'}
-        </div>
-      )}
-
-      {first.coordinateBusWalkProbe &&
-  first.coordinateBusWalkProbeSuppressedCount > 0 && (
-  <div className="mx-4 mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
-    <button
-      type="button"
-      onClick={() => setShowSuppressedCoordinateJourneys(value => !value)}
-      className="text-left text-xs font-semibold text-blue-700 hover:text-blue-900"
-    >
-      {showSuppressedCoordinateJourneys ? 'Hide' : 'Show'} suppressed one-stop bus itineraries
-      {' '}({first.coordinateBusWalkProbeSuppressedCount})
-    </button>
-
-    {showSuppressedCoordinateJourneys && (
-      <div className="mt-2 flex flex-col gap-2 border-t border-blue-100 pt-2">
-        {first.coordinateBusWalkProbeSuppressedJourneys.map((summary, index) => (
-          <p
-            key={index}
-            className="text-xs leading-relaxed text-blue-800"
-          >
-            {formatSuppressedJourneySummary(summary)}
-          </p>
-        ))}
-      </div>
-    )}
-  </div>
-)}
-
-
 
       {/* Pink reader reminder */}
       {pinkReaderStation && (
@@ -4872,6 +4949,16 @@ function App() {
       void enrichJourneyGroupsWithLiveRail(groupedWithInterchangeableLines)
         .then(result => {
           setJourneys(result.groups)
+
+          // If the user has already opened a journey, find the matching
+          // enriched version and update it so live data appears in expanded view too.
+          setSelectedJourney(current => {
+            if (!current) return current
+            const enrichedGroup = result.groups[current.index]
+            const enrichedJourney = enrichedGroup?.[0]
+            if (!enrichedJourney) return current
+            return { ...current, journey: enrichedJourney }
+          })
         })
         .catch(error => {
           console.warn('Live rail enrichment failed:', error)
@@ -5014,6 +5101,147 @@ function App() {
     }
   }
 
+    function logPinkReaderDarwinDebug(label, journey) {
+    const legs = Array.isArray(journey?.legs) ? journey.legs : []
+
+    console.group(`pink reader darwin debug — ${label}`)
+
+    console.log('journey summary', {
+      startDateTime: journey?.startDateTime || null,
+      arrivalDateTime: journey?.arrivalDateTime || null,
+      duration: journey?.duration ?? null,
+      legCount: legs.length,
+      liveRailRelaxedBoarding: journey?._liveRailRelaxedBoarding || false,
+    })
+
+    console.log(
+      'legs',
+      legs.map((leg, i) => {
+        const lineId = leg?.routeOptions?.[0]?.lineIdentifier?.id || null
+        const lineName = leg?.routeOptions?.[0]?.name || null
+        const modeName = leg?.mode?.name || null
+        const modeId = leg?.mode?.id || null
+        const departureName = leg?.departurePoint?.commonName || null
+        const arrivalName = leg?.arrivalPoint?.commonName || null
+
+        return {
+          index: i,
+          darwinEligible: isDarwinEligibleLeg(leg),
+          nationalRailLike: isNationalRailLikeLeg(leg),
+          modeName,
+          modeId,
+          lineId,
+          lineName,
+          departureName,
+          arrivalName,
+          departureTime: leg?.departureTime || null,
+          arrivalTime: leg?.arrivalTime || null,
+          routeOptionCount: Array.isArray(leg?.routeOptions) ? leg.routeOptions.length : 0,
+          hasPathStopPoints: Array.isArray(leg?.path?.stopPoints) && leg.path.stopPoints.length > 0,
+          stopPointCount: Array.isArray(leg?.path?.stopPoints) ? leg.path.stopPoints.length : 0,
+          liveRailStatus: leg?.liveRail?.status || null,
+          liveRail: leg?.liveRail || null,
+        }
+      })
+    )
+
+    console.groupEnd()
+  }
+
+
+
+  function isSameSelectedJourney(a, b) {
+    if (!a || !b) return false
+
+    return (
+      journeySignature(a) === journeySignature(b) &&
+      a.startDateTime === b.startDateTime &&
+      a.arrivalDateTime === b.arrivalDateTime
+    )
+  }
+
+  async function openGeneratedJourney(journey, index = 0) {
+    const seededJourney = seedJourneyLiveRailLoading(journey)
+
+        logPinkReaderDarwinDebug('before enrichment (seeded journey)', seededJourney)
+
+    // Open immediately so the expanded view shows a real loading state
+    // only for Darwin-eligible legs while enrichment runs.
+    setSelectedJourney({ journey: seededJourney, index })
+    setJourneyMapState(prev =>
+      prev ? { ...prev, showMap: false } : prev
+    )
+
+    try {
+      const result = await enrichJourneyGroupsWithLiveRail([[seededJourney]])
+
+          console.group('pink reader darwin debug — raw enrichment result')
+    console.log('result', result)
+    console.log('groups', result?.groups || null)
+    console.log('first enriched journey', result?.groups?.[0]?.[0] || null)
+    console.groupEnd()
+
+
+      const enrichedJourney = result?.groups?.[0]?.[0]
+
+          logPinkReaderDarwinDebug('after enrichment (raw enriched journey)', enrichedJourney)
+
+
+
+      if (!enrichedJourney) {
+        console.warn(
+          'Generated journey live rail enrichment returned no journey — ' +
+          'falling back to terminal statuses'
+        )
+
+                logPinkReaderDarwinDebug(
+          'no enriched journey returned — using current seeded journey fallback',
+          seededJourney
+        )
+
+        setSelectedJourney(current => {
+          if (!current || current.journey !== seededJourney) {
+            return current
+          }
+          return {
+            ...current,
+            journey: ensureJourneyLiveRailTerminalStatuses(current.journey),
+          }
+        })
+        return
+      }
+
+      const finalJourney = ensureJourneyLiveRailTerminalStatuses(enrichedJourney)
+
+          logPinkReaderDarwinDebug('after terminal status enforcement', finalJourney)
+
+
+
+      setSelectedJourney(current => {
+        if (!current || !isSameSelectedJourney(current.journey, seededJourney)) {
+          return current
+        }
+        return { ...current, journey: finalJourney }
+      })
+    } catch (error) {
+      console.error('Generated journey live rail enrichment failed:', error)
+            console.group('pink reader darwin debug — enrichment threw error')
+      console.error(error)
+      logPinkReaderDarwinDebug('catch fallback journey state', seededJourney)
+      console.groupEnd()
+
+      setSelectedJourney(current => {
+        if (!current || !isSameSelectedJourney(current.journey, seededJourney)) {
+          return current
+        }
+        return {
+          ...current,
+          journey: ensureJourneyLiveRailTerminalStatuses(current.journey),
+        }
+      })
+    }
+  }
+
   async function refreshExpandedArrivalPlatforms(forceRefresh = false) {
     if (!selectedJourney?.journey || arrivalPlatformLoading) return
 
@@ -5058,6 +5286,7 @@ function App() {
         planJourney,
         planJourneyWithPreference,
         searchStations,
+        resolveNationalRailUndergroundStops,
         debug: true,
       })
 
@@ -5290,7 +5519,10 @@ function App() {
                       isAlsoCheapest={cheapestGroupIndex !== null && i === cheapestGroupIndex}
                       extractedFares={extractedFares}
                       onSelect={(journey, index) => {
-                        setSelectedJourney({ journey, index })
+                        // Always use the freshest version from the journeys state,
+                        // in case enrichment has already partially completed.
+                        const freshJourney = journeys[index]?.[0] ?? journey
+                        setSelectedJourney({ journey: freshJourney, index })
                         setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
                       }}
                     />
@@ -5302,8 +5534,7 @@ function App() {
                       onFindPinkFareRoute={handleFindPinkFareRoute}
                       pinkRouteResults={pinkRouteResults}
                       onOpenGeneratedJourney={(journey) => {
-                        setSelectedJourney({ journey, index: 0 })
-                        setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
+                        void openGeneratedJourney(journey, 0)
                       }}
                     />
                   )}
