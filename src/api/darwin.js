@@ -21,21 +21,7 @@ function appendBoardOptions(params, options = {}) {
   }
 }
 
-async function getDarwinStationBoard(crs, options = {}) {
-  const safeCrs = String(crs || '').trim().toUpperCase()
-
-  if (!/^[A-Z]{3}$/.test(safeCrs)) {
-    throw new Error('Invalid CRS. Expected a 3-letter CRS code.')
-  }
-
-  const params = new URLSearchParams({ crs: safeCrs })
-  appendBoardOptions(params, options)
-
-  if (options.boardType === 'arrivals') {
-    params.set('boardType', 'arrivals')
-  }
-
-  const response = await fetch(`/api/darwin-departures?${params.toString()}`)
+async function readDarwinJsonResponse(response) {
   const text = await response.text()
 
   let json = null
@@ -55,6 +41,24 @@ async function getDarwinStationBoard(crs, options = {}) {
   }
 
   return json
+}
+
+async function getDarwinStationBoard(crs, options = {}) {
+  const safeCrs = String(crs || '').trim().toUpperCase()
+
+  if (!/^[A-Z]{3}$/.test(safeCrs)) {
+    throw new Error('Invalid CRS. Expected a 3-letter CRS code.')
+  }
+
+  const params = new URLSearchParams({ crs: safeCrs })
+  appendBoardOptions(params, options)
+
+  if (options.boardType === 'arrivals') {
+    params.set('boardType', 'arrivals')
+  }
+
+  const response = await fetch(`/api/darwin-departures?${params.toString()}`)
+  return readDarwinJsonResponse(response)
 }
 
 export function getDarwinBoard(crs, options = {}) {

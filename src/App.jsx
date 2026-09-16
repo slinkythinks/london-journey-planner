@@ -4484,6 +4484,31 @@ function App() {
   }
 }
 
+
+  async function enrichJourneyGroupsWithArrivalPlatformsInBackground(groups, { forceRefresh = false } = {}) {
+    if (!Array.isArray(groups) || groups.length === 0) return groups
+
+    const enrichedGroups = await Promise.all(
+      groups.map(async group => {
+        if (!Array.isArray(group) || group.length === 0) return group
+
+        const enrichedJourneys = await Promise.all(
+          group.map(journey =>
+            enrichJourneyWithArrivalPlatforms(journey, { forceRefresh })
+              .then(result => result.journey)
+              .catch(error => {
+                console.warn('Arrival-platform enrichment failed for grouped journey:', error)
+                return journey
+              })
+          )
+        )
+
+        return enrichedJourneys
+      })
+    )
+
+    return enrichedGroups
+  }
     
 
   async function handleSearch(from, to, timeOptions) {
@@ -4946,12 +4971,10 @@ function App() {
 
       setJourneys(groupedWithInterchangeableLines)
 
-      void enrichJourneyGroupsWithLiveRail(groupedWithInterchangeableLines)
+            void enrichJourneyGroupsWithLiveRail(groupedWithInterchangeableLines)
         .then(result => {
           setJourneys(result.groups)
 
-          // If the user has already opened a journey, find the matching
-          // enriched version and update it so live data appears in expanded view too.
           setSelectedJourney(current => {
             if (!current) return current
             const enrichedGroup = result.groups[current.index]
@@ -4959,9 +4982,24 @@ function App() {
             if (!enrichedJourney) return current
             return { ...current, journey: enrichedJourney }
           })
+
+          return enrichJourneyGroupsWithArrivalPlatformsInBackground(result.groups)
+        })
+        .then(arrivalEnrichedGroups => {
+          if (!arrivalEnrichedGroups) return
+
+          setJourneys(arrivalEnrichedGroups)
+
+          setSelectedJourney(current => {
+            if (!current) return current
+            const enrichedGroup = arrivalEnrichedGroups[current.index]
+            const enrichedJourney = enrichedGroup?.[0]
+            if (!enrichedJourney) return current
+            return { ...current, journey: enrichedJourney }
+          })
         })
         .catch(error => {
-          console.warn('Live rail enrichment failed:', error)
+          console.warn('Live rail or arrival-platform enrichment failed:', error)
         })
 
       // ── Collapse map when results arrive ──
@@ -5374,7 +5412,7 @@ function App() {
 
       {/* ── Main content area ── */}
       {/* pb-20 on mobile to clear the bottom tab bar ── */}
-      <div className="max-w-7xl mx-auto p-4 md:p-6 pb-24 lg:pb-6">
+      <div className="max-w-7xl mx-auto p-4 md:p-6 pb-6">
 
         {/* ── Mobile page title — only on small screens ── */}
         <div className="lg:hidden mb-4">
@@ -5503,7 +5541,7 @@ function App() {
             )}
 
             {journeys.length > 0 && (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 pb-20 lg:pb-0">
                 <p className="text-gray-500 text-sm text-center">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
                   {cheapestGroupIndex !== null ? ' · ✅ cheapest highlighted' : ''}

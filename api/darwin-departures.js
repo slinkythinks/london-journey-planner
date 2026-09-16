@@ -78,12 +78,12 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET')
     return res.status(405).json({ error: 'Method not allowed' })
   }
-
+  
   const crs = getOptionalCrs(req.query.crs)
   if (!crs) {
     return res.status(400).json({ error: 'Invalid CRS. Expected a 3-letter CRS code.' })
   }
-
+  
   const boardType = String(req.query.boardType || 'departures').toLowerCase()
   if (!['departures', 'arrivals'].includes(boardType)) {
     return res.status(400).json({ error: 'Invalid boardType. Expected departures or arrivals.' })

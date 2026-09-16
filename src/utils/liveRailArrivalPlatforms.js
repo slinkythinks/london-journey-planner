@@ -105,12 +105,6 @@ function getOffsetForTargetTime(targetTime, now = Date.now()) {
   )
 }
 
-/*
- * Get one or two narrow time slices. TfL can already reflect a Darwin delay,
- * so an arrival service may be visible around the expected time while its STA
- * remains materially earlier. Looking around both clocks is more reliable than
- * requesting one broad nine-row board at a busy terminus.
- */
 function getArrivalBoardRequests(leg, now = Date.now()) {
   const target = getArrivalTargetTime(leg)
   const targetTimes = [target.expected, target.scheduled]
@@ -175,6 +169,7 @@ async function getCachedArrivalBoard(crs, request, forceRefresh) {
   return promise
 }
 
+
 function locationsOverlap(left = [], right = []) {
   const leftLocations = Array.isArray(left) ? left : []
   const rightLocations = Array.isArray(right) ? right : []
@@ -184,8 +179,8 @@ function locationsOverlap(left = [], right = []) {
     const secondCrs = String(second?.crs || '').trim().toUpperCase()
     if (firstCrs && secondCrs) return firstCrs === secondCrs
 
-    const firstName = normaliseText(first?.name)
-    const secondName = normaliseText(second?.name)
+    const firstName = normaliseText(first?.name || first?.locationName)
+    const secondName = normaliseText(second?.name || second?.locationName)
     return Boolean(firstName && secondName && firstName === secondName)
   }))
 }
@@ -238,18 +233,6 @@ function getSingleFinalDestinationCrs(service) {
     .filter(crs => /^[A-Z]{3}$/.test(crs)))]
 
   return crsValues.length === 1 ? crsValues[0] : null
-}
-
-function serviceOriginatesAtPassengerBoardingStation(service, originCrs) {
-  if (!originCrs) return false
-  const origins = [
-    ...(Array.isArray(service?.currentOrigins) ? service.currentOrigins : []),
-    ...(Array.isArray(service?.originDetails) ? service.originDetails : []),
-  ]
-
-  return origins.some(origin =>
-    String(origin?.crs || '').trim().toUpperCase() === originCrs
-  )
 }
 
 function arrivalKey(arrival) {
@@ -338,11 +321,9 @@ function matchArrivalService(leg, arrivals) {
       reasons.push('Service final destination matches')
     }
 
-    // This is only a bonus. A passenger can board a through service at an
-    // intermediate station, so lack of this match must never reject it.
     if (boardingOriginMatches) {
       score += 10
-      reasons.push('Passenger boarding station is listed as origin')
+      reasons.push('Passenger boarding station is listed as a prior origin/calling-point context')
     }
 
     if (arrival.isCancelled) {
@@ -394,22 +375,39 @@ async function findArrivalMatch(leg, destinationCrs, forceRefresh) {
   const attempts = []
   let arrivals = []
 
-  // Primary discovery: narrow unfiltered slices around expected and scheduled
-  // arrival. This avoids a broad nine-row board being dominated by unrelated
-  // arrivals at busy stations.
+  const passengerOriginCrs = getLegCrs(leg.departurePoint)
+
+  // 1) Most targeted first: destination arrival board filtered by the
+  // passenger boarding station with filterType=from. Real-world Darwin
+  // behaviour shows this can surface services that previously called there,
+  // not just those that originated there.
+  if (passengerOriginCrs) {
+    for (const baseRequest of requests) {
+      const request = { ...baseRequest, filterCrs: passengerOriginCrs, filterType: 'from' }
+      const board = await getCachedArrivalBoard(destinationCrs, request, forceRefresh)
+      attempts.push({ request, count: board.arrivals?.length || 0, error: board.error || null, source: 'boarding-station-filter' })
+      if (!board.error) arrivals.push(...(board.arrivals || []))
+    }
+
+    let match = matchArrivalService(leg, arrivals)
+    if (match.arrival) {
+      return { match, attempts }
+    }
+  }
+
+  // 2) Existing unfiltered narrow slices around expected and scheduled arrival.
   for (const request of requests) {
     const board = await getCachedArrivalBoard(destinationCrs, request, forceRefresh)
     attempts.push({ request, count: board.arrivals?.length || 0, error: board.error || null, source: 'unfiltered' })
     if (!board.error) arrivals.push(...(board.arrivals || []))
   }
 
-  let match = matchArrivalService(leg, arrivals)
-  if (match.arrival) return { match, attempts }
+    let match = matchArrivalService(leg, arrivals)
+    if (match.arrival) {
+      return { match, attempts }
+    }
 
-  // A final-destination filter is a candidate-discovery fallback only. It is
-  // safe to request because this value comes from the already matched origin
-  // service. The normal RSID/timing/operator/route checks still decide whether
-  // the result is the same train.
+  // 3) Final-destination filtered fallback.
   const finalDestinationCrs = getSingleFinalDestinationCrs(service)
   if (finalDestinationCrs) {
     for (const baseRequest of requests) {
@@ -419,22 +417,10 @@ async function findArrivalMatch(leg, destinationCrs, forceRefresh) {
       if (!board.error) arrivals.push(...(board.arrivals || []))
     }
 
-    match = matchArrivalService(leg, arrivals)
-    if (match.arrival) return { match, attempts }
-  }
-
-  // A `from` filter is only valid when the service truly originates where the
-  // passenger boards. Do not use it for a through service calling there.
-  const passengerOriginCrs = getLegCrs(leg.departurePoint)
-  if (passengerOriginCrs && serviceOriginatesAtPassengerBoardingStation(service, passengerOriginCrs)) {
-    for (const baseRequest of requests) {
-      const request = { ...baseRequest, filterCrs: passengerOriginCrs, filterType: 'from' }
-      const board = await getCachedArrivalBoard(destinationCrs, request, forceRefresh)
-      attempts.push({ request, count: board.arrivals?.length || 0, error: board.error || null, source: 'boarding-origin-filter' })
-      if (!board.error) arrivals.push(...(board.arrivals || []))
+        match = matchArrivalService(leg, arrivals)
+    if (match.arrival) {
+      return { match, attempts }
     }
-
-    match = matchArrivalService(leg, arrivals)
   }
 
   return { match, attempts }
@@ -462,6 +448,7 @@ export async function enrichJourneyWithArrivalPlatforms(journey, { forceRefresh 
       reasons: match.reasons,
       attempts,
       candidates: match.candidates?.slice(0, 5).map(candidate => ({
+        rsid: candidate.arrival.rsid || null,
         sta: candidate.arrival.sta,
         eta: candidate.arrival.eta,
         platform: candidate.arrival.platform,
@@ -480,7 +467,7 @@ export async function enrichJourneyWithArrivalPlatforms(journey, { forceRefresh 
         ...leg.liveRail,
         service: {
           ...leg.liveRail.service,
-          arrival: {
+                    arrival: {
             platform: match.arrival.platform,
             scheduled: match.arrival.sta,
             expected: match.arrival.ata || match.arrival.eta || match.arrival.sta,
