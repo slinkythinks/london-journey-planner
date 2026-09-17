@@ -260,25 +260,132 @@ function splitAlternatives(text) {
     .filter(Boolean);
 }
 
-function parseSinglePattern(viaText) {
-  const parts = viaText
-    .split(/,\s*|\s+and\s+/i)
-    .map((part) => part.trim())
-    .filter(Boolean);
+function splitTopLevelRouteParts(text) {
+  const source = String(text || '')
+  const parts = []
+  let current = ''
+  let parenthesisDepth = 0
 
-  if (!parts.length) return null;
+  const pushCurrent = () => {
+    const value = current.trim()
+    if (value) parts.push(value)
+    current = ''
+  }
 
-  const groups = parts.map((part) => {
-    const match = part.match(/^(.+?)\s*\((?:or\s+)?(.+)\)$/i);
-    if (match) {
-      const left = splitAlternatives(match[1]);
-      const right = splitAlternatives(match[2]);
-      return [...left, ...right];
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index]
+
+    if (character === '(') {
+      parenthesisDepth += 1
+      current += character
+      continue
     }
-    return splitAlternatives(part);
-  });
 
-  return { groups, meta: null };
+    if (character === ')') {
+      parenthesisDepth = Math.max(0, parenthesisDepth - 1)
+      current += character
+      continue
+    }
+
+    if (parenthesisDepth === 0 && character === ',') {
+      pushCurrent()
+      continue
+    }
+
+    if (
+      parenthesisDepth === 0 &&
+      /^\s+and\s+/i.test(source.slice(index))
+    ) {
+      pushCurrent()
+      index += source.slice(index).match(/^\s+and\s+/i)[0].length - 1
+      continue
+    }
+
+    current += character
+  }
+
+  pushCurrent()
+  return parts
+}
+
+function hasTopLevelRouteSeparator(text) {
+  const source = String(text || '')
+  let parenthesisDepth = 0
+
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index]
+
+    if (character === '(') {
+      parenthesisDepth += 1
+      continue
+    }
+
+    if (character === ')') {
+      parenthesisDepth = Math.max(0, parenthesisDepth - 1)
+      continue
+    }
+
+    if (parenthesisDepth === 0 && character === ',') return true
+
+    if (
+      parenthesisDepth === 0 &&
+      /^\s+and\s+/i.test(source.slice(index))
+    ) {
+      return true
+    }
+  }
+
+  return false
+}
+
+function parseSinglePattern(viaText) {
+  const parts = splitTopLevelRouteParts(viaText)
+
+  if (!parts.length) return null
+
+  const groups = parts
+    .map(part => {
+      // Inline alternatives belong to one waypoint group:
+      // West Brompton (or Kensington Olympia)
+      // Highbury & Islington (or Hackney Central/Hackney Downs)
+      const match = part.match(/^(.+?)\s*\(\s*or\s+(.+?)\s*\)$/i)
+
+      if (match) {
+        return [
+          ...splitAlternatives(match[1]),
+          ...splitAlternatives(match[2]),
+        ]
+      }
+
+      return splitAlternatives(part)
+    })
+    .filter(group => group.length > 0)
+
+  return groups.length > 0
+    ? { groups, meta: null }
+    : null
+}
+
+function parseParentheticalRouteAlternatives(viaText) {
+  const text = String(viaText || '').trim()
+
+  // Only treat a final parenthetical as a separate complete route when the
+  // text inside it contains its own top-level waypoint separators. This
+  // preserves complete alternatives such as:
+  //   Main station and Stratford (or Seven Sisters, Highbury & Islington and Stratford)
+  // while leaving inline alternatives such as:
+  //   West Brompton (or Kensington Olympia)
+  // inside the same waypoint group.
+  const match = text.match(/^(.+?)\s*\(\s*or\s+(.+?)\s*\)$/i)
+
+  if (!match || !hasTopLevelRouteSeparator(match[2])) {
+    const parsed = parseSinglePattern(text)
+    return parsed ? [parsed] : []
+  }
+
+  return [match[1], match[2]]
+    .map(routeText => parseSinglePattern(routeText.trim()))
+    .filter(Boolean)
 }
 
 function makeNewCrossSpecialPatterns(text) {
@@ -399,23 +506,25 @@ function parsePinkRouteDescription(routeDescription) {
   }
 
   if (viaText.includes(' or via ')) {
-    const routeOptions = viaText.split(/\s+or\s+via\s+/i).map((part) => part.trim());
-    const patterns = routeOptions.map(parseSinglePattern).filter(Boolean);
+    const routeOptions = viaText
+      .split(/\s+or\s+via\s+/i)
+      .map(part => part.trim())
+
+    const patterns = routeOptions
+      .flatMap(parseParentheticalRouteAlternatives)
 
     return {
-      valid: true,
+      valid: patterns.length > 0,
       patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
-    };
+    }
   }
 
-  const parsed = parseSinglePattern(viaText);
-  const patterns = parsed ? [parsed] : [];
+  const patterns = parseParentheticalRouteAlternatives(viaText)
 
   return {
-    valid: true,
+    valid: patterns.length > 0,
     patterns: decoratePatternsWithWillesdenJunctionCheckOnly(patterns),
-  };
-}
+  }}
 
 function parseViaZone1ChangingDescription(routeDescription) {
   const text = String(routeDescription || '').trim();

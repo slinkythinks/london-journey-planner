@@ -23,9 +23,28 @@ async function resolveStationId(id) {
   if (!response.ok) throw new Error('Could not resolve station ID')
   const data = await response.json()
 
-  const validChild = data.children?.find(child =>
-    child.id.startsWith('940G') || child.id.startsWith('910G')
-  )
+    // Prefer a child that TfL actually flags with live transport modes.
+  // Some hubs (e.g. HUBNXG / New Cross Gate) contain a legacy/decommissioned
+  // duplicate entry (here: 910GNEWXGEL, "... ELL Rail Station") that also
+  // matches the 910G/940G prefix but carries an empty `modes: []` array.
+  // `.find()` previously stopped at whichever 910G/940G child appeared
+  // first in TfL's response — which for New Cross Gate was that legacy
+  // stub — producing a NaPTAN that Journey Planner silently returns zero
+  // results for. Requiring a non-empty `modes` array skips stub/legacy
+  // entries and lands on the real, currently-operating station
+  // (910GNEWXGTE, modes: ["national-rail","overground"]).
+  const validChild =
+    data.children?.find(child =>
+      (child.id.startsWith('940G') || child.id.startsWith('910G')) &&
+      Array.isArray(child.modes) &&
+      child.modes.length > 0
+    ) ||
+    // Fallback to the old, looser match in case some legitimate hub only
+    // ever exposes a child with an empty modes array.
+    data.children?.find(child =>
+      child.id.startsWith('940G') || child.id.startsWith('910G')
+    )
+
   if (validChild) {
     console.log('Resolved to:', validChild.id)
     return validChild.id
@@ -99,49 +118,6 @@ async function fetchJourneys(resolvedFrom, resolvedTo, preference, timeOptions =
   } catch {
     return []
   }
-}
-
-// ─────────────────────────────────────────────
-// HELPER — Elizabeth line hub NaPTANs for fares API
-// The fares API uses hub NaPTANs for Elizabeth line stations
-// not the 940GZZLU tube NaPTANs
-// ─────────────────────────────────────────────
-const ELIZABETH_LINE_FARE_NAPTANS = {
-  'liverpool street':     'HUBLIS',
-  'whitechapel':          'HUBWHC',
-  'stratford':            'HUBSRA',
-  'abbey wood':           'HUBABW',
-  'woolwich':             'HUBWLW',
-  'custom house':         'HUBCUH',
-  'canary wharf':         'HUBCYF',
-  'shadwell':             'HUBSHD',
-  'farringdon':           'HUBZFD',
-  'city thameslink':      'HUBCTY',
-  'tottenham court road': 'HUBTCR',
-  'bond street':          'HUBBDS',
-  'paddington':           'HUBPAD',
-  'hayes & harlington':   'HUBHYH',
-  'west drayton':         'HUBWDT',
-  'iver':                 'HUBIVR',
-  'langley':              'HUBLNG',
-  'slough':               'HUBSLG',
-  'burnham':              'HUBBNH',
-  'taplow':               'HUBTPW',
-  'maidenhead':           'HUBMHD',
-  'twyford':              'HUBTWF',
-  'reading':              'HUBRDG',
-  'maryland':             'HUBMYD',
-  'forest gate':          'HUBFGT',
-  'manor park':           'HUBMNP',
-  'ilford':               'HUBIFD',
-  'seven kings':          'HUBSKN',
-  'goodmayes':            'HUBGMD',
-  'chadwell heath':       'HUBCWH',
-  'romford':              'HUBRMD',
-  'gidea park':           'HUBGDP',
-  'harold wood':          'HUBHWD',
-  'brentwood':            'HUBBWD',
-  'shenfield':            'HUBSFD',
 }
 
 // ─────────────────────────────────────────────
@@ -952,48 +928,6 @@ function removeGatwickSpuriousWalks(journeys) {
       duration: newDuration,
     }
   })
-}
-
-// ─────────────────────────────────────────────
-// HELPER — Resolve to TfL NaPTAN ID (940G preferred)
-// ─────────────────────────────────────────────
-async function resolveToTfLNaptan(id) {
-  // Already a proper underground NaPTAN ID
-  if (id.startsWith('940GZZLU')) return id
-
-  const response = await fetch(
-    `${BASE_URL}/StopPoint/${id}?app_key=${API_KEY}`
-  )
-  if (!response.ok) throw new Error('Could not resolve station ID')
-  const data = await response.json()
-
-  console.log('Resolving', id, '— all children:',
-    data.children?.map(c => ({ id: c.id, name: c.commonName }))
-  )
-
-  // Priority 1 — Underground child (940GZZLU)
-  const undergroundChild = data.children?.find(c =>
-    c.id.startsWith('940GZZLU')
-  )
-  if (undergroundChild) return undergroundChild.id
-
-  // Priority 2 — Any 940G child (DLR, Overground etc)
-  const anyTfLChild = data.children?.find(c =>
-    c.id.startsWith('940G') && !c.id.startsWith('940GZZCR')
-  )
-  if (anyTfLChild) return anyTfLChild.id
-
-  // Priority 3 — naptanId on the stop itself
-  if (data.naptanId?.startsWith('940GZZLU')) return data.naptanId
-  if (data.naptanId?.startsWith('940G') && !data.naptanId.startsWith('940GZZCR')) {
-    return data.naptanId
-  }
-
-  // Priority 4 — check stationNaptan field
-  if (data.stationNaptan?.startsWith('940G')) return data.stationNaptan
-
-  // Priority 5 — fall back to resolveStationId
-  return await resolveStationId(id)
 }
 
 // ─────────────────────────────────────────────

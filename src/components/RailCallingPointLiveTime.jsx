@@ -102,10 +102,11 @@ export function RailCallingPointLiveTime({ point, detailed = false, className = 
   const state = getCallingPointState(point)
   return (
     <div className={`flex shrink-0 items-center gap-1.5 text-right ${className}`}>
-      <span className="text-xs font-bold text-gray-700 tabular-nums">{expected}</span>
       <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${state.className}`}>
         {state.label}
       </span>
+      <span className="text-xs font-bold text-gray-700 tabular-nums">{expected}</span>
+      
     </div>
   )
 }
