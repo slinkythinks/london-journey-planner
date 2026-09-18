@@ -104,7 +104,7 @@ function getLondonDateKey(milliseconds) {
   return year && month && day ? `${year}-${month}-${day}` : null
 }
 
-function isWithinLiveRailSearchHorizon(journey, now) {
+export function isWithinLiveRailSearchHorizon(journey, now) {
   const journeyStart = getIsoMilliseconds(
     journey?.startDateTime || journey?.legs?.[0]?.departureTime
   )

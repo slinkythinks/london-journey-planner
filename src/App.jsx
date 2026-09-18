@@ -14,7 +14,7 @@ import MapSelector from './components/MapSelector'
 import { LINE_COLOURS } from './data/lineColours'
 import platformTipsData from './data/platformTips.json'
 import DarwinDepartureBoard from './components/DarwinDepartureBoard'
-import { enrichJourneyGroupsWithLiveRail, enrichJourneysWithLiveRail } from './api/liveRail'
+import { enrichJourneyGroupsWithLiveRail, enrichJourneysWithLiveRail, isWithinLiveRailSearchHorizon } from './api/liveRail'
 import { isDarwinEligibleLeg } from './utils/railServiceMatcher'
 import RailLiveStatus from './components/RailLiveStatus'
 import {
@@ -1275,6 +1275,31 @@ function chooseApplicablePinkFareRow(fares, routeDescription, departureTime) {
   return offPeakRow || anytimeRow || peakRow || sameRouteRows[0]
 }
 
+function getPeakDescriptionsFromFareRows(fares = []) {
+  return (fares || [])
+    .filter(fare => fare && fare.ticketTime === 'Peak')
+    .map(fare => fare.peakTimeDescription)
+    .filter(Boolean)
+}
+
+function stageShouldUsePeakFare(departureTime, faresForStage = []) {
+  if (!departureTime) return false
+
+  const stagePeakDescriptions = getPeakDescriptionsFromFareRows(faresForStage)
+
+  // Prefer the actual stage's own peak validity wording when available.
+  if (stagePeakDescriptions.length > 0) {
+    return stagePeakDescriptions.some(description =>
+      journeyMatchesFareTimeDescription(departureTime, description)
+    )
+  }
+
+  // Fallback only when the stage's fare rows do not give explicit wording.
+  // This is intentionally broad and safer than inheriting an off-peak result
+  // from an earlier unrelated fare family.
+  return isWithinBroadPeakCandidateWindow(departureTime)
+}
+
 function chooseApplicableFareRowForMatchedSet(fares, departureTime) {
   if (!Array.isArray(fares) || fares.length === 0) return null
   if (fares.length === 1) return fares[0]
@@ -1429,19 +1454,17 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     return null
   }
 
-  const firstTransitLeg = relevantLegs.find(l => isThroughFareMode(l))
-  const peak = isPeakTime(firstTransitLeg?.departureTime, allExtractedFares)
+    const firstTransitLeg = relevantLegs.find(l => isThroughFareMode(l))
 
-  console.log('Peak determination:', {
-    firstTransitLegMode: firstTransitLeg?.mode?.name,
-    firstTransitLegDeparture: firstTransitLeg?.departureTime,
-    peak,
-    relevantLegModes: relevantLegs.map(l => ({
-      mode: l.mode?.name,
-      departure: l.departureTime,
-      isThroughFare: isThroughFareMode(l),
-    }))
-  })
+    console.log('Journey fare stage setup:', {
+      firstTransitLegMode: firstTransitLeg?.mode?.name,
+      firstTransitLegDeparture: firstTransitLeg?.departureTime,
+      relevantLegModes: relevantLegs.map(l => ({
+        mode: l.mode?.name,
+        departure: l.departureTime,
+        isThroughFare: isThroughFareMode(l),
+      }))
+    })
 
   const hasFlatFareLegs = relevantLegs.some(l => isFlatFareMode(l))
   const hasExpressLegs = relevantLegs.some(l =>
@@ -1493,9 +1516,22 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
     const nonWalkingLegs = relevantLegs.filter(l => l.mode?.name !== 'walking')
 
+    const stageDepartureTime = nonWalkingLegs[0]?.departureTime || firstTransitLeg?.departureTime || null
+    const stagePeak = stageShouldUsePeakFare(stageDepartureTime, allExtractedFares)
+
+    console.log('Pure through fare peak determination:', {
+      stageDepartureTime,
+      stagePeak,
+      faresConsidered: allExtractedFares.map(f => ({
+        routeDescription: f.routeDescription,
+        ticketTime: f.ticketTime,
+        peakTimeDescription: f.peakTimeDescription,
+      })),
+    })
+
     const findHigherNrLuChangeFare = () => {
       const relevant = allExtractedFares.filter(f =>
-        f.ticketTime === (peak ? 'Peak' : 'Off Peak')
+        f.ticketTime === (stagePeak ? 'Peak' : 'Off Peak')
       )
 
       for (const fare of relevant) {
@@ -1544,11 +1580,11 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     }
 
     const validatorFare = matchFareFromExtracted(
-  allExtractedFares,
-  cleanedInterchanges,
-  firstTransitLeg?.departureTime || null,
-  nonWalkingLegs
-)
+    allExtractedFares,
+    cleanedInterchanges,
+    stageDepartureTime,
+    nonWalkingLegs
+  )
     console.log('Validator fare found:', validatorFare)
 
     if (validatorFare) {
@@ -1559,9 +1595,9 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     const defaultFare =
       allExtractedFares.find(f =>
         f.routeDescription?.toLowerCase().includes('default') &&
-        f.ticketTime === (peak ? 'Peak' : 'Off Peak')
+        f.ticketTime === (stagePeak ? 'Peak' : 'Off Peak')
       ) ||
-      (peak && allExtractedFares.find(f =>
+      (stagePeak && allExtractedFares.find(f =>
         f.routeDescription?.toLowerCase().includes('default') &&
         f.ticketTime === 'Off Peak'
       ))
@@ -1570,7 +1606,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       console.log(
         'Using default fare:',
         formatFare(defaultFare.cost),
-        peak && defaultFare.ticketTime === 'Off Peak' ? '(no peak fare available, using off peak)' : ''
+        stagePeak && defaultFare.ticketTime === 'Off Peak' ? '(no peak fare available, using off peak)' : ''
       )
       return defaultFare.cost
     }
@@ -1639,8 +1675,59 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
         continue
       }
 
-      const hexFare = getHeathrowExpressFare(leg, peak)
-      console.log('Heathrow Express leg — fixed fare:', formatFare(hexFare))
+            let hexFare = null
+
+      try {
+        const hexFromNaptan = resolveNaptanFromName(
+          leg.departurePoint?.naptanId,
+          leg.departurePoint?.commonName,
+          leg.mode?.name
+        )
+
+        const hexToNaptan = resolveNaptanFromName(
+          leg.arrivalPoint?.naptanId,
+          leg.arrivalPoint?.commonName,
+          leg.mode?.name
+        )
+
+        if (hexFromNaptan && hexToNaptan) {
+          const hexFaresData = await getFaresBetweenStops(
+            hexFromNaptan,
+            hexToNaptan,
+            leg.mode?.name,
+            leg.mode?.name
+          )
+
+          const localHexFares = extractAllFares(hexFaresData)
+          hexFare = getHeathrowExpressFareFromStageRows(
+            localHexFares,
+            leg.departureTime
+          )
+
+          console.log('Heathrow Express stage fare lookup:', {
+            from: leg.departurePoint?.commonName,
+            to: leg.arrivalPoint?.commonName,
+            departureTime: leg.departureTime,
+            localHexFares: localHexFares.map(f => ({
+              routeDescription: f.routeDescription,
+              ticketTime: f.ticketTime,
+              ticketTimeDescription: f.ticketTimeDescription,
+              peakTimeDescription: f.peakTimeDescription,
+              cost: f.cost,
+            })),
+            hexFare,
+          })
+        }
+      } catch (err) {
+        console.log('Heathrow Express fares API lookup failed, falling back to fixed fare:', err)
+      }
+
+      if (hexFare == null) {
+        const hexPeak = stageShouldUsePeakFare(leg.departureTime, [])
+        hexFare = getHeathrowExpressFare(leg, hexPeak)
+      }
+
+      console.log('Heathrow Express leg — fare:', formatFare(hexFare))
       totalFare += hexFare
       i++
       continue
@@ -1736,7 +1823,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
 
     // ── Southeastern High Speed — per-leg peak, fixed fare ──
     if (isSoutheasternHighSpeedLeg(leg)) {
-      const legPeak = isPeakTime(leg.departureTime)
+      const legPeak = isWithinBroadPeakCandidateWindow(leg.departureTime)
       const shsFare = getSoutheasternHighSpeedFare(legPeak)
       console.log(
         'Southeastern High Speed leg — fare:', formatFare(shsFare),
@@ -1802,7 +1889,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       const groupEnd = i - 1
       const groupLegs = relevantLegs.slice(groupStart, groupEnd + 1)
       const nonWalkingGroupLegs = groupLegs.filter(l => l.mode?.name !== 'walking')
-
+      const groupDepartureTime = nonWalkingGroupLegs[0]?.departureTime || null
       const firstLeg = nonWalkingGroupLegs[0]
       const lastLeg = nonWalkingGroupLegs[nonWalkingGroupLegs.length - 1]
 
@@ -1900,6 +1987,24 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
             lastLeg?.mode?.name
           )
 
+          const localExtractedFares = extractAllFares(faresData)
+          const groupPeak = stageShouldUsePeakFare(
+            groupDepartureTime,
+            localExtractedFares
+          )
+
+          console.log('Through fare group peak determination:', {
+            from: firstLeg?.departurePoint?.commonName,
+            to: lastLeg?.arrivalPoint?.commonName,
+            groupDepartureTime,
+            groupPeak,
+            localExtractedFares: localExtractedFares.map(f => ({
+              routeDescription: f.routeDescription,
+              ticketTime: f.ticketTime,
+              peakTimeDescription: f.peakTimeDescription,
+            })),
+          })
+
           faresData.forEach(section => {
             section.rows?.forEach(row => {
               console.log('Fare row:', {
@@ -1915,9 +2020,9 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
           const fare = getCorrectPAYGFare(
             faresData,
             interchangeStations,
-            allExtractedFares,
+            localExtractedFares.length > 0 ? localExtractedFares : allExtractedFares,
             groupLegs,
-            peak
+            groupPeak
           )
 
           if (fare) {
@@ -1991,39 +2096,45 @@ function groupJourneys(journeys) {
   return groups
 }
 
-// ─────────────────────────────────────────────
-// HELPER — When a search departs near a peak/off-peak boundary, build
-// time options for a second search snapped exactly to the boundary
-// itself (09:30 or 19:00) instead of a fixed 30 minutes later.
-//
-// A fixed +30 offset meant a search at 09:05 became 09:35 (fine) but a
-// search at 09:28 became 09:58 — needlessly far past the boundary for
-// no reason other than the offset being fixed. Snapping straight to
-// the boundary keeps the second search as close as possible to the
-// original time while still guaranteeing it lands on the other side
-// of the peak/off-peak line.
-//
-// Returns `null` when the original time isn't within 30 minutes of a
-// boundary (no second search needed), or when it's already exactly at
-// the boundary (the second search would be identical to the first).
-// ─────────────────────────────────────────────
-function getPeakBoundarySnapTimeOptions(timeOptions) {
-  if (!timeOptions?.time) return null
+function getCurrentLondonHHMM() {
+  const now = new Date()
 
-  const time = timeOptions.time
-  const hours = parseInt(time.substring(0, 2))
-  const mins = parseInt(time.substring(2, 4))
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now)
+
+  const hour = parts.find(part => part.type === 'hour')?.value
+  const minute = parts.find(part => part.type === 'minute')?.value
+
+  if (!hour || !minute) return null
+  return `${hour}${minute}`
+}
+
+function getPeakBoundarySnapTimeOptions(timeOptions) {
+  const explicitTime = String(timeOptions?.time || '').trim()
+  const derivedNowTime = getCurrentLondonHHMM()
+
+  // Use explicit search time when present; otherwise fall back to "leave now".
+  const baseTime = explicitTime || derivedNowTime
+  if (!baseTime || !/^\d{4}$/.test(baseTime)) return null
+
+  const hours = parseInt(baseTime.substring(0, 2), 10)
+  const mins = parseInt(baseTime.substring(2, 4), 10)
   const totalMins = hours * 60 + mins
 
-  const morningBoundary = totalMins >= 540 && totalMins <= 570  // 09:00–09:30
+  const morningBoundary = totalMins >= 540 && totalMins <= 570   // 09:00–09:30
   const eveningBoundary = totalMins >= 1110 && totalMins <= 1140 // 18:30–19:00
 
   if (!morningBoundary && !eveningBoundary) return null
 
   const boundaryTime = morningBoundary ? '0930' : '1900'
 
-  // Already exactly at the boundary — a second search would be redundant.
-  if (boundaryTime === time) return null
+  // If the explicit/manual time is already exactly at the boundary,
+  // or "leave now" happens exactly on it, do not duplicate the search.
+  if (boundaryTime === baseTime) return null
 
   return {
     ...timeOptions,
@@ -2312,6 +2423,27 @@ function getPreviousStop(leg) {
   return cleanStationName(secondToLast?.name || '')
 }
 
+function combineNationalRailTipsForDisplay(tips) {
+  const usableTips = Array.isArray(tips) ? tips.filter(Boolean) : []
+  if (usableTips.length === 0) return null
+  if (usableTips.length === 1) return usableTips[0]
+
+  const positions = usableTips.flatMap(tip => {
+    if (Array.isArray(tip.position)) return tip.position
+    return tip.position ? [tip.position] : []
+  })
+
+  return {
+    ...usableTips[0],
+    position: positions.length > 1 ? positions : positions[0] || null,
+    reason: usableTips[0].reason,
+    liveFormation: {
+      ...(usableTips[0].liveFormation || {}),
+      known: usableTips.every(tip => tip.liveFormation?.known === true),
+    },
+  }
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Find platform tip for a leg
 //
@@ -2337,48 +2469,56 @@ function getPreviousStop(leg) {
 // Non-National-Rail legs (tube, DLR, overground, Elizabeth line, etc)
 // are completely unaffected — same matching logic as before.
 // ─────────────────────────────────────────────
-function findPlatformTip(leg, nextLeg) {
+function findPlatformTip(leg, nextLeg, options = {}) {
 
   console.log('platformTipsData:', platformTipsData)
   console.log('tips array:', platformTipsData?.tips)
 
   if (isNationalRailLikeLeg(leg)) {
-    // ── Tier 1 — live Darwin-matched service ──
-    if (leg?.liveRail?.status === 'matched') {
+    const liveStatus = String(leg?.liveRail?.status || '').toLowerCase()
+    const liveRailSearchExpected = Boolean(options?.liveRailSearchExpected)
+    const liveRailPending =
+      liveRailSearchExpected &&
+      (!liveStatus || liveStatus === 'loading')
+
+    // Do not show schedule-verified formation alternatives while Darwin is
+    // actively being queried. The platform area will show its own loading text.
+    if (liveRailPending) {
+      return { platformTipLoading: true }
+    }
+
+    // A matched Darwin service is authoritative. With a known formation the
+    // resolver returns one exact position; with unknown formation it returns
+    // all compatible formation alternatives.
+    if (liveStatus === 'matched') {
       const result = resolveNationalRailPlatformTips({
         leg,
         nextLeg,
         tips: platformTipsData.tips,
       })
 
-      // `tips[0]` is the highest-specificity safe result. When formation is
-      // unknown, the resolver returns all otherwise relevant variants; the
-      // current UI can use the primary tip until multi-variant presentation is
-      // added.
-      if (result.tips[0]) {
-        console.log('Live-matched National Rail tip found:', result.tips[0])
-        return result.tips[0]
-      }
-
-      console.log('No live-matched tip — falling back to schedule-verified lookup')
+      return combineNationalRailTipsForDisplay(result.tips)
     }
 
-    // ── Tier 2 — schedule-verified fallback ──
-    // No live Darwin match (future-dated journey, or Darwin hasn't matched
-    // yet today). Fall back to planned-calling-point verification instead.
+    // If Darwin was expected and has definitively completed without a match,
+    // do not fall back to schedule-only formation advice for this same-day
+    // service. This avoids presenting unconfirmed advice after live lookup.
+    if (
+      liveRailSearchExpected &&
+      ['not-found', 'unavailable', 'missing-crs', 'unmatched'].includes(liveStatus)
+    ) {
+      return null
+    }
+
+    // Darwin was not being queried, normally because the journey is outside
+    // the live search horizon. Schedule-verified advice is appropriate here.
     const scheduled = resolveScheduledNationalRailPlatformTips({
       leg,
       nextLeg,
       tips: platformTipsData.tips,
     })
 
-    if (scheduled.tips[0]) {
-      console.log('Schedule-verified National Rail tip found:', scheduled.tips[0])
-    } else {
-      console.log('No schedule-verified tip available:', scheduled.reason)
-    }
-
-    return scheduled.tips[0] || null
+    return combineNationalRailTipsForDisplay(scheduled.tips)
   }
 
   const tips = platformTipsData.tips
@@ -2789,6 +2929,7 @@ function JourneyLeg({
   const mobileSummaryMeasureRef = useRef(null)
   const mobileSummaryOneLineTextRef = useRef(null)
   const mobileSummaryToggleMeasureRef = useRef(null)
+  const mobileSummaryTextAreaRef = useRef(null)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
@@ -2818,6 +2959,7 @@ function JourneyLeg({
       : []
 
   const isMultiLineCorridor = currentLegInterchangeableChoices.length > 1
+  const platformTipIsLoading = tip?.platformTipLoading === true
   const direction = cleanTowardsText(
     leg.routeOptions?.[0]?.directions?.[0] || ''
   )
@@ -2838,7 +2980,7 @@ function JourneyLeg({
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
 
-  const showsMediaPanel = showTip && (tip || showBusImage || showTramImage || showBoatImage)
+  const showsMediaPanel = showTip && (tip || platformTipIsLoading || showBusImage || showTramImage || showBoatImage)
 
   const liveService = leg.liveRail?.status === 'matched'
     ? leg.liveRail.service
@@ -2853,29 +2995,30 @@ function JourneyLeg({
     showDetailedCallingPointLiveTimes &&
     Boolean(arrivalLivePoint)
   const isLiveRailEligible = isDarwinEligibleLeg(leg)
-  useLayoutEffect(() => {
-    const container = mobileSummaryMeasureRef.current
+    useLayoutEffect(() => {
+    const textArea = mobileSummaryTextAreaRef.current
     const text = mobileSummaryOneLineTextRef.current
-    const toggle = mobileSummaryToggleMeasureRef.current
 
-    if (!container || !text) {
+    if (!textArea || !text) {
       setMobileSummaryFitsOneLine(false)
       return
     }
 
     function measure() {
-      const containerWidth = container.clientWidth
-      const toggleWidth = toggle ? toggle.offsetWidth : 0
-      const availableTextWidth = containerWidth - toggleWidth - 12 // small safety gap
+      const availableTextWidth = textArea.clientWidth
       const requiredTextWidth = text.scrollWidth
-
       setMobileSummaryFitsOneLine(requiredTextWidth <= availableTextWidth)
     }
 
     measure()
+
+    const resizeObserver = new ResizeObserver(measure)
+    resizeObserver.observe(textArea)
+
     window.addEventListener('resize', measure)
 
     return () => {
+      resizeObserver.disconnect()
       window.removeEventListener('resize', measure)
     }
   }, [departureStation, arrivalStation, numberOfStops, showStops])
@@ -3050,7 +3193,7 @@ function JourneyLeg({
       />
 
       <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${showsMediaPanel ? 'flex flex-col sm:flex-row' : 'flex'}`}>
-        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${showsMediaPanel ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[29%]') : 'w-full'}`}>
+        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${showsMediaPanel ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[33%]') : 'w-full'}`}>
           <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-green-500 shadow" />
@@ -3082,45 +3225,46 @@ function JourneyLeg({
             </div>
           </div>
 
-          <div
-            ref={mobileSummaryMeasureRef}
-            className="relative flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden"
-          >
-            <div className="journey-mobile-route min-w-0 flex-1 px-3 py-1.5">
-              {mobileSummaryFitsOneLine ? (
-                <div className="min-w-0 whitespace-nowrap text-sm font-semibold text-gray-800 overflow-hidden">
-                  <span>{departureStation}</span>
-                  <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
-                  <span>{arrivalStation}</span>
-                </div>
-              ) : (
-                <div className="min-w-0">
-                  <div className="flex min-w-0 items-baseline gap-1">
-                    <span className="break-words text-sm font-semibold text-gray-800">
-                      {departureStation}
-                    </span>
-                    <span className="shrink-0 text-gray-400" aria-hidden="true">→</span>
-                  </div>
-                  <div className="mt-0 text-sm font-semibold text-gray-800 break-words">
-                    {arrivalStation}
-                  </div>
-                </div>
-              )}
-            </div>
+         <div
+  ref={mobileSummaryMeasureRef}
+  className="relative flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden"
+>
+  <div
+    ref={mobileSummaryTextAreaRef}
+    className="journey-mobile-route min-w-0 flex-1 px-3 py-1.5"
+  >
+    {mobileSummaryFitsOneLine ? (
+      <div className="overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-800">
+        <span>{departureStation}</span>
+        <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
+        <span>{arrivalStation}</span>
+      </div>
+    ) : (
+      <div className="min-w-0">
+        <div className="overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-800">
+          <span>{departureStation}</span>
+          <span className="ml-1 text-gray-400" aria-hidden="true">→</span>
+        </div>
+        <div className="text-sm font-semibold text-gray-800 break-words">
+          {arrivalStation}
+        </div>
+      </div>
+    )}
+  </div>
 
-            <div ref={mobileSummaryToggleMeasureRef} className="shrink-0 pr-3">
-              <StopsToggleControl variant="mobile" />
-            </div>
+  <div className="shrink-0 pr-3">
+    <StopsToggleControl variant="mobile" />
+  </div>
 
-            <div className="absolute invisible pointer-events-none whitespace-nowrap">
-              <span
-                ref={mobileSummaryOneLineTextRef}
-                className="text-sm font-semibold"
-              >
-                {departureStation} → {arrivalStation}
-              </span>
-            </div>
-          </div>
+  <div className="absolute invisible pointer-events-none">
+    <span
+      ref={mobileSummaryOneLineTextRef}
+      className="whitespace-nowrap text-sm font-semibold"
+    >
+      {departureStation} → {arrivalStation}
+    </span>
+  </div>
+</div>
 
           {!isDirect && showStops && intermediateStops.length > 0 && (
             <div className="bg-gray-50">
@@ -3150,7 +3294,7 @@ function JourneyLeg({
                 <div className="flex items-center gap-3 px-4 py-1.5 sm:hidden">
                   <div className="flex w-3 shrink-0 flex-col items-center">
                     <div className="h-2 w-[3px] bg-gray-300" />
-                    <div className="h-2 w-2 rounded-full border border-red-600 bg-red-500" />
+                      <div className="h-3 w-3 rounded-full border-2 border-white bg-red-500 shadow" />
                   </div>
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <p className="text-sm text-gray-500">{arrivalStation}</p>
@@ -3170,7 +3314,7 @@ function JourneyLeg({
               <div className="flex items-center gap-3 px-4 py-1.5">
                 <div className="flex w-3 shrink-0 flex-col items-center">
                   <div className="h-2 w-[3px] bg-gray-300" />
-                  <div className="h-2 w-2 rounded-full border border-red-600 bg-red-500" />
+                      <div className="h-3 w-3 rounded-full border-2 border-white bg-red-500 shadow" />
                 </div>
 
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
@@ -3213,7 +3357,7 @@ function JourneyLeg({
         </div>
 
         {showsMediaPanel && (
-          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[71%]'} shrink-0 border-t border-gray-100 bg-gray-50 px-3 py-3 flex items-center justify-center sm:border-l sm:border-t-0`}>
+          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[67%]'} shrink-0 border-t border-gray-100 bg-gray-50 px-3 py-3 flex items-center justify-center sm:border-l sm:border-t-0`}>
             {showBusImage ? (
               <img
                 src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
@@ -3224,7 +3368,17 @@ function JourneyLeg({
               <img src={tramImg} alt="Tram" className="w-full max-w-[320px] object-contain" />
             ) : showBoatImage ? (
              <img src={boatImg} alt="River bus" className="w-full max-w-[320px] object-contain" />
-            ) : <PlatformTip tip={tip} />}
+            ) : platformTipIsLoading ? (
+              <div
+                className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-center text-xs font-medium text-gray-500"
+                role="status"
+                aria-live="polite"
+              >
+                Loading platform tips…
+              </div>
+            ) : (
+              <PlatformTip tip={tip} />
+            )}
           </div>
         )}
       </div>
@@ -3277,21 +3431,37 @@ function ExpandedJourney({
         {/* Header */}
         <div className="bg-blue-600 rounded-xl text-white px-4 py-4 flex items-center justify-between mb-4 shadow-lg">
           <div>
-            <p className="font-bold text-xl">Option {index + 1}</p>
-            <div className="flex items-center gap-2 mt-0.5">
-              {departureTime && arrivalTime && (
-                <p className="text-blue-100 text-sm">
-                  {departureTime} → {arrivalTime}
-                </p>
-              )}
-              <span className="text-blue-200 text-sm">·</span>
-                <span className="text-blue-100 text-sm">
-                    {isDirect
-                      ? 'Direct'
-                      : `${changes} change${changes !== 1 ? 's' : ''}`}
-                  </span>
-            </div>
-          </div>
+  <p className="font-bold text-xl">Option {index + 1}</p>
+
+  {/* Mobile: stack time and change info onto separate lines */}
+  <div className="mt-0.5 flex flex-col text-sm sm:hidden">
+    {departureTime && arrivalTime ? (
+      <p className="text-blue-100">
+        {departureTime} → {arrivalTime}
+      </p>
+    ) : null}
+    <span className="text-blue-100">
+      {isDirect
+        ? 'Direct'
+        : `${changes} change${changes !== 1 ? 's' : ''}`}
+    </span>
+  </div>
+
+  {/* Desktop: keep existing single-line layout */}
+  <div className="mt-0.5 hidden items-center gap-2 sm:flex">
+    {departureTime && arrivalTime ? (
+      <p className="text-blue-100 text-sm">
+        {departureTime} → {arrivalTime}
+      </p>
+    ) : null}
+    <span className="text-blue-200 text-sm">·</span>
+    <span className="text-blue-100 text-sm">
+      {isDirect
+        ? 'Direct'
+        : `${changes} change${changes !== 1 ? 's' : ''}`}
+    </span>
+  </div>
+</div>
           <div className="flex items-center gap-4">
             <div className="text-right">
               {durationParts.underOneHour ? (
@@ -3412,8 +3582,15 @@ function ExpandedJourney({
                     isDefaultBusImage: false,
                   }
 
+                const liveRailSearchExpected = isWithinLiveRailSearchHorizon(
+                  journey,
+                  Date.now()
+                )
+
                 const tip = leg.mode?.name !== 'walking' && !isBusLeg && !isRiverBusLeg
-                  ? findPlatformTip(leg, nextLeg)
+                  ? findPlatformTip(leg, nextLeg, {
+                      liveRailSearchExpected,
+                    })
                   : null
 
                 return (
@@ -4190,6 +4367,28 @@ function getSoutheasternHighSpeedFare(isPeak) {
   return isPeak
     ? SOUTHEASTERN_HS_FARES.peak
     : SOUTHEASTERN_HS_FARES.offPeak
+}
+
+function getHeathrowExpressFareFromStageRows(faresForStage = [], departureTime = null) {
+  if (!Array.isArray(faresForStage) || faresForStage.length === 0) {
+    return null
+  }
+
+  const heathrowRows = faresForStage.filter(fare => {
+    const desc = String(fare.routeDescription || '').toLowerCase()
+    return desc.includes('heathrow express')
+  })
+
+  if (heathrowRows.length === 0) {
+    return null
+  }
+
+  const applicableRow = chooseApplicableFareRowForMatchedSet(
+    heathrowRows,
+    departureTime
+  )
+
+  return applicableRow?.cost ?? null
 }
 
 function resolveNaptanFromName(naptanId, stationName, mode = null) {
@@ -6039,9 +6238,14 @@ function App() {
                       isAlsoCheapest={cheapestGroupIndex !== null && i === cheapestGroupIndex}
                       extractedFares={extractedFares}
                       onSelect={(journey, index) => {
-                        // Always use the freshest version from the journeys state,
-                        // in case enrichment has already partially completed.
-                        const freshJourney = journeys[index]?.[0] ?? journey
+                        // Keep the specific later departure the user clicked, while preferring
+                        // the latest enriched copy from the current journey group when available.
+                        const freshJourney = (journeys[index] || []).find(candidate =>
+                          candidate.startDateTime === journey.startDateTime &&
+                          candidate.arrivalDateTime === journey.arrivalDateTime &&
+                          journeySignature(candidate) === journeySignature(journey)
+                        ) || journey
+
                         setSelectedJourney({ journey: freshJourney, index })
                         setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
                       }}

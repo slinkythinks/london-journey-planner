@@ -72,11 +72,9 @@ function getLiveState(liveRail) {
   return {
     tone: 'green',
     label: 'On time',
-    detail: scheduledPrefix
-      ? `${scheduledPrefix} · Running to schedule`
-      : service.etd && status !== 'on time'
+    detail: scheduledPrefix || (service.etd && getClockMinutes(service.etd) != null
       ? `Expected ${service.etd}`
-      : 'Running to schedule',
+      : null),
   }
 }
 

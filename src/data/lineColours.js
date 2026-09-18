@@ -36,4 +36,8 @@ export const LINE_COLOURS = {
   'cable-car':            '#E21836',
   'bus':                  '#E8251F',
   'walking':              '#9CA3AF',
+
+
+  'southern':             '#003f2d',
+  'thameslink':           '#e8418b',
 }

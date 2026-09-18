@@ -2,46 +2,33 @@ import { useEffect, useRef } from 'react'
 import { MapContainer, TileLayer, Polyline, CircleMarker, Popup, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { isDefaultBusImageLine } from '../utils/busAppearance'
-
-// ── Reuse the same line colours from App.jsx ──
-const LINE_COLOURS = {
-  'bakerloo':          '#B36305',
-  'central':           '#E32017',
-  'circle':            '#FFD300',
-  'district':          '#00782A',
-  'hammersmith-city':  '#F3A9BB',
-  'jubilee':           '#A0A5A9',
-  'metropolitan':      '#9B0056',
-  'northern':          '#000000',
-  'piccadilly':        '#003688',
-  'victoria':          '#0098D4',
-  'waterloo-city':     '#95CDBA',
-  'elizabeth':         '#6950A1',
-  'dlr':               '#00A4A7',
-  'lioness':           '#FDD008',
-  'mildmay':           '#0270AD',
-  'windrush':          '#EE2E24',
-  'weaver':            '#7B2D8B',
-  'suffragette':       '#5E9E3E',
-  'liberty':           '#6B6B6B',
-  'london-overground': '#EE7C0E',
-  'overground':        '#EE7C0E',
-  'tram':              '#84B817',
-  'bus':               '#E8251F',
-  'walking':           '#4B5563',
-}
+import { LINE_COLOURS } from '../data/lineColours'
 
 function getColour(leg) {
-  if (leg.mode?.name === 'walking') return '#9CA3AF'
+  const modeName = String(leg?.mode?.name || leg?.mode?.id || '')
+    .toLowerCase()
+    .trim()
 
-  if (leg.mode?.name === 'bus') {
-    const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+  const lineId = String(leg?.routeOptions?.[0]?.lineIdentifier?.id || '')
+    .toLowerCase()
+    .trim()
+
+  const lineName = String(leg?.routeOptions?.[0]?.name || '')
+    .toLowerCase()
+    .trim()
+
+  if (modeName === 'walking') return '#9CA3AF'
+
+  if (modeName === 'bus') {
     return isDefaultBusImageLine(lineId) ? '#6B7280' : '#E8251F'
   }
 
-  const lineId = (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase()
-  const modeName = (leg.mode?.name || '').toLowerCase()
-  return LINE_COLOURS[lineId] || LINE_COLOURS[modeName] || '#6B7280'
+  return (
+    LINE_COLOURS[lineId] ||
+    LINE_COLOURS[lineName] ||
+    LINE_COLOURS[modeName] ||
+    '#6B7280'
+  )
 }
 
 // ── Parse TfL lineString (array of "lat,lng lat,lng ..." strings) ──

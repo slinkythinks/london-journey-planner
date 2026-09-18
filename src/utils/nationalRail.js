@@ -32,6 +32,7 @@ export const NATIONAL_RAIL_OPERATOR_KEYS = new Set([
 export function normaliseNationalRailValue(value) {
   return String(value || '')
     .replace(/[’']/g, '')
+    .replace(/[-_]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()

@@ -300,8 +300,82 @@
 
 
 
-
-
+    {
+      "id": "hxx5-elizabeth-wb",
+      "line": "elizabeth",
+      "alightAt": "Heathrow Terminal 5",
+      "previousStop": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "carriage": 1,
+          "door": 1,
+          "totalCarriages": 9,
+          "side": null
+        },
+        {
+          "carriage": 5,
+          "door": 1,
+          "side": null,
+          "totalCarriages": 9
+        }
+      ],
+      "reason": "Either exit for lift access to airport terminal"
+    },
+    {
+      "id": "hxx123-eliz-wb",
+      "line": "elizabeth",
+      "previousStop": "Hayes & Harlington",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Towards front of train - follow signs"
+    },
+    {
+      "id": "hxx123-eliz-eb",
+      "line": "elizabeth",
+      "previousStop": "Heathrow Terminal 4",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Towards back of train - follow signs"
+    },
+    {
+      "id": "hxx123-eliz-eb2",
+      "line": "elizabeth",
+      "previousStop": "Heathrow Terminal 5",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 1,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Towards back of train - follow signs"
+    },
 
     {
       "id": "elizabeth-ealing-wb1",
@@ -1326,7 +1400,7 @@
       },
       "position": {
         "carriage": 4,
-        "door": 2,
+        "door": 3,
         "totalCarriages": 7,
         "side": "right"
       },
@@ -1348,6 +1422,23 @@
         "side": "right"
       },
       "reason": "Middle of train — take escalators up towards any interchange or main exit"
+    },
+    {
+      "id": "jub-bakerst-nb-bak",
+      "line": "jubilee",
+      "previousStop": "Bond Street",
+      "alightAt": "Baker Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "bakerloo"
+      },
+      "position": {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Use this passageway for northbound Bakerloo line only."
     },
     {
       "id": "jub-finchr-nb-exit",
@@ -3500,6 +3591,59 @@
     },
 
 
+    {
+      "id": "hxx123-eb1",
+      "line": "piccadilly",
+      "previousStop": "Heathrow Terminal 4",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train - follow signs"
+    },
+    {
+      "id": "hxx123-eb2",
+      "line": "piccadilly",
+      "previousStop": "Heathrow Terminal 5",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 4,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train - follow signs"
+    },
+    {
+      "id": "hxx123-wb",
+      "line": "piccadilly",
+      "previousStop": "Hatton Cross",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Middle of train - follow signs"
+    },
+
+
 
     {
       "id": "hattoncross-eb1",
@@ -4191,6 +4335,106 @@
       },
       "reason": "Very front of train for street exit."
     },
+    {
+      "id": "lbg-p4-thameslink",
+      "line": "thameslink",
+      "alightAt": "London Bridge",
+      "platforms": ["4"],
+      "trainImageHint": "middle",
+      "platformNote": "Thameslink trains from London Blackfriars",
+      "requiredStations": ["London Blackfriars"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      [
+      {
+            "carriage": 4,
+            "door": 2,
+            "totalCarriages": 8,
+            "formation": [8],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+      {
+            "carriage": 6,
+            "door": 2,
+            "totalCarriages": 8,
+            "formation": [8],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+        {
+            "carriage": 6,
+            "door": 2,
+            "totalCarriages": 12,
+            "formation": [12],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+      {
+            "carriage": 8,
+            "door": 2,
+            "totalCarriages": 12,
+            "formation": [12],
+            "side": "right",
+            "trainImageHint": "middle"
+      }
+    ],
+      "reason": "Middle of train - go down for main concourse, any interchange or exit"
+    },
+
+    {
+      "id": "lbg-p6-southeastern",
+      "line": "southeastern",
+      "alightAt": "London Bridge",
+      "platforms": ["6"],
+      "trainImageHint": "middle",
+      "platformNote": "Southeastern trains from Charing Cross",
+      "requiredStations": ["London Charing Cross, London Waterloo East"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      [
+      {
+            "carriage": 4,
+            "door": 2,
+            "totalCarriages": 8,
+            "formation": [8],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+      {
+            "carriage": 6,
+            "door": 2,
+            "totalCarriages": 8,
+            "formation": [8],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+        {
+            "carriage": 6,
+            "door": 2,
+            "totalCarriages": 12,
+            "formation": [12],
+            "side": "right",
+            "trainImageHint": "middle"
+      },
+      {
+            "carriage": 8,
+            "door": 2,
+            "totalCarriages": 12,
+            "formation": [12],
+            "side": "right",
+            "trainImageHint": "middle"
+      }
+    ],
+      "reason": "Middle of train - go down for main concourse, any interchange or exit"
+    },
+
 
 
 
@@ -4566,8 +4810,7 @@
       "line": "thameslink",
       "alightAt": "East Croydon",
       "platforms": ["3"],
-      "formation": [12],
-      "platformNote": "from London Bridge",
+      "platformNote": "trains continuing via Gatwick Airport",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4578,13 +4821,59 @@
           "carriage": 2,
           "door": 1,
           "side": "left",
-          "trainImageHint": "middle"
+          "trainImageHint": "middle",
+          "formation": [12]
         },
         {
           "label": "For interchange bridge or side exit to Croydon Town Centre",
           "carriage": 8,
           "door": 1,
           "side": "left",
+          "formation": [12],
+          "trainImageHint": "middle"
+        }
+      ]
+    },
+    {
+      "id": "sn-ecr-p3",
+      "line": "southern",
+      "alightAt": "East Croydon",
+      "platforms": ["3"],
+      "platformNote": "trains continuing via Gatwick Airport",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 1,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "front",
+          "formation": [8]
+        },
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 8,
+          "door": 1,
+          "side": "left",
+          "formation": [8],
+          "trainImageHint": "rear"
+        },{
+          "label": "For main exit, tram and bus connections",
+          "carriage": 2,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [12]
+        },
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 8,
+          "door": 1,
+          "side": "left",
+          "formation": [12],
           "trainImageHint": "middle"
         }
       ]
@@ -4594,8 +4883,7 @@
       "line": "southern",
       "alightAt": "East Croydon",
       "platforms": ["5"],
-      "formation": [8],
-      "platformNote": "from Norwood Junction or Selhurst",
+      "platformNote": "trains continuing via South Croydon or Purley",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4603,9 +4891,26 @@
       "position": [
         {
           "label": "For main exit, tram and bus connections",
+          "carriage": 1,
+          "door": 1,
+          "side": "left",
+          "formation": [4],
+          "trainImageHint": "front"
+        },
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 4,
+          "door": 2,
+          "side": "left",
+          "formation": [4],
+          "trainImageHint": "rear"
+        },
+        {
+          "label": "For main exit, tram and bus connections",
           "carriage": 2,
           "door": 1,
           "side": "left",
+          "formation": [8],
           "trainImageHint": "middle"
         },
         {
@@ -4613,6 +4918,7 @@
           "carriage": 6,
           "door": 1,
           "side": "left",
+          "formation": [8],
           "trainImageHint": "middle"
         }
       ]
@@ -4770,6 +5076,47 @@
       "reason": "Towards front of train - for stairs down to street exit"
     },
 
+
+
+    {
+      "id": "gtw-tl-p7",
+      "line": "thameslink",
+      "alightAt": "Gatwick Airport",
+      "platformNote": "from East Croydon",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For escalators up to airport terminal",
+          "carriage": 3,
+          "door": 1,
+          "formation": [12],
+          "side": null,
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For escalators up to airport terminal",
+          "carriage": 6,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "middle",
+          "formation": [12]
+        },
+        {
+          "label": "For lift access to airport terminal",
+          "carriage": 5,
+          "door": 1,
+          "side": null,
+          "trainImageHint": "middle",
+          "formation": [12]
+        }
+      ]
+    },
+
+
+
     {
       "id": "harrowwealdstone-lnr-arr",
       "line": "west midlands trains",
@@ -4790,6 +5137,87 @@
         }
   
     },
+
+
+
+
+    {
+      "id": "hxx123-hex-wb",
+      "line": "heathrow express",
+      "previousStop": "London Paddington",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "platforms": ["1"],
+      "allowWithoutArrivalPlatform": true,
+      "requiredStations": ["London Paddington"],
+      "platformNote": "from London Paddington",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 8,
+        "formation":[8],
+        "side": "right"
+      },
+      "reason": "Towards front of train - follow signs"
+    },
+    {
+      "id": "hxx123-hex-eb",
+      "line": "heathrow express",
+      "previousStop": "Heathrow Terminal 5",
+      "alightAt": "Heathrow Terminals 2 & 3",
+      "platforms": ["2"],
+      "platformNote": "from Heathrow Terminal 5",
+      "allowWithoutArrivalPlatform": true,
+      "requiredStations": ["Heathrow Terminal 5"],
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 8,
+        "formation":[8],
+        "side": "right"
+      },
+      "reason": "Towards back of train - follow signs"
+    },
+    {
+      "id": "hxx5-hex-wb2",
+      "line": "heathrow express",
+      "alightAt": "Heathrow Terminal 5",
+      "platforms": ["3", "4"],
+      "platformNote": "from London Paddington and Heathrow Terminals 2 & 3",
+      "allowWithoutArrivalPlatform": true,
+      "requiredStations": ["Heathrow Terminal 2 & 3"],
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "carriage": 1,
+          "door": 1,
+          "formation": [8],
+          "totalCarriages": 8,
+          "side": null,
+          "trainImageHint": "front"
+        },
+        {
+          "carriage": 5,
+          "door": 1,
+          "side": null,
+          "trainImageHint": "middle",
+          "formation": [8],
+          "totalCarriages": 8
+        }
+      ],
+      "reason": "Either exit for lift access to airport terminal"
+    },
+
 
 
     {
@@ -4831,6 +5259,43 @@
         "formation":[3,6]
       },
       "reason": "Front of train for Glasgow Queen Street High level, any interchange and main exit."
+    },
+
+    {
+      "id": "tl-kentishtown-sb",
+      "line": "thameslink",
+      "alightAt": "Kentish Town",
+      "platforms": ["1"],
+      "trainImageHint": "rear",
+      "requiredStations": ["West Hampstead Thameslink"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 1,
+        "side": "right"
+      },
+      "reason": "Back of train - go up stairs for exit or interchange"
+    },
+    {
+      "id": "tl-kentishtown-nb",
+      "line": "thameslink",
+      "alightAt": "Kentish Town",
+      "platforms": ["2"],
+      "trainImageHint": "front",
+      "requiredStations": ["London St Pancras International"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "side": "right"
+      },
+      "reason": "Front of train - go up stairs for exit or interchange"
     },
 
 

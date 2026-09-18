@@ -187,16 +187,64 @@ function materialiseTipWithLiveFormation(tip, coachCount) {
   const originalPositions = positionsOf(tip)
   const applicablePositions = originalPositions.filter(position => {
     const positionCounts = getPositionCoachCounts(position)
+    const numericCarriage = Number(position?.carriage)
+
+    // Rare fallback for a 3-carriage service when authored advice assumes a
+    // 4/5-carriage or longer formation. The displayed position is rewritten
+    // below to the rearmost possible carriage and door 2.
+    const isThreeCarriageFallback = coachCount === 3 && (
+      numericCarriage >= 4 ||
+      positionCounts.includes(4) ||
+      positionCounts.includes(5)
+    )
+
     if (coachCount == null) return true
-    if (tipRequiresFormation && !tipCounts.includes(coachCount)) return false
-    return positionCounts.length === 0 || positionCounts.includes(coachCount)
+
+    if (
+      tipRequiresFormation &&
+      !tipCounts.includes(coachCount) &&
+      !isThreeCarriageFallback
+    ) {
+      return false
+    }
+
+    if (
+      positionCounts.length > 0 &&
+      !positionCounts.includes(coachCount) &&
+      !isThreeCarriageFallback
+    ) {
+      return false
+    }
+
+    return true
   })
 
   if (!applicablePositions.length) return null
 
-  const materialisedPositions = applicablePositions.map(position =>
-    materialisePosition(position, coachCount, tipRequiresFormation)
-  )
+  const materialisedPositions = applicablePositions.map(position => {
+    const numericCarriage = Number(position?.carriage)
+    const positionCounts = getPositionCoachCounts(position)
+    const isThreeCarriageFallback = coachCount === 3 && (
+      numericCarriage >= 4 ||
+      positionCounts.includes(4) ||
+      positionCounts.includes(5)
+    )
+
+    if (isThreeCarriageFallback) {
+      return materialisePosition(
+        {
+          ...position,
+          carriage: 3,
+          door: 2,
+          formation: [3],
+        },
+        coachCount,
+        true
+      )
+    }
+
+    return materialisePosition(position, coachCount, tipRequiresFormation)
+  })
 
   return {
     ...tip,
@@ -230,7 +278,7 @@ function createSamePlatformTip({ leg, service, coachCount, connection, arrivalPl
       totalCarriages: coachCount,
       side: 'any',
     },
-    reason: 'Any carriage is fine — wait for your next train on the same platform.',
+    reason: 'Any carriage is fine - wait for your next train on the same platform.',
     automatic: true,
     liveFormation: {
       known: coachCount != null,
@@ -254,21 +302,43 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
   const coachCount = getCoachCount(service)
   const formationKnown = coachCount != null
   const arrivalPlatform = normalisePlatform(service?.arrival?.platform) || null
-  const onwardPlatform = normalisePlatform(nextLeg?.liveRail?.service?.platform) || null
-  const samePlatform = arrivalPlatform && onwardPlatform
-    ? arrivalPlatform === onwardPlatform
+
+  // Only a directly adjacent next leg can be a same-platform interchange.
+  // It must itself be a Darwin-confirmed service: a platform value without
+  // a matched live service must never create an automatic tip.
+  const onwardService = nextLeg?.liveRail?.status === 'matched'
+    ? nextLeg.liveRail.service
     : null
+
+  const onwardPlatform = normalisePlatform(onwardService?.platform) || null
+
+  const samePlatform = Boolean(
+    arrivalPlatform &&
+    onwardPlatform &&
+    arrivalPlatform === onwardPlatform
+  )
   const terminatesAtAlight = serviceTerminatesAtLegDestination(leg)
   const unsafeFormation = Boolean(service?.isReverseFormation || service?.detachFront)
 
-  if (samePlatform === true) {
+    // Live Darwin information is more specific than any authored generic tip.
+  // When two directly consecutive Darwin-confirmed services use the same
+  // platform, passengers do not need carriage-position advice: they simply
+  // remain where they are. This intentionally overrides tips with a null
+  // connectingLine, exit tips, and any other authored carriage tip.
+  if (samePlatform) {
     return {
-      tips: [createSamePlatformTip({ leg, service, coachCount, connection, arrivalPlatform })],
+      tips: [createSamePlatformTip({
+        leg,
+        service,
+        coachCount,
+        connection: connectionKeys[0] || 'national-rail',
+        arrivalPlatform,
+      })],
       formationKnown,
       coachCount,
       arrivalPlatform,
       onwardPlatform,
-      samePlatform,
+      samePlatform: true,
       previousStop,
       connectionKeys,
       terminatesAtAlight,

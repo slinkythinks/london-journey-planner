@@ -164,6 +164,28 @@ function prioritisePreferredJourneyAddress(results, query) {
   return reordered
 }
 
+function isImperialCollegeQuery(query) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText || queryText.length < 4) return false
+
+  const targetWords = ['imperial', 'college', 'london']
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  return queryWords.every(queryWord =>
+    targetWords.some(targetWord => targetWord.startsWith(queryWord))
+  )
+}
+
+function isPreferredImperialCollegeAddress(station) {
+  if (!station?.isAddress) return false
+
+  const name = normaliseSearchText(station.name)
+  return (
+    name === 'imperial college london' ||
+    name.startsWith('imperial college london ')
+  )
+}
+
 function getJourneyStationId(station) {
   if (station?.isAddress) return String(station.id || '')
   return String(station?.id || '').split(',')[0]
@@ -224,6 +246,8 @@ function prepareJourneySearchResults(results, query) {
     return true
   })
 
+  const shouldBoostImperial = isImperialCollegeQuery(query)
+
   return deduplicated
     .filter(station =>
       matchesSearchQuery(
@@ -231,16 +255,23 @@ function prepareJourneySearchResults(results, query) {
         query
       )
     )
-    .sort((a, b) =>
-      getStationSearchScore(
-        b.isAddress ? b.name : cleanStationName(b.name),
-        query
-      ) -
-      getStationSearchScore(
+    .sort((a, b) => {
+      const aScore = getStationSearchScore(
         a.isAddress ? a.name : cleanStationName(a.name),
         query
       )
-    )
+      const bScore = getStationSearchScore(
+        b.isAddress ? b.name : cleanStationName(b.name),
+        query
+      )
+
+      const aBoost =
+        shouldBoostImperial && isPreferredImperialCollegeAddress(a) ? 100 : 0
+      const bBoost =
+        shouldBoostImperial && isPreferredImperialCollegeAddress(b) ? 100 : 0
+
+      return (bScore + bBoost) - (aScore + aBoost)
+    })
 }
 
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {

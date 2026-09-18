@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cleanStationName } from './departureUtils';
 import { LINE_COLOURS } from '../data/lineColours';
 import { RailCallingPointLiveTime } from './RailCallingPointLiveTime'
@@ -70,6 +70,58 @@ function LinePill({ lineId, label }) {
       {label}
     </span>
   );
+}
+
+function MobileAlternatingTimeStatus({ departure }) {
+  const [showScheduled, setShowScheduled] = useState(true)
+
+  const scheduledTime = departure?.std || '—'
+  const status = departure?.status || departure?.etd || '—'
+  const lowered = String(status).toLowerCase()
+
+  let pillClassName = 'bg-green-100 text-green-700'
+  if (lowered === 'cancelled') pillClassName = 'bg-red-100 text-red-700'
+  else if (lowered === 'delayed') pillClassName = 'bg-amber-100 text-amber-700'
+  else if (lowered !== 'on time' && lowered !== String(departure?.std || '').toLowerCase()) {
+    pillClassName = 'bg-orange-100 text-orange-700'
+  }
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setShowScheduled(current => !current)
+    }, 3600)
+
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  return (
+    <div
+      className="relative h-7 w-[96px] shrink-0 sm:hidden"
+      aria-live="polite"
+    >
+      <div
+        className={`absolute inset-0 flex items-center justify-end transition-opacity duration-1000 ease-in-out ${
+          showScheduled ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <span className="text-sm font-bold text-gray-800 transition-opacity duration-1000 ease-in-out">
+          {scheduledTime}
+        </span>
+      </div>
+
+      <div
+        className={`absolute inset-0 flex items-center justify-end transition-opacity duration-1000 ease-in-out ${
+          showScheduled ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        }`}
+      >
+        <span className={`rounded-full px-2 py-1 text-xs font-bold transition-opacity duration-1000 ease-in-out ${pillClassName}`}>
+          {status}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 function getDarwinLineMeta(departure) {
@@ -434,7 +486,11 @@ function DepartureRow({ departure, expanded, onToggle }) {
           )}
         </div>
 
-        <div className="text-sm font-bold text-gray-800">{departure.std || '—'}</div>
+        <div className="hidden text-sm font-bold text-gray-800 sm:block">
+          {departure.std || '—'}
+        </div>
+
+        <MobileAlternatingTimeStatus departure={departure} />
 
         <div className="hidden sm:block">
           <StatusPill departure={departure} />
@@ -453,8 +509,8 @@ function DepartureRow({ departure, expanded, onToggle }) {
         </div>
 
         <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 sm:hidden">
-          <StatusPill departure={departure} />
-          <span aria-hidden="true" className="text-gray-400">·</span>
+          
+
           <span>{departure.platform ? `Platform ${departure.platform}` : 'Platform —'}</span>
           <span aria-hidden="true" className="text-gray-400">·</span>
           <span className="min-w-0 whitespace-normal break-words">{departure.operator || 'Operator —'}</span>
