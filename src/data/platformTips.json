@@ -1,6 +1,40 @@
 {
   "tips": [
     {
+      "id": "northern-kgxstp-int-sb",
+      "line": "northern",
+      "previousStop": "Euston",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Very front of train - follow signs"
+    },
+    {
+      "id": "northern-kgxstp-int-nb",
+      "line": "northern",
+      "previousStop": "Angel",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Very back of train - follow signs"
+    },
+    {
       "id": "northern-eustonviabank-nb",
       "line": "northern",
       "previousStop": "King's Cross St. Pancras",
@@ -499,6 +533,48 @@
       },
       "reason": "Near back of train - go up stairs/lift for exit."
     },
+    {
+      "id": "elizabeth-bondstreet-tcr-interchange-wb",
+      "line": "elizabeth",
+      "previousStop": "Farringdon",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": ["central", "northern"]
+      },
+      "position": {
+        "carriage": 9,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right"
+      },
+      "reason": "Back of train - for any interchange or main exit."
+    },
+    {
+      "id": "elizabeth-bondstreet-tcr-exitwb",
+      "line": "elizabeth",
+      "previousStop": "Farringdon",
+      "alightAt": "Tottenham Court Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["exit", "bus"]
+      },
+      "position": [{
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": "Dean Street exit for Oxford Street"
+      },{
+        "carriage": 9,
+        "door": 2,
+        "totalCarriages": 9,
+        "side": "right",
+        "label": "Main exit"
+      }
+       ],
+      "reason": "Choose exit based on your onward direction"
+    },
 
     {
       "id": "elizabeth-bondstreet-tcr-interchange-eb",
@@ -524,7 +600,7 @@
       "alightAt": "Tottenham Court Road",
       "connection": {
         "type": "exit",
-        "connectingLine": "exit"
+        "connectingLine": ["exit", "bus"]
       },
       "position": [{
         "carriage": 1,
@@ -2051,6 +2127,42 @@
       },
       "reason": "Front of train - go up escalators and follow signs"
     },
+
+    {
+      "id": "mileend-cent-hcdist-eb",
+      "line": ["central"],
+      "previousStop": "Bethnal Green",
+      "alightAt": "Mile End",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["hammersmith-city", "district"]
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Simple cross-platform interchange to eastbound District/H&C lines. Be at middle/rear of train for westbound trains."
+    },
+    {
+      "id": "mileend-cent-hcdist-wb",
+      "line": ["central"],
+      "previousStop": "Stratford",
+      "alightAt": "Mile End",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["hammersmith-city", "district"]
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Simple cross-platform interchange to westbound District/H&C lines. Be at front/middle of train for westbound trains."
+    },
+
     
 
 
@@ -2717,6 +2829,43 @@
 
 
 
+    {
+      "id": "kgxstp-chm-wb1",
+      "line": ["circle", "hammersmith-city", "metropolitan"],
+      "previousStop": "Farringdon",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Very back of train - for Euston Road exit and best for any interchange."
+    },
+    {
+      "id": "kgxstp-chm-eb1",
+      "line": ["circle", "hammersmith-city", "metropolitan"],
+      "previousStop": "Euston Square",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Very front of train - for Euston Road exit and best for any interchange."
+    },
+
+
+
 
     {
       "id": "bay-cd-eb",
@@ -2835,7 +2984,7 @@
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Towards middle of train - go up stairs for exit."
+      "reason": "Middle of train. If your train terminates here, use Carriage 3, Door 2."
     },
     {
       "id": "hsk-cd-nb2",
@@ -3299,7 +3448,88 @@
       "reason": "Towards middle of train - for exit or interchange with Thameslink services"
     },
 
+
+
+
+    {
+      "id": "towerhill-cd-eb",
+      "line": ["district", "circle"],
+      "previousStop": "Monument",
+      "alightAt": "Tower Hill",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards middle of train - go up stairs for exit."
+    },
+
+
+    {
+      "id": "mileend-hcdist-eb-centint",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Stepney Green",
+      "alightAt": "Mile End",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "central"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Simple cross-platform interchange to eastbound Central line via Stratford. Be at middle/rear of train for westbound Central line."
+    },
+    {
+      "id": "mileend-hcdist-wb-centint",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Bow Road",
+      "alightAt": "Mile End",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "central"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Simple cross-platform interchange to westbound Central line via Bethnal Green. Be at front/middle of train for eastbound Central line."
+    },
+
     
+
+
+
+
+    {
+      "id": "will-mim-eb",
+      "line": "mildmay",
+      "previousStop": "Shepherds Bush",
+      "alightAt": "Willesden Junction",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "right"
+      },
+      "reason": "Very front of train"
+    },
+
+
+
     {
       "id": "clj-arr1-sb",
       "line": "mildmay",
@@ -3916,6 +4146,41 @@
     },
 
     {
+      "id": "leisq-picceb2",
+      "line": "piccadilly",
+      "previousStop": "Piccadilly Circus",
+      "alightAt": "Leicester Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Middle of train - follow signs"
+    },
+    {
+      "id": "leisq-piccwb2",
+      "line": "piccadilly",
+      "previousStop": "Covent Garden",
+      "alightAt": "Leicester Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Middle of train - follow signs"
+    },
+
+    {
       "id": "coventgarden-eb",
       "line": "piccadilly",
       "previousStop": "Leicester Square",
@@ -3964,7 +4229,110 @@
         "totalCarriages": 6,
         "side": "right"
       },
-      "reason": "Towards front of train for exit by lift"
+      "reason": "Follow signs"
+    },
+    {
+      "id": "rssq-nb-pic",
+      "line": "piccadilly",
+      "previousStop": "Holborn",
+      "alightAt": "Russell Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "left"
+      },
+      "reason": "Very back of train - go up stairs then take lift up to street exit."
+    },
+    {
+      "id": "rssq-sb-pic",
+      "line": "piccadilly",
+      "previousStop": "King's Cross St. Pancras",
+      "alightAt": "Russell Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 6,
+        "side": "left"
+      },
+      "reason": "Very front of train - go up stairs then take lift up to street exit."
+    },
+
+    {
+      "id": "kgxstp-pic-nb1",
+      "line": "piccadilly",
+      "previousStop": "Russell Square",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["victoria", "national-rail"]
+      },
+      "position": {
+        "carriage": 2,
+        "door": 4,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
+    {
+      "id": "kgxstp-pic-nb2",
+      "line": "piccadilly",
+      "previousStop": "Russell Square",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
+    {
+      "id": "kgxstp-pic-sb1",
+      "line": "piccadilly",
+      "previousStop": "Caledonian Road & Barnsbury",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["victoria", "national-rail"]
+      },
+      "position": {
+        "carriage": 5,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
+    {
+      "id": "kgxstp-pic-sb2",
+      "line": "piccadilly",
+      "previousStop": "Caledonian Road & Barnsbury",
+      "alightAt": "King's Cross St. Pancras",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
     },
     
 
@@ -4029,6 +4397,43 @@
         "side": "right"
       },
       "reason": "Towards front of train - cross to the other platform, turn left and go up stairs for lift up to street level."
+    },
+
+
+
+    {
+      "id": "watbak-nb",
+      "line": "bakerloo",
+      "previousStop": "Lambeth North",
+      "alightAt": "Waterloo",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Towards front of train - for any interchange and Southbank exit."
+    },
+    {
+      "id": "watbak-sb",
+      "line": "bakerloo",
+      "previousStop": "Embankment",
+      "alightAt": "Waterloo",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Towards back of train - for any interchange and Southbank exit."
     },
 
 
@@ -4170,6 +4575,41 @@
       "reason": "Approximate - towards middle/back of train"
     },
 
+    {
+      "id": "oxfcir-bak-nb-central",
+      "line": "bakerloo",
+      "previousStop": "Piccadilly Circus",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "central"
+      },
+      "position": {
+        "carriage": 6,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards back of train - go down stairs then follow passagway to Central line"
+    },
+    {
+      "id": "oxfcir-bak-sb-central",
+      "line": "bakerloo",
+      "previousStop": "Regent's Park",
+      "alightAt": "Oxford Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "central"
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards front of train - go down stairs then follow passagway to Central line"
+    },
+
 
 
 
@@ -4285,6 +4725,40 @@
 
 
 
+    {
+      "id": "shadwell-windrush-nb",
+      "line": "windrush",
+      "previousStop": "Wapping",
+      "alightAt": "Shadwell",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very back of train - for any interchange."
+    },
+    {
+      "id": "shadwell-windrush-sb",
+      "line": "windrush",
+      "previousStop": "Whitechapel",
+      "alightAt": "Shadwell",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train - for any interchange."
+    },
 
 
 
@@ -4474,6 +4948,137 @@
     },
 
 
+    {
+      "id": "kgx-any-arrival-gn",
+      "line": "great northern",
+      "alightAt": "London King's Cross",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "kgx-any-arrivaltl",
+      "line": "thameslink",
+      "alightAt": "London King's Cross",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "lst-any-arrival",
+      "line": "greater anglia",
+      "alightAt": "London Liverpool Street",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "myb-any-arrival",
+      "line": "chiltern railways",
+      "alightAt": "London Marylebone",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "pad-any-arrival",
+      "line": "great western railway",
+      "alightAt": "London Paddington",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "padhex-any-arrival",
+      "line": "heathrow express",
+      "alightAt": "London Paddington",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "eus-any-arrival",
+      "line": "west midlands trains",
+      "alightAt": "London Euston",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+    {
+      "id": "chx-any-arrival",
+      "line": "southeastern",
+      "alightAt": "London Charing Cross",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+
+
+
 
 
 
@@ -4517,7 +5122,6 @@
       "alightAt": "Box Hill & Westhumble",
       "platforms": ["2"],
       "trainImageHint": "middle",
-      "formation": [10],
       "platformNote": "southbound",
       "requiredStations": ["Leatherhead"],
       "connection": {
@@ -4529,6 +5133,7 @@
             "carriage": 9,
             "door": 1,
             "totalCarriages": 10,
+            "formation": [10],
             "side": "left",
             "trainImageHint": "middle"
       },
@@ -4542,7 +5147,6 @@
     "alightAt": "Clapham Junction",
     "platforms": ["3", "4"],
     "trainImageHint": "middle",
-    "formation": [8, 10],
     "platformNote": "from Putney or Richmond",
     "requiredStations": ["Putney", "Richmond"],
     "connection": {
@@ -4554,7 +5158,8 @@
           "carriage": 4,
           "door": 2,
           "side": null,
-          "trainImageHint": "middle"
+          "trainImageHint": "middle",
+          "formation": [8, 10]
     },
     "reason": "Towards middle of train - for subway to all other platforms or street exit"
     },
@@ -4564,7 +5169,6 @@
     "alightAt": "Clapham Junction",
     "platforms": ["10"],
     "trainImageHint": "middle",
-    "formation": [8, 10],
     "platformNote": "from Wimbledon",
     "requiredStations": ["Wimbledon"],
     "connection": {
@@ -4576,6 +5180,7 @@
           "carriage": 5,
           "door": 1,
           "side": "left",
+          "formation": [8, 10],
           "trainImageHint": "middle"
     },
     "reason": "Towards middle of train - for subway to all other platforms or street exit"
@@ -4586,7 +5191,6 @@
       "alightAt": "Clapham Junction",
       "platforms": ["11"],
       "trainImageHint": "middle",
-      "formation": [10],
       "platformNote": "from Waterloo local platforms 1-4",
       "connection": {
         "type": "exit",
@@ -4597,6 +5201,7 @@
             "carriage": 8,
             "door": 1,
             "side": "left",
+            "formation": [10],
             "trainImageHint": "middle"
       },
       "reason": "Towards middle/rear of train - for subway to all other platforms or street exit"
@@ -4607,7 +5212,7 @@
       "alightAt": "Clapham Junction",
       "platforms": ["12"],
       "trainImageHint": "middle",
-      "formation": [12],
+      
       "platformNote": "fast trains from East Croydon",
       "connection": {
         "type": "exit",
@@ -4617,6 +5222,7 @@
       {
             "carriage": 8,
             "door": 1,
+            "formation": [12],
             "side": "left",
             "trainImageHint": "middle"
       },
@@ -4674,7 +5280,6 @@
       "line": "southern",
       "alightAt": "Clapham Junction",
       "platforms": ["17"],
-      "formation": [5],
       "platformNote": "Southern trains from Watford Junction",
       "connection": {
         "type": "exit",
@@ -4709,7 +5314,6 @@
       "alightAt": "Dorking Deepdene",
       "platforms": ["1"],
       "trainImageHint": "rear",
-      "formation": [3],
       "platformNote": "from Guildford",
       "requiredStations": ["Guildford"],
       "connection": {
@@ -4720,7 +5324,8 @@
       {
             "carriage": 3,
             "door": 1,
-            "side": "left"
+            "side": "left",
+            "formation": [3]
       },
       "reason": "Towards rear of train - for stairs down to street exit"
     },
@@ -4730,7 +5335,7 @@
       "alightAt": "Dorking Deepdene",
       "platforms": ["2"],
       "trainImageHint": "front",
-      "formation": [3],
+     
       "platformNote": "from Gatwick Airport / Redhill",
       "requiredStations": ["Redhill"],
       "connection": {
@@ -4741,7 +5346,8 @@
       {
             "carriage": 1,
             "door": 1,
-            "side": "left"
+            "side": "left",
+            "formation": [3]
       },
       "reason": "Towards front of train - for stairs down to street exit"
     },
@@ -4752,7 +5358,6 @@
       "line": "thameslink",
       "alightAt": "East Croydon",
       "platforms": ["1", "2"],
-      "formation": [12],
       "platformNote": "from Gatwick Airport",
       "requiredStations": ["Gatwick Airport"],
       "connection": {
@@ -4765,13 +5370,15 @@
           "carriage": 5,
           "door": 2,
           "side": null,
-          "trainImageHint": "middle"
+          "trainImageHint": "middle",
+          "formation": [12]
         },
         {
           "label": "For main exit, tram and bus connections",
           "carriage": 12,
           "door": 2,
           "side": null,
+          "formation": [12],
           "trainImageHint": "rear"
         }
       ]
@@ -4781,7 +5388,6 @@
       "line": "southern",
       "alightAt": "East Croydon",
       "platforms": ["1", "2"],
-      "formation": [8],
       "platformNote": "from Gatwick Airport",
       "requiredStations": ["Gatwick Airport"],
       "connection": {
@@ -4794,6 +5400,7 @@
           "carriage": 3,
           "door": 1,
           "side": null,
+          "formation": [8],
           "trainImageHint": "middle"
         },
         {
@@ -4801,6 +5408,7 @@
           "carriage": 8,
           "door": 2,
           "side": null,
+          "formation": [8],
           "trainImageHint": "rear"
         }
       ]
@@ -4985,7 +5593,6 @@
       "trainImageHint": "rear",
       "platformNote": "northbound",
       "requiredStations": ["Blackfriars", "City Thameslink"],
-      "formation": [8, 12],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4994,7 +5601,8 @@
       {
             "carriage": "rear",
             "door": 2,
-            "side": null
+            "side": null,
+            "formation": [8, 12]
       },
       "reason": "Rear of train - for Elizabeth line or street exit."
     },
@@ -5052,28 +5660,6 @@
           "formation": [8,10,12]
         }
       ]
-    },
-
-    {
-      "id": "gwr-dpd-wb",
-      "line": "great western railway",
-      "alightAt": "Dorking Deepdene",
-      "platforms": ["2"],
-      "trainImageHint": "front",
-      "formation": [3],
-      "platformNote": "from Gatwick Airport / Redhill",
-      "requiredStations": ["Redhill"],
-      "connection": {
-        "type": "exit",
-        "connectingLine": null
-      },
-      "position": 
-      {
-            "carriage": 1,
-            "door": 1,
-            "side": "left"
-      },
-      "reason": "Towards front of train - for stairs down to street exit"
     },
 
 
@@ -5135,7 +5721,6 @@
           "side": "left",
           "trainImageHint": "middle"
         }
-  
     },
 
 
@@ -5260,6 +5845,26 @@
       },
       "reason": "Front of train for Glasgow Queen Street High level, any interchange and main exit."
     },
+    {
+      "id": "scotrail-partick-wb",
+      "line": "scotrail",
+      "alightAt": "Partick",
+      "platforms": ["2"],
+      "platformNote": "westbound trains from Glasgow",
+      "requiredStations": ["Anderston", "Exhibiton Centre", "Charing Cross (Glasgow)"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 2,
+        "side": "left",
+        "formation":[3,6],
+        "trainImageHint": "middle"
+      },
+      "reason": "For any interchange or exit"
+    },
 
     {
       "id": "tl-kentishtown-sb",
@@ -5299,6 +5904,104 @@
     },
 
 
+    {
+      "id": "nwd-exit",
+      "line": "southern",
+      "alightAt": "Norwood Junction",
+      "platforms": ["1"],
+      "platformNote": "from West Croydon",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        [{
+          "carriage": 4,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [5]
+        },
+      {
+          "carriage": 9,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [10]
+      }]
+    },
+    {
+      "id": "nwd-exit",
+      "line": "windrush",
+      "previousStop": "West Croydon",
+      "alightAt": "Norwood Junction",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        {
+          "carriage": 4,
+          "door": 1,
+          "side": "left",
+          "totalCarriages": 5
+        }
+    },
+    {
+      "id": "tl-stp-sb",
+      "line": "thameslink",
+      "alightAt": "London St Pancras International",
+      "platforms": ["A"],
+      "platformNote": "southbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [{
+        "carriage": 5,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [8]
+      },
+    {
+        "carriage": 7,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [12]
+    }],
+      "reason": "Middle of train - follow signs"
+    },
+
+    {
+      "id": "tl-stp-nb",
+      "line": "thameslink",
+      "alightAt": "London St Pancras International",
+      "platforms": ["B"],
+      "platformNote": "northbound Thameslink trains",
+      "requiredStations": ["Farringdon", "City Thameslink", "London Blackfriars"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [{
+        "carriage": 4,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [8]
+      },
+    {
+        "carriage": 6,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [12]
+    }],
+      "reason": "Middle of train - follow signs"
+    },
+    
 
 
 
@@ -5381,6 +6084,41 @@
       ],
       "reason": "For stairs up to main concourse or Platforms 1 and 4."
     },
+
+
+    {
+    "id": "southern-suo-p4",
+    "line": "southern",
+    "alightAt": "Sutton (London)",
+    "platforms": ["4"],
+    "trainImageHint": "middle",
+    "requiredStations": ["Carshalton Beeches"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    
+    "position": [
+        {
+          
+          "formation": [5,6],
+          "carriage": 5,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+
+          "formation": [8],
+          "carriage": 6,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle"
+        }
+      ],
+      "reason": "For stairs up to main concourse and other platforms."
+    },
+
     {
     "id": "thameslink-suo-p2",
     "line": "thameslink",
@@ -5403,6 +6141,111 @@
           "trainImageHint": "middle"
     },
     "reason": "For stairs up to main concourse or Platforms 1 and 4."
+    },
+
+
+
+    {
+    "id": "waddon-sn-p1",
+    "line": "southern",
+    "alightAt": "Waddon",
+    "platforms": ["1"],
+    
+    "trainImageHint": "middle",
+    "requiredStations": ["West Croydon"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 7,
+          "door": 2,
+          "totalCarriages": 8,
+          "formation": [8],
+          "side": "left",
+          "trainImageHint": "middle"
+    },
+    "reason": "For exit."
+    },
+
+    {
+      "id": "thameslink-wim-tolondon",
+      "line": "thameslink",
+      "alightAt": "Wimbledon",
+      "platforms": ["9"],
+      "trainImageHint": "rear",
+      "requiredStations": ["Wimbledon Chase"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "label": "from Sutton / Wimbledon Chase",
+        "carriage": 8,
+        "door": 1,
+        "totalCarriages": 8,
+        "formation": [8],
+        "side": "right"
+      },
+      "reason": "Trams depart on the opposite platform, else go up stairs for any interchange or exit."
+    },
+    {
+      "id": "thameslink-wim-fromlondon",
+      "line": "thameslink",
+      "alightAt": "Wimbledon",
+      "platforms": ["9"],
+      "trainImageHint": "front",
+      "requiredStations": ["Haydons Road"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "label": "from London / Haydons Road",
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 8,
+        "formation": [8],
+        "side": "left"
+      },
+      "reason": "Trams depart on the opposite platform, else go up stairs for any interchange or exit."
+    },
+    {
+      "id": "swr-wim-fromlondon",
+      "line": "south western railway",
+      "alightAt": "Wimbledon",
+      "platforms": ["8"],
+      "requiredStations": ["Earlsfield"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "side": "right",
+        "trainImageHint": "front"
+      },
+      "reason": "Go up stairs for any interchange or exit."
+    },
+    {
+      "id": "swr-wim-tolondon",
+      "line": "south western railway",
+      "alightAt": "Wimbledon",
+      "platforms": ["5"],
+      "requiredStations": ["Raynes Park"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": "rear",
+        "door": 2,
+        "side": "right",
+        "trainImageHint": "rear"
+      },
+      "reason": "Go up stairs for any interchange or exit."
     }
   ]
 }

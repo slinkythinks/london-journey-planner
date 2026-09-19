@@ -27,7 +27,7 @@ function cleanStationName(name) {
     'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
     'tv', 'radio', 'space', 'weather', 'coast', 'lifeboat',
     'ambulance', 'army', 'naval', 'air', 'military', 'research',
-    'service', 'filling', 'charging', 'base', 'work', 'works',
+    'service', 'filling', 'charging', 'base', 'work', 'works', 'coach'
   ]
 
   const stationSuffix = / Station$/i
@@ -135,29 +135,44 @@ function getStationSearchScore(name, query, aliases = []) {
 function prioritisePreferredJourneyAddress(results, query) {
   const queryText = normaliseSearchText(query)
 
-  // Only do this for clear Imperial College searches
-  const shouldBoostImperialCollege =
+  const shouldBoostImperial =
     queryText.length >= 4 &&
     'imperial college london'.includes(queryText)
 
-  if (!shouldBoostImperialCollege) {
-    return results
+  // If NOT Imperial, try Gatwick
+  if (!shouldBoostImperial) {
+    const shouldBoostGatwick = isGatwickAirportQuery(query)
+    if (!shouldBoostGatwick) return results
+
+    const preferredIndex = results.findIndex(result => {
+      if (!result?.isAddress) return false
+      const name = normaliseSearchText(result.name)
+      return (
+        name === 'gatwick airport' ||
+        name === 'london gatwick airport' ||
+        name.startsWith('gatwick airport ') ||
+        name.startsWith('london gatwick airport ')
+      )
+    })
+
+    if (preferredIndex <= 0) return results
+    const reordered = [...results]
+    const [preferred] = reordered.splice(preferredIndex, 1)
+    reordered.unshift(preferred)
+    return reordered
   }
 
+  // Imperial reorder (keep original behavior)
   const preferredIndex = results.findIndex(result => {
     if (!result?.isAddress) return false
-
     const name = normaliseSearchText(result.name)
-
     return (
       name === 'imperial college london' ||
-      name.startsWith('imperial college london,')
+      name.startsWith('imperial college london ')
     )
   })
 
   if (preferredIndex <= 0) return results
-  if (preferredIndex === -1) return results
-
   const reordered = [...results]
   const [preferred] = reordered.splice(preferredIndex, 1)
   reordered.unshift(preferred)
@@ -183,6 +198,27 @@ function isPreferredImperialCollegeAddress(station) {
   return (
     name === 'imperial college london' ||
     name.startsWith('imperial college london ')
+  )
+}
+
+function isGatwickAirportQuery(query) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText || queryText.length < 3) return false
+  const targetWords = ['gatwick', 'airport', 'london', 'lgw']
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+  return queryWords.every(queryWord =>
+    targetWords.some(targetWord => targetWord.startsWith(queryWord))
+  )
+}
+
+function isPreferredGatwickAirportAddress(station) {
+  if (!station?.isAddress) return false
+  const name = normaliseSearchText(station.name)
+  return (
+    name === 'gatwick airport' ||
+    name === 'london gatwick airport' ||
+    name.startsWith('gatwick airport ') ||
+    name.startsWith('london gatwick airport ')
   )
 }
 
@@ -247,6 +283,8 @@ function prepareJourneySearchResults(results, query) {
   })
 
   const shouldBoostImperial = isImperialCollegeQuery(query)
+  const shouldBoostGatwick = isGatwickAirportQuery(query)
+  
 
   return deduplicated
     .filter(station =>
@@ -266,9 +304,11 @@ function prepareJourneySearchResults(results, query) {
       )
 
       const aBoost =
-        shouldBoostImperial && isPreferredImperialCollegeAddress(a) ? 100 : 0
+      (shouldBoostImperial && isPreferredImperialCollegeAddress(a) ? 100 : 0) +
+      (shouldBoostGatwick && isPreferredGatwickAirportAddress(a) ? 100 : 0)
       const bBoost =
-        shouldBoostImperial && isPreferredImperialCollegeAddress(b) ? 100 : 0
+      (shouldBoostImperial && isPreferredImperialCollegeAddress(b) ? 100 : 0) +
+      (shouldBoostGatwick && isPreferredGatwickAirportAddress(b) ? 100 : 0)
 
       return (bScore + bBoost) - (aScore + aBoost)
     })

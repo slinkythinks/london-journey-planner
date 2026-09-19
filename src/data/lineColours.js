@@ -40,4 +40,22 @@ export const LINE_COLOURS = {
 
   'southern':             '#003f2d',
   'thameslink':           '#e8418b',
+  'heathrow express':     '#5d226d',
+  'west midlands trains': '#004c46',
+  'southeastern':         '#1e1e51',
+  'east midlands railway':'#4c2f49',
+  'scotrail':             '#002563',
+  'london north eastern railway': '#ce132f',
+  'great western railway': '#0a493f',
+  'c2c': '#830066',
+  'avanti west coast': '#204555',
+  'transpennine express': '#9a6eaf',
+  'greater anglia'  : '#485865',
+  'lumo': '#0047cb',
+  'chiltern railways': '#41b6e3',
+  'great northern': '#43165d',
+  'gatwick express': '#d50d1c',
+  'south western railway': '#007cae',
+  'crosscountry': '#cb0a3d',
+  'northern rail':'#262262'
 }

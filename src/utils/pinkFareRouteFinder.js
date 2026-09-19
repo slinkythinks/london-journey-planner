@@ -1,3 +1,9 @@
+import osiData from '../data/osiPairs.json'
+import {
+  isNationalRailLikeValue,
+  normaliseNationalRailValue,
+} from './nationalRail'
+
 function cleanStationName(name) {
   if (!name) return '';
 
@@ -12,6 +18,31 @@ function cleanStationName(name) {
     .replace(/ Bus Station$/i, '')
     .replace(/ Station$/i, '')
     .trim();
+}
+
+function canonicaliseStationAlias(value) {
+  const cleaned = String(value || '')
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const aliases = {
+    'shepherds bush central': 'shepherds bush',
+    'shepherds bush market': 'shepherds bush market',
+    'shepherds bush h c': 'shepherds bush',
+    'shepherds bush': 'shepherds bush',
+
+    'kings cross st pancras': 'kings cross st pancras',
+    'st pancras international': 'st pancras international',
+    'london st pancras international': 'st pancras international',
+
+    'paddington h c line': 'paddington h c line',
+  }
+
+  return aliases[cleaned] || cleaned
 }
 
 const ZONE1_STATIONS = [
@@ -34,12 +65,21 @@ const ZONE1_STATIONS = [
   'waterloo', 'westminster'
 ];
 
-const NATIONAL_RAIL_MODES = [
-  'national-rail', 'thameslink', 'southeastern', 'west midlands trains',
-  'southern', 'c2c', 'great northern', 'south western railway',
-  'chiltern railways', 'great western railway', 'overground',
-  'elizabeth-line', 'elizabeth'
-];
+function isNationalRailMode(value) {
+  return isNationalRailLikeValue(value)
+}
+
+function isTubeLikeMode(value) {
+  const mode = normaliseNationalRailValue(value)
+
+  return [
+    'tube', 'dlr', 'overground', 'elizabeth-line', 'elizabeth',
+    'windrush', 'lioness', 'mildmay', 'weaver', 'suffragette',
+    'liberty', 'northern', 'piccadilly', 'district', 'circle',
+    'victoria', 'bakerloo', 'jubilee', 'metropolitan',
+    'hammersmith city', 'waterloo city', 'waterloo & city', 'central'
+  ].includes(mode)
+}
 
 const TUBE_LIKE_MODES = [
   'tube', 'dlr', 'overground', 'elizabeth-line', 'elizabeth',
@@ -49,108 +89,12 @@ const TUBE_LIKE_MODES = [
   'hammersmith-city', 'waterloo-city', 'waterloo & city', 'central'
 ];
 
-const OSI_PAIRS = [
-  ['aldgate', 'aldgate east'],
-  ['aldgate', 'tower gateway'],
-  ['aldgate', 'fenchurch street'],
-  ['archway', 'upper holloway'],
-  ['baker street', 'marylebone'],
-  ['balham', 'balham'],
-  ['bank', 'cannon street'],
-  ['bank', 'london cannon street'],
-  ['bank', 'monument'],
-  ['bank', 'liverpool street'],
-  ['bank', 'london liverpool street'],
-  ['bank', 'fenchurch street'],
-  ['bank', 'london fenchurch street'],
-  ['bayswater', 'queensway'],
-  ['blackfriars', 'blackfriars'],
-  ['bond street', 'oxford circus'],
-  ['bounds green', 'bowes park'],
-  ['bow road', 'bow church'],
-  ['camden town', 'camden road'],
-  ['cannon street', 'london cannon street'],
-  ['embankment', 'charing cross'],
-  ['embankment', 'waterloo east'],
-  ['embankment', 'waterloo'],
-  ['clapham north', 'clapham high street'],
-  ['east putney', 'putney'],
-  ['edgware road', 'edgware road'],
-  ['edgware road', 'marylebone'],
-  ['elephant & castle', 'elephant & castle'],
-  ['woolwich arsenal', 'woolwich'],
-  ['euston', 'euston square'],
-  ['euston', 'euston'],
-  ['euston square', 'warren street'],
-  ['euston square', 'euston'],
-  ['finchley road', 'finchley road & frognal'],
-  ['finsbury park', 'finsbury park'],
-  ['hammersmith', 'hammersmith'],
-  ['hanger lane', 'park royal'],
-  ['wood lane', 'white city'],
-  ["king's cross st. pancras", 'st pancras international'],
-  ["king's cross st. pancras", 'london st pancras international'],
-  ["king's cross st. pancras", "king's cross"],
-  ['st pancras international', 'london st pancras international'],
-  ['ickenham', 'west ruislip'],
-  ['kentish town', 'kentish town west'],
-  ['kenton', 'northwick park'],
-  ['kilburn', 'brondesbury'],
-  ['lancaster gate', 'paddington'],
-  ['leytonstone', 'leytonstone high road'],
-  ['liverpool street', 'liverpool street'],
-  ['london bridge', 'london bridge'],
-  ['marylebone', 'marylebone'],
-  ['monument', 'london fenchurch street'],
-  ['moorgate', 'london liverpool street'],
-  ['paddington', 'paddington'],
-  ['seven sisters', 'south tottenham'],
-  ["shepherd's bush", "shepherd's bush"],
-  ['sudbury hill', 'sudbury hill harrow'],
-  ['victoria', 'victoria'],
-  ['tottenham hale', 'tottenham hale'],
-  ['tower hill', 'tower gateway'],
-  ['tower hill', 'london fenchurch street'],
-  ['charing cross', 'charing cross'],
-  ['walthamstow central', 'walthamstow central'],
-  ['walthamstow central', 'walthamstow queens road'],
-  ['waterloo', 'waterloo'],
-  ['waterloo', 'waterloo east'],
-  ['west hampstead', 'west hampstead'],
-  ['west hampstead', 'west hampstead thameslink'],
-  ['woodford', 'loughborough junction'],
-  ['vauxhall', 'vauxhall'],
-  ['brixton', 'brixton'],
-  ['southwark', 'blackfriars'],
-  ['southwark', 'waterloo east'],
-  ['battersea power station', 'battersea park'],
-  ['battersea power station', 'queenstown road'],
-  ['canary wharf', 'canary wharf'],
-  ['canary wharf', 'heron quays'],
-  ['poplar', 'canary wharf'],
-  ['shadwell', 'shadwell'],
-  ['limehouse', 'limehouse'],
-  ['tower gateway', 'fenchurch street'],
-  ['west india quay', 'canary wharf'],
-  ['custom house', 'custom house'],
-  ['lewisham', 'lewisham'],
-  ['dalston kingsland', 'dalston junction'],
-  ['catford bridge', 'catford'],
-  ['clock house', 'kent house'],
-  ['bromley south', 'bromley north'],
-  ['penge east', 'penge west'],
-  ['new cross', 'new cross gate'],
-  ['hackney downs', 'hackney central'],
-  ['forest gate', 'wanstead park'],
-  ['manor park', 'woodgrange park'],
-  ['harringay', 'harringay green lanes'],
-  ['southend central', 'southend victoria'],
-  ['upper warlingham', 'whyteleafe'],
-  ['windsor & eton central', 'windsor & eton riverside']
-];
+const OSI_PAIRS = Array.isArray(osiData?.osiPairs)
+  ? osiData.osiPairs.map(pair => [pair.station1, pair.station2])
+  : []
 
 function normaliseStation(value) {
-  return cleanStationName(value || '').toLowerCase().trim();
+  return canonicaliseStationAlias(cleanStationName(value || ''))
 }
 
 function journeyUsesBus(journey) {
@@ -869,9 +813,9 @@ function hasNrLuModeChangeAt(stationName, journey) {
     String(leg?.mode?.name || '').toLowerCase()
   );
 
-  const hasNationalRail = allModes.some((mode) => NATIONAL_RAIL_MODES.includes(mode));
-  const hasTubeLike = allModes.some((mode) => TUBE_LIKE_MODES.includes(mode));
-  const allNationalRail = allModes.every((mode) => NATIONAL_RAIL_MODES.includes(mode));
+  const hasNationalRail = allModes.some((mode) => isNationalRailMode(mode));
+  const hasTubeLike = allModes.some((mode) => isTubeLikeMode(mode));
+  const allNationalRail = allModes.every((mode) => isNationalRailMode(mode));
 
   if (allNationalRail) return false;
   return hasNationalRail && hasTubeLike;
@@ -926,10 +870,10 @@ function hasNrLuModeChangeAcrossPair(pair, journey) {
     if (stationMatches(dep, right) || stationMatches(arr, right)) rightModes.add(mode);
   }
 
-  const leftHasNr = [...leftModes].some((mode) => NATIONAL_RAIL_MODES.includes(mode));
-  const leftHasTube = [...leftModes].some((mode) => TUBE_LIKE_MODES.includes(mode));
-  const rightHasNr = [...rightModes].some((mode) => NATIONAL_RAIL_MODES.includes(mode));
-  const rightHasTube = [...rightModes].some((mode) => TUBE_LIKE_MODES.includes(mode));
+  const leftHasNr = [...leftModes].some((mode) => isNationalRailMode(mode));
+  const leftHasTube = [...leftModes].some((mode) => isTubeLikeMode(mode));
+  const rightHasNr = [...rightModes].some((mode) => isNationalRailMode(mode));
+  const rightHasTube = [...rightModes].some((mode) => isTubeLikeMode(mode));
 
   return (leftHasNr && rightHasTube) || (rightHasNr && leftHasTube) ||
     (leftHasTube && rightHasNr) || (rightHasTube && leftHasNr);

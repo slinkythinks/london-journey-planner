@@ -462,11 +462,11 @@ function DepartureRow({ departure, expanded, onToggle }) {
 
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2.5 items-center text-left sm:grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] sm:gap-3 sm:px-4 sm:py-3">
-        <div className="min-w-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 text-left sm:grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] sm:gap-3 sm:px-4 sm:py-3">
+             <div className="min-w-0">
           {isSplitService ? (
             <>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0">
                 <div className="font-semibold text-gray-800 whitespace-normal break-words">
                   {destinationBranches
                     .map((branch) => cleanStationName(branch.destination || 'Unknown destination'))
@@ -508,7 +508,7 @@ function DepartureRow({ departure, expanded, onToggle }) {
           {departure.carriageCount > 0 ? departure.carriageCount : '—'}
         </div>
 
-        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 sm:hidden">
+        <div className="col-span-2 mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500 sm:hidden">
           
 
           <span>{departure.platform ? `Platform ${departure.platform}` : 'Platform —'}</span>
@@ -581,7 +581,7 @@ function DarwinDepartureBoard({ data }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-gray-500 text-sm text-center">
-        🚉 Darwin departures from <span className="font-semibold">{data?.stationName}</span>
+        🚉 Live rail departures from <span className="font-semibold">{data?.stationName}</span>
         {data?.crs ? <span className="ml-1">({data.crs})</span> : null}
       </p>
 

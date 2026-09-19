@@ -27,6 +27,7 @@ export const NATIONAL_RAIL_OPERATOR_KEYS = new Set([
   'transport for wales',
   'lner',
   'london northeastern railway',
+  'northern rail',
 ])
 
 export function normaliseNationalRailValue(value) {

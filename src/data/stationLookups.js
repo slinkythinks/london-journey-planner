@@ -1365,6 +1365,7 @@ export const NAME_TO_CRS = {
   "langbank": "LGB",
   "langho": "LHO",
   "langley": "LNY",
+  "langley (berks)": "LNY",
   "langley green": "LGG",
   "langley mill": "LGM",
   "langside": "LGS",

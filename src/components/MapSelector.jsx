@@ -24,28 +24,32 @@ function MapSelector({
   const toMarkerRef = useRef(null)
   const selectionLineRef = useRef(null)
   const directionArrowRef = useRef(null)
+  const connectionPointsRef = useRef(null)
 
   function updateDirectionArrow(fromPoint, toPoint) {
-  if (!mapInstanceRef.current) return
+  const map = mapInstanceRef.current
+  if (!map) return
 
   const [fromLat, fromLng] = fromPoint
   const [toLat, toLng] = toPoint
 
-  // Put the arrow just beyond the midpoint, towards "To".
+  // Keep the marker at the same geographic midpoint as the dotted line.
   const arrowPosition = [
     fromLat + (toLat - fromLat) * 0.55,
     fromLng + (toLng - fromLng) * 0.55,
   ]
 
-  // Bearing clockwise from north.
-  const bearing = Math.atan2(
-    toLng - fromLng,
-    toLat - fromLat
-  ) * (180 / Math.PI)
+  // Leaflet renders the polyline in projected screen/layer coordinates.
+  // Calculate the direction in those same coordinates rather than using
+  // raw latitude/longitude degrees. This keeps the SVG parallel to the
+  // visible dotted line at every map position and zoom level.
+  const fromPixel = map.latLngToLayerPoint(L.latLng(fromLat, fromLng))
+  const toPixel = map.latLngToLayerPoint(L.latLng(toLat, toLng))
 
-  // The SVG arrow points right by default.
-  // Subtract 90° so 0° bearing points north.
-  const rotation = bearing - 90
+  const rotation = Math.atan2(
+    toPixel.y - fromPixel.y,
+    toPixel.x - fromPixel.x
+  ) * (180 / Math.PI)
 
   const arrowHtml = `
     <div
@@ -68,7 +72,6 @@ function MapSelector({
         viewBox="0 0 30 30"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <!-- Simple shaft -->
         <path
           d="M4 15 H23"
           fill="none"
@@ -76,8 +79,6 @@ function MapSelector({
           stroke-width="5"
           stroke-linecap="round"
         />
-
-        <!-- White-backed open arrowhead -->
         <path
           d="M16 8 L24 15 L16 22"
           fill="none"
@@ -86,8 +87,6 @@ function MapSelector({
           stroke-linecap="round"
           stroke-linejoin="round"
         />
-
-        <!-- Blue arrow -->
         <path
           d="M4 15 H23"
           fill="none"
@@ -95,7 +94,6 @@ function MapSelector({
           stroke-width="3"
           stroke-linecap="round"
         />
-
         <path
           d="M16 8 L24 15 L16 22"
           fill="none"
@@ -121,7 +119,7 @@ function MapSelector({
       interactive: false,
       keyboard: false,
       zIndexOffset: 500,
-    }).addTo(mapInstanceRef.current)
+    }).addTo(map)
   } else {
     directionArrowRef.current.setLatLng(arrowPosition)
     directionArrowRef.current.setIcon(icon)

@@ -89,7 +89,20 @@ import boatImg from './assets/boat.jpg'
 function cleanStationName(name) {
   if (!name) return ''
 
-  let cleaned = name.trim()
+  let cleaned = String(name).trim()
+
+  // TfL's Heathrow bus-stop name is abbreviated and includes a
+  // parenthetical Rail-Air descriptor. Preserve it as a proper bus
+  // station name for display.
+  cleaned = cleaned.replace(
+    /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
+    'Heathrow Central Bus Station'
+  )
+
+  cleaned = cleaned.replace(
+    /^Paddington\s*\(H&C Line\)-Underground$/i,
+    'Paddington (H&C Line)'
+  )
 
   const isBusStation = / Bus Station$/i.test(cleaned)
 
@@ -101,12 +114,14 @@ function cleanStationName(name) {
     .replace(/ Elizabeth Line Station$/i, '')
     .replace(/ Tram Stop$/i, '')
     .replace(/ Ferry Terminal$/i, '')
+    .replace(/ ELL$/i, '')
 
   const nonTransportWords = [
     'police', 'fire', 'petrol', 'power', 'pumping', 'signal',
     'tv', 'radio', 'space', 'weather', 'coast', 'lifeboat',
     'ambulance', 'army', 'naval', 'air', 'military', 'research',
     'service', 'filling', 'charging', 'base', 'work', 'works',
+    'coach',
   ]
 
   const stationSuffix = / Station$/i
@@ -322,7 +337,10 @@ function getFareInfo(journey) {
   if (totalCost === null || totalCost === undefined) return null
 
   const firstFare = journey.fare?.fares?.[0]
-  const crossedOutFare = journey.fare?.crossedOutFare || null
+  const rawCrossedOutFare = journey.fare?.crossedOutFare
+  const crossedOutFare = rawCrossedOutFare != null && rawCrossedOutFare !== totalCost
+    ? rawCrossedOutFare
+    : null
   const requiresContactless = journeyRequiresContactless(journey)
 
   // ── Only show zone if it's a valid positive integer ──
@@ -344,7 +362,9 @@ function getFareInfo(journey) {
     hasMismatch: !!crossedOutFare,
     lowZone: validZone ? lowZone : null,
     highZone: validZone ? highZone : null,
-    paymentMethod: requiresContactless ? 'CONTACTLESS' : 'OYSTER',
+    paymentMethod: journey.fare?.paymentMethod === 'CONTACTLESS' || requiresContactless
+    ? 'CONTACTLESS'
+    : 'OYSTER',
   }
 }
 
@@ -372,24 +392,146 @@ function isRiverBusLeg(leg) {
   return mode === 'river-bus' || lineId.startsWith('rb')
 }
 
+// Add only destination/calling-point names which conclusively identify a
+// non-TfL bus or coach service. Values are compared exactly after case and
+// whitespace normalisation; they are intentionally not substring matches.
+// Carefully reviewed exact destination/calling-point names which conclusively
+// identify an unpriced non-TfL bus or coach. These use exact equality after
+// normalisation. Keep your existing reviewed distant-location entries here.
+const NON_TFL_BUS_LOCATION_NAMES = new Set([
+  'tilbury',
+  'basildon',
+  'basildon, ashdon way',
+  'pitsea, broadway',
+  'billericay, railway station',
+  'chelmsford, bus station',
+  'hemel hempstead, riverside',
+  'st albans, hospital',
+  'st albans, st albans city railway station',
+  'st albans, st albans abbey railway station',
+  'langley, parlaunt road',
+  'langley (slough), harrow market',
+  'chalvey, windsor road mcdonalds',
+  'egham, high street',
+  'datchet, the green',
+  'windsor, albert road',
+  'poyle road'
+])
+
+// MANUAL PRICE CHANGE POINT:
+// In December 2026, change only 300 to 200 when the verified external-bus
+// contactless fare changes from £3.00 to £2.00 per leg.
+const VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026 = 300
+
+const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
+  '7': {
+    locations: ['heathrow', 'langley', 'slough'],
+  },
+  '702': {
+    locations: ['windsor', 'legoland', 'langley', 'slough'],
+  },
+  '701': {
+    locations: ['windsor', 'legoland', 'langley', 'reading'],
+  },
+  '703': {
+    locations: ['windsor', 'legoland', 'langley', 'slough'],
+  },
+  '8': {
+    locations: ['heathrow', 'slough', 'windsor', 'staines'],
+  },
+  '5': {
+    locations: ['heathrow', 'cippenham', 'windsor'],
+  },
+  '10': {
+    locations: [ 'slough', 'windsor', 'staines', 'datchet'],
+  },
+
+}
+
+function normaliseNonTfLBusLocation(value) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+function isKnownNonTfLBusLocation(value) {
+  const normalised = normaliseNonTfLBusLocation(value)
+  return Boolean(normalised && NON_TFL_BUS_LOCATION_NAMES.has(normalised))
+}
+
+function getBusRouteNumber(leg) {
+  return String(
+    leg?.routeOptions?.[0]?.lineIdentifier?.id ||
+    leg?.routeOptions?.[0]?.name ||
+    ''
+  ).trim()
+}
+
+function getNonTfLBusLocationTexts(leg) {
+  return [
+    leg?.arrivalPoint?.commonName || leg?.arrivalPoint?.name,
+    ...(Array.isArray(leg?.path?.stopPoints)
+      ? leg.path.stopPoints.map(stop => stop?.commonName || stop?.name)
+      : []),
+  ]
+    .map(normaliseNonTfLBusLocation)
+    .filter(Boolean)
+}
+
+function hasKnownNonTfLBusLocation(leg) {
+  // Called only after confirming the leg is a bus. Destination is first,
+  // followed by a short synchronous calling-point scan.
+  return getNonTfLBusLocationTexts(leg).some(location =>
+    NON_TFL_BUS_LOCATION_NAMES.has(location)
+  )
+}
+
+function getVerifiedNonTfLContactlessBusFare(leg) {
+  const mode = String(leg?.mode?.name || leg?.mode?.id || '').toLowerCase()
+  if (mode !== 'bus') return null
+
+  const routeNumber = getBusRouteNumber(leg)
+  const route = VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES[routeNumber]
+  if (!route) return null
+
+  const locationTerms = (route.locations || [])
+    .map(normaliseNonTfLBusLocation)
+    .filter(Boolean)
+
+  if (locationTerms.length === 0) return null
+
+  const matchedLocation = getNonTfLBusLocationTexts(leg).some(location =>
+    locationTerms.some(term => location.includes(term))
+  )
+
+  if (!matchedLocation) return null
+
+  return {
+    routeNumber,
+    farePence: VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026,
+  }
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Detect non-TfL bus/coach services
-// National Express coaches, express buses etc
-// appear as mode 'coach' or with 'express bus'
-// in the line name — these have no PAYG fare
 // ─────────────────────────────────────────────
 function isNonTfLBusLeg(leg) {
-  const mode = leg.mode?.name?.toLowerCase() || ''
-  const id = leg.mode?.id?.toLowerCase() || ''
-  const lineName = (leg.routeOptions?.[0]?.name || '').toLowerCase()
+  const mode = String(leg?.mode?.name || '').toLowerCase()
+  const id = String(leg?.mode?.id || '').toLowerCase()
+  const lineName = String(leg?.routeOptions?.[0]?.name || '').toLowerCase()
+  const isBus = mode === 'bus' || id === 'bus'
 
-  // Coach mode — National Express etc
   if (mode === 'coach' || id === 'coach') return true
-
-  // Express bus naming convention from TfL API
   if (lineName.startsWith('express bus')) return true
 
-  return false
+  // The broad exact-location list identifies unpriced external buses. The
+  // much narrower configured number-plus-location rule identifies verified
+  // priced external buses. Neither is evaluated for a non-bus transit leg.
+  return isBus && (
+    hasKnownNonTfLBusLocation(leg) ||
+    Boolean(getVerifiedNonTfLContactlessBusFare(leg))
+  )
 }
 
 // ─────────────────────────────────────────────
@@ -1408,10 +1550,16 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     return 0
   }
 
-  // ── Bail out early if journey contains non-TfL bus/coach ──
-  const hasNonTfLBus = journey.legs.some(l => isNonTfLBusLeg(l))
-  if (hasNonTfLBus) {
-    console.log('Journey contains non-TfL bus/coach — no PAYG fare available')
+  // ── Unknown external bus/coach means the whole fare is unavailable ──
+  const nonTfLBusLegs = journey.legs.filter(isNonTfLBusLeg)
+  const hasUnknownNonTfLBus = nonTfLBusLegs.some(leg =>
+    !getVerifiedNonTfLContactlessBusFare(leg)
+  )
+
+  // A configured route-number-plus-location service is the sole exception:
+  // its independently verified contactless per-leg price is charged below.
+  if (hasUnknownNonTfLBus) {
+    console.log('Journey contains an unpriced non-TfL bus/coach — fare unknown')
     return null
   }
 
@@ -1626,7 +1774,20 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       continue
     }
 
-    // ── Flat fare leg (bus or tram) ──
+    // ── Verified non-TfL contactless bus — independent per-leg price ──
+    const verifiedNonTfLBusFare = getVerifiedNonTfLContactlessBusFare(leg)
+    if (verifiedNonTfLBusFare) {
+      totalFare += verifiedNonTfLBusFare.farePence
+      console.log(
+        'Verified non-TfL contactless bus fare:',
+        verifiedNonTfLBusFare.routeNumber,
+        formatFare(verifiedNonTfLBusFare.farePence)
+      )
+      i++
+      continue
+    }
+
+    // ── Normal TfL flat fare leg (bus or tram) ──
     if (isFlatFareMode(leg)) {
       const legDepartureTime = new Date(leg.departureTime).getTime()
       if (
@@ -2262,18 +2423,25 @@ function deduplicateJourneys(journeys) {
   })
 }
 
+function getLineColour(lineId, lineName, mode, useNeutralBusColour = false) {
+  const cleanedLineId = String(lineId || '').toLowerCase().trim()
+  const cleanedLineName = String(lineName || '').toLowerCase().trim()
+  const cleanedMode = String(mode || '').toLowerCase().trim()
 
+  if (!cleanedLineId && !cleanedLineName && !cleanedMode) {
+    return '#6B7280'
+  }
 
-
-function getLineColour(lineName, mode, useNeutralBusColour = false) {
-  if (!mode && !lineName) return '#6B7280'
-
-  if (mode === 'bus') {
+  if (cleanedMode === 'bus') {
     return useNeutralBusColour ? '#6B7280' : '#E8251F'
   }
 
-  const key = (lineName || mode || '').toLowerCase().trim()
-  return LINE_COLOURS[key] || '#6B7280'
+  return (
+    LINE_COLOURS[cleanedLineId] ||
+    LINE_COLOURS[cleanedLineName] ||
+    LINE_COLOURS[cleanedMode] ||
+    '#6B7280'
+  )
 }
 
 // ─────────────────────────────────────────────
@@ -2942,7 +3110,13 @@ function JourneyLeg({
 
   function getJourneyPointDisplayName(point) {
     const originalName = point?.commonName || point?.name || ''
-    return isBus ? originalName : cleanStationName(originalName)
+
+    const correctedName = originalName.replace(
+      /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
+      'Heathrow Central Bus Station'
+    )
+
+    return isBus ? correctedName : cleanStationName(correctedName)
   }
 
   const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
@@ -2966,6 +3140,15 @@ function JourneyLeg({
   const departureTime = formatTime(leg.departureTime)
   const arrivalTime = formatTime(leg.arrivalTime)
   const duration = leg.duration || 0
+  const durationParts = formatJourneyDurationParts(duration)
+
+  const durationLabel = durationParts.underOneHour
+    ? `${durationParts.minutes} min${durationParts.minutes !== 1 ? 's' : ''}`
+    : `${durationParts.hours} hr${durationParts.hours !== 1 ? 's' : ''}${
+        durationParts.minutes > 0
+          ? ` ${durationParts.minutes} min${durationParts.minutes !== 1 ? 's' : ''}`
+          : ''
+      }`
 
   const departureStation = getJourneyPointDisplayName(leg.departurePoint)
   const arrivalStation = getJourneyPointDisplayName(leg.arrivalPoint)
@@ -3086,11 +3269,14 @@ function JourneyLeg({
   }
 
   const isDefaultBusImage =
-    isBus &&
+  isBus && (
+    isNonTfLBusLeg(leg) ||
     isDefaultBusImageLine(leg.routeOptions?.[0]?.lineIdentifier?.id || '')
+  )
 
   const lineColour = getLineColour(
-    leg.routeOptions?.[0]?.lineIdentifier?.id || lineName,
+    leg.routeOptions?.[0]?.lineIdentifier?.id,
+    leg.routeOptions?.[0]?.name || lineName,
     leg.mode?.name,
     isDefaultBusImage
   )
@@ -3171,15 +3357,14 @@ function JourneyLeg({
           <div className="min-w-0">
             {transitHeader}
 
-            <p className="text-sm text-gray-500">
+                        <p className="text-sm text-gray-500">
               {departureTime && arrivalTime ? (
                 <>
-                  {departureTime} → {arrivalTime} · {duration} min
-                  {duration !== 1 ? 's' : ''}
+                  {departureTime} → {arrivalTime} · {durationLabel}
                 </>
               ) : (
                 <>
-                  {duration} min{duration !== 1 ? 's' : ''}
+                  {durationLabel}
                 </>
               )}
             </p>
@@ -3277,7 +3462,14 @@ function JourneyLeg({
                   </div>
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm text-gray-500">{isBus ? stop.name : cleanStationName(stop.name)}</p>
+                      <p className="text-sm text-gray-500">
+                        {isBus
+                          ? stop.name?.replace(
+                              /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
+                              'Heathrow Central Bus Station'
+                            )
+                          : cleanStationName(stop.name)}
+                      </p>
                       {isBus && getBusStopLetter(stop) ? <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p> : null}
                       {showDetailedCallingPointLiveTimes ? (
                         <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} detailed className="mt-1 hidden justify-start sm:flex" />
@@ -3566,9 +3758,11 @@ function ExpandedJourney({
                  (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase().startsWith('rb')
                 const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
                 
-                const busAppearance = isBusLeg
-                ? getBusAppearanceFlags(lineId)
-                : {
+                const nonTfLBusLeg = isNonTfLBusLeg(leg)
+
+                const busAppearance = isBusLeg && !nonTfLBusLeg
+                  ? getBusAppearanceFlags(lineId)
+                  : {
                     isSuperloop: false,
                     isBakerloop: false,
                     isStreetdeck: false,
@@ -3787,7 +3981,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
 
             <span>
               {isDirect
-                ? '🟢 Direct'
+                ? 'Direct'
                 : `${changes} change${changes !== 1 ? 's' : ''}`}
             </span>
 
@@ -5397,13 +5591,22 @@ function App() {
       const journeysWithFares = await Promise.all(
         fastestJourneys.map(async journey => {
 
-          const hasDefaultBusImageLeg = journey.legs.some(leg => {
+          const hasUnknownNonTfLBus = journey.legs.some(leg =>
+            isNonTfLBusLeg(leg) && !getVerifiedNonTfLContactlessBusFare(leg)
+          )
+
+          const hasUnpricedDefaultBusImageLeg = journey.legs.some(leg => {
             if (leg.mode?.name !== 'bus') return false
+
             const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
-            return isDefaultBusImageLine(lineId)
+            return !getVerifiedNonTfLContactlessBusFare(leg) &&
+              isDefaultBusImageLine(lineId)
           })
 
-          if (hasDefaultBusImageLeg) {
+          // Preserve the existing safety suppression for an unknown external bus and
+          // any separately configured unknown/default-image bus. A verified configured
+          // external bus must continue to calculation instead.
+          if (hasUnknownNonTfLBus || hasUnpricedDefaultBusImageLeg) {
             return {
               ...journey,
               fare: {
@@ -5448,6 +5651,10 @@ function App() {
           )
           const tflFare = journey.fare?.totalCost || null
 
+          const hasVerifiedNonTfLContactlessBus = journey.legs.some(leg =>
+            Boolean(getVerifiedNonTfLContactlessBusFare(leg))
+          )
+
           if (calculatedFare !== null && calculatedFare !== undefined) {
             const faresMatch = tflFare && tflFare === calculatedFare
             const faresMismatch = tflFare && tflFare !== calculatedFare
@@ -5470,7 +5677,10 @@ function App() {
               )
             })()
 
-            const calculatedFareWins = isWoolwichDLR || isMissedHopperCase
+            const calculatedFareWins =
+            isWoolwichDLR ||
+            isMissedHopperCase ||
+            hasVerifiedNonTfLContactlessBus
 
             const displayFare = faresMismatch && !calculatedFareWins
               ? tflFare
@@ -5548,6 +5758,9 @@ function App() {
                 faresMatch,
                 fares: journey.fare?.fares || [],
                 calculated: true,
+                paymentMethod: hasVerifiedNonTfLContactlessBus
+                  ? 'CONTACTLESS'
+                  : journey.fare?.paymentMethod || null,
                 validatorStation,
               }
             }
