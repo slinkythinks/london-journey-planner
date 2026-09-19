@@ -3091,13 +3091,9 @@ function JourneyLeg({
   isEnviro400Mmc,
   isNewRoutemaster,
   showTip = false,
+  expandedView = false,
 }) {
   const [showStops, setShowStops] = useState(false)
-  const [mobileSummaryFitsOneLine, setMobileSummaryFitsOneLine] = useState(false)
-  const mobileSummaryMeasureRef = useRef(null)
-  const mobileSummaryOneLineTextRef = useRef(null)
-  const mobileSummaryToggleMeasureRef = useRef(null)
-  const mobileSummaryTextAreaRef = useRef(null)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
@@ -3178,33 +3174,8 @@ function JourneyLeg({
     showDetailedCallingPointLiveTimes &&
     Boolean(arrivalLivePoint)
   const isLiveRailEligible = isDarwinEligibleLeg(leg)
-    useLayoutEffect(() => {
-    const textArea = mobileSummaryTextAreaRef.current
-    const text = mobileSummaryOneLineTextRef.current
 
-    if (!textArea || !text) {
-      setMobileSummaryFitsOneLine(false)
-      return
-    }
-
-    function measure() {
-      const availableTextWidth = textArea.clientWidth
-      const requiredTextWidth = text.scrollWidth
-      setMobileSummaryFitsOneLine(requiredTextWidth <= availableTextWidth)
-    }
-
-    measure()
-
-    const resizeObserver = new ResizeObserver(measure)
-    resizeObserver.observe(textArea)
-
-    window.addEventListener('resize', measure)
-
-    return () => {
-      resizeObserver.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [departureStation, arrivalStation, numberOfStops, showStops])
+  const useFullWidthBusStopsOnMobile = isBus && !expandedView
 
   function StopsToggleControl({ variant }) {
     if (isDirect) {
@@ -3378,8 +3349,15 @@ function JourneyLeg({
       />
 
       <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${showsMediaPanel ? 'flex flex-col sm:flex-row' : 'flex'}`}>
-        <div className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${showsMediaPanel ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[33%]') : 'w-full'}`}>
-          <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
+  <div
+    className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${
+      useFullWidthBusStopsOnMobile
+        ? 'w-full'
+        : showsMediaPanel
+        ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[33%]')
+        : 'w-full'
+    }`}
+  > <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-green-500 shadow" />
               <div className="w-[3px] flex-1 bg-gray-300" />
@@ -3410,44 +3388,27 @@ function JourneyLeg({
             </div>
           </div>
 
-         <div
-  ref={mobileSummaryMeasureRef}
-  className="relative flex min-w-0 items-center gap-1 bg-gray-50 sm:hidden"
+        <div
+  className={`flex min-w-0 items-start gap-2 bg-gray-50 py-1.5 sm:hidden ${
+    isBus && showStops ? 'px-4' : 'px-3'
+  }`}
 >
-  <div
-    ref={mobileSummaryTextAreaRef}
-    className="journey-mobile-route min-w-0 flex-1 px-3 py-1.5"
-  >
-    {mobileSummaryFitsOneLine ? (
-      <div className="overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-800">
-        <span>{departureStation}</span>
-        <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
-        <span>{arrivalStation}</span>
+  {isBus && showStops ? (
+    <div className="flex min-w-0 flex-1 items-stretch">
+      <div className="flex w-3 shrink-0 flex-col items-center self-stretch">
+        <div className="w-[3px] flex-1 bg-gray-300" />
       </div>
-    ) : (
-      <div className="min-w-0">
-        <div className="overflow-hidden whitespace-nowrap text-sm font-semibold text-gray-800">
-          <span>{departureStation}</span>
-          <span className="ml-1 text-gray-400" aria-hidden="true">→</span>
-        </div>
-        <div className="text-sm font-semibold text-gray-800 break-words">
-          {arrivalStation}
-        </div>
-      </div>
-    )}
-  </div>
+    </div>
+  ) : (
+    <div className="min-w-0 flex-1 text-sm font-semibold text-gray-800 whitespace-normal break-words">
+      <span>{departureStation}</span>
+      <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
+      <span>{arrivalStation}</span>
+    </div>
+  )}
 
-  <div className="shrink-0 pr-3">
+  <div className="shrink-0">
     <StopsToggleControl variant="mobile" />
-  </div>
-
-  <div className="absolute invisible pointer-events-none">
-    <span
-      ref={mobileSummaryOneLineTextRef}
-      className="whitespace-nowrap text-sm font-semibold"
-    >
-      {departureStation} → {arrivalStation}
-    </span>
   </div>
 </div>
 
@@ -3809,6 +3770,7 @@ function ExpandedJourney({
                     isEnviro400Mmc={busAppearance.isEnviro400Mmc}
                     isNewRoutemaster={busAppearance.isNewRoutemaster}
                     showTip={true}
+                    expandedView={true}
                   />
                 )
               })}
@@ -4048,6 +4010,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
             interchangeableLineChoices={
               first.interchangeableLineChoicesByLeg?.[i] || []
             }
+            expandedView={false}
           />
         ))}
       </div>

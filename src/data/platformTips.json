@@ -4738,7 +4738,8 @@
         "carriage": 5,
         "door": 2,
         "totalCarriages": 5,
-        "side": "left"
+        "side": "left",
+        "trainImageHint": "rear"
       },
       "reason": "Very back of train - for any interchange."
     },
