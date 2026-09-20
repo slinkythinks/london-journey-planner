@@ -51,7 +51,7 @@
     { "station1": "Leytonstone", "station2": "Leytonstone High Road", "note": "Tube to Overground" },
     { "station1": "Liverpool Street", "station2": "Liverpool Street", "note": "Tube to NR" },
     { "station1": "London Bridge", "station2": "London Bridge", "note": "Tube to NR" },
-    { "station1": "Marylebone", "station2": "Marylebone", "note": "Tube to NR" },
+    { "station1": "Marylebone", "station2": "London Marylebone", "note": "Tube to NR" },
     { "station1": "Monument", "station2": "London Fenchurch Street", "note": "Tube to NR" },
     { "station1": "Moorgate", "station2": "London Liverpool Street", "note": "Tube to NR" },
     { "station1": "Paddington", "station2": "Paddington", "note": "Tube to NR/Elizabeth" },

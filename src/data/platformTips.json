@@ -3988,6 +3988,42 @@
       "reason": "Simple cross-platform interchange to westbound Central line via Bethnal Green. Be at front/middle of train for eastbound Central line."
     },
 
+
+    {
+      "id": "bowroad-eb",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Mile End",
+      "alightAt": "Bow Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards front of train - follow signs"
+    },
+    {
+      "id": "bowroad-wb",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Bromley-by-Bow",
+      "alightAt": "Bow Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards back of train - follow signs"
+    },
+
     
 
 
@@ -5822,6 +5858,106 @@
 
 
 
+
+
+
+
+
+
+
+    {
+      "id": "tl-blfr-nb",
+      "line": "thameslink",
+      "alightAt": "London Blackfriars",
+      "platforms": ["2", "3", "4"],
+      "platformNote": "northbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["circle", "district"]
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "front",
+        "formation": [8,12]
+      },
+      "reason": "Very front of train - follow signs"
+    },
+    {
+      "id": "tl-blfr-sb",
+      "line": "thameslink",
+      "alightAt": "London Blackfriars",
+      "platforms": ["1"],
+      "platformNote": "southbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["circle", "district"]
+      },
+      "position": {
+        "carriage": "rear",
+        "door": 2,
+        "side": "left",
+        "trainImageHint": "rear",
+        "formation": [8,12]
+      },
+      "reason": "Very back of train - follow signs"
+    },
+    {
+      "id": "tl-blfr-sb1",
+      "line": "thameslink",
+      "alightAt": "London Blackfriars",
+      "platforms": ["1"],
+      "platformNote": "southbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [{
+        "label": "For Southbank",
+        "carriage": 1,
+        "door": 2,
+        "side": "left",
+        "trainImageHint": "front",
+        "formation": [8,12]
+    },{
+        "label": "For main exit (City of London and north side of river)",
+        "carriage": "rear",
+        "door": 2,
+        "side": "left",
+        "trainImageHint": "rear",
+        "formation": [8,12]
+      }
+    ]
+    },
+    
+    {
+      "id": "tl-blfr-nb1",
+      "line": "thameslink",
+      "alightAt": "London Blackfriars",
+      "platforms": ["2", "3", "4"],
+      "platformNote": "northbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [{
+        "label": "For main exit (City of London and north side of river)",
+        "carriage": 1,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "front",
+        "formation": [8,12]
+      },
+    {
+        "label": "For Southbank",
+        "carriage": "rear",
+        "door": 2,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [8,12]
+    }]
+    },
 
 
     {

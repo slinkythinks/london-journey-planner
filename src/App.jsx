@@ -17,16 +17,9 @@ import DarwinDepartureBoard from './components/DarwinDepartureBoard'
 import { enrichJourneyGroupsWithLiveRail, enrichJourneysWithLiveRail, isWithinLiveRailSearchHorizon } from './api/liveRail'
 import { isDarwinEligibleLeg } from './utils/railServiceMatcher'
 import RailLiveStatus from './components/RailLiveStatus'
-import {
-  getLiveCallingPoint,
-  RailCallingPointLiveTime,
-  RailDepartureLiveTime,
-} from './components/RailCallingPointLiveTime'
+import { getLiveCallingPoint, RailCallingPointLiveTime, RailDepartureLiveTime } from './components/RailCallingPointLiveTime'
 import { enrichJourneyWithArrivalPlatforms } from './utils/liveRailArrivalPlatforms'
-import {
-  resolveNationalRailPlatformTips,
-  resolveScheduledNationalRailPlatformTips,
-} from './utils/nationalRailPlatformTipResolver'
+import { resolveNationalRailPlatformTips, resolveScheduledNationalRailPlatformTips } from './utils/nationalRailPlatformTipResolver'
 import { getEdgeBusCoordinateProbeTargets } from './utils/shortBusOptimizer'
 import { mergeInterchangeableLineGroups } from './utils/interchangeableLineGroups'
 import { getBusAppearanceFlags, isDefaultBusImageLine } from './utils/busAppearance'
@@ -82,6 +75,9 @@ import lnwrFrontImg from './assets/350_front.png'
 import lnwrMiddleImg from './assets/350_middle.png'
 import lnwrEndImg from './assets/350_back.png'
 import boatImg from './assets/boat.jpg'
+import hexFrontImg from './assets/hex387_front.png'
+import hexMiddleImg from './assets/hex387_middle.png'  
+import hexEndImg from './assets/hex387_end.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -102,6 +98,11 @@ function cleanStationName(name) {
   cleaned = cleaned.replace(
     /^Paddington\s*\(H&C Line\)-Underground$/i,
     'Paddington (H&C Line)'
+  )
+
+  cleaned = cleaned.replace(
+    /^Royal Horticultural\s*,\s*RHS Gardens$/i,
+    'RHS Garden Wisley'
   )
 
   const isBusStation = / Bus Station$/i.test(cleaned)
@@ -143,6 +144,22 @@ function cleanStationName(name) {
   }
 
   return cleaned.trim()
+}
+
+function cleanBusDisplayName(name) {
+  let cleaned = String(name || '').trim()
+
+  cleaned = cleaned.replace(
+    /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
+    'Heathrow Central Bus Station'
+  )
+
+  cleaned = cleaned.replace(
+    /^Royal Horticultural\s*,\s*RHS Gardens$/i,
+    'RHS Garden Wisley'
+  )
+
+  return cleaned
 }
 
 // ─────────────────────────────────────────────
@@ -415,7 +432,14 @@ const NON_TFL_BUS_LOCATION_NAMES = new Set([
   'egham, high street',
   'datchet, the green',
   'windsor, albert road',
-  'poyle road'
+  'poyle road',
+  'woking, woking railway station',
+  'royal horticultural, rhs gardens',
+  'ripley, post office',
+  'guildford (surrey), guildford station',
+  'guildford (surrey), friary bus station',
+  'cobham, waitrose',
+  'ripley, ockham park turn'
 ])
 
 // MANUAL PRICE CHANGE POINT:
@@ -436,16 +460,48 @@ const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
   '703': {
     locations: ['windsor', 'legoland', 'langley', 'slough'],
   },
+  '704': {
+    locations: ['heathrow terminal 5', 'slough', 'maidenhead'],
+  },
   '8': {
     locations: ['heathrow', 'slough', 'windsor', 'staines'],
   },
   '5': {
-    locations: ['heathrow', 'cippenham', 'windsor'],
+    locations: ['heathrow', 'poyle', 'cippenham', 'moor bridge'],
   },
   '10': {
     locations: [ 'slough', 'windsor', 'staines', 'datchet'],
   },
-
+  '714': {
+    locations: [ 'wisley', 'cobham', 'esher'],
+  },
+  '715': {
+    locations: [ 'guildford', 'cobham', 'esher', 'ripley'],
+  },
+  '461': {
+    locations: [ 'kingston', 'weybridge', 'chertsey', 'hampton court'],
+  },
+  '479': {
+    locations: [ 'leatherhead', 'epsom', 'guildford'],
+  },
+  '408': {
+    locations: [ 'leatherhead', 'epsom', 'cobham'],
+  },
+  '514': {
+    locations: [ 'kingston', 'weybridge', 'surbiton'],
+  },
+  '515': {
+    locations: [ 'kingston', 'weybridge', 'surbiton'],
+  },
+  'RA3': {
+    locations: [ 'heathrow', 'watford'],
+  },
+  '724': {
+    locations: [ 'heathrow', 'watford', 'st albans', 'hatfield', 'harlow'],
+  },
+  '725': {
+    locations: [ 'heathrow', 'watford', 'st albans', 'hatfield', 'stevenage'],
+  },
 }
 
 function normaliseNonTfLBusLocation(value) {
@@ -630,40 +686,6 @@ const CONTACTLESS_ONLY_STATIONS = [
   'Kings Langley', 'Apsley', 'Hemel Hempstead', 'Berkhamsted', 'Tring', 'Cheddington', 'Leighton Buzzard', 'Bletchley'
 ]
 
-// ─────────────────────────────────────────────
-// HELPER — Check if a journey involves any
-// contactless-only stations
-// ─────────────────────────────────────────────
-/*
-function journeyRequiresContactless(journey) {
-  if (!journey || !journey.legs) return false
-
-  const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
-  if (nonWalkingLegs.length === 0) return false
-
-  // ── Only check the first and last transit stations ──
-  // These are where the passenger taps in and out
-  // Intermediate stops are irrelevant for fare payment method
-  const firstLeg = nonWalkingLegs[0]
-  const lastLeg = nonWalkingLegs[nonWalkingLegs.length - 1]
-
-  const origin = cleanStationName(
-    firstLeg.departurePoint?.commonName || ''
-  ).toLowerCase()
-
-  const destination = cleanStationName(
-    lastLeg.arrivalPoint?.commonName || ''
-  ).toLowerCase()
-
-  return CONTACTLESS_ONLY_STATIONS.some(station => {
-    const s = station.toLowerCase()
-    // ── Only check if journey endpoint contains the contactless station name ──
-    // NOT the reverse — avoids false positives
-    return origin.includes(s) || destination.includes(s)
-  })
-}
-*/
-
 function journeyRequiresContactless(journey) {
   if (!journey || !journey.legs) return false
 
@@ -705,6 +727,74 @@ function fareRequiresZone1Avoidance(routeDescription) {
   // every avoidance fare is conservatively checked against known Zone 1
   // calling points.
   return /\bavoiding\s+zones?\b/i.test(String(routeDescription || ''))
+}
+
+// ─────────────────────────────────────────────
+// NEW — Detect the "Changing between National Rail and London
+// Underground at X (or Y or Z...)" fare family by wording. Shared by both
+// fare-matching paths below so a single definition covers all four phrasing
+// variants already used elsewhere in the file (findHigherModalChangeFare /
+// findHigherNrLuChangeFare).
+// ─────────────────────────────────────────────
+function isNrLuModalChangeFareDescription(routeDescription) {
+  const desc = String(routeDescription || '').toLowerCase()
+  return (
+    desc.includes('changing between london underground and national rail at') ||
+    desc.includes('changing between national rail and london underground at') ||
+    desc.includes('travelling on london underground and national rail in zone 1 changing at') ||
+    desc.includes('travelling on national rail and london underground in zone 1 changing at')
+  )
+}
+
+// ─────────────────────────────────────────────
+// NEW — A "changing between..." fare row names one or more stations
+// (e.g. "...at Elephant & Castle (or Battersea Park or Vauxhall)"). That
+// wording is only actually true for THIS journey if a real National
+// Rail ↔ Underground interchange happened at one of those named stations —
+// not merely because the station's name appears somewhere in the journey's
+// calling points (a train can call at a station without anyone changing
+// mode there). `hasModalChangeAt` checks real leg departure/arrival points,
+// so this reuses it rather than the crude substring matching that was
+// previously relied on for this fare family.
+// ─────────────────────────────────────────────
+function nrLuChangeFareIsGenuinelyTriggered(routeDescription, normalisedStations, legs) {
+  const desc = String(routeDescription || '').toLowerCase()
+  return (normalisedStations || []).some(station => {
+    if (!station || !desc.includes(station)) return false
+    return hasModalChangeAt(station, legs)
+  })
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Detect a fare row that REQUIRES Zone 1
+// (e.g. "Via Zone 1", "Zone 1 / London Terminals").
+// This is the positive counterpart to fareRequiresZone1Avoidance.
+// These fares are common on contactless-only (outer) stations and can
+// be MORE expensive than the default route — when the journey genuinely
+// passes through Zone 1 (checked via the existing
+// journeyPassesThroughZone1 helper against the journey's stations), this
+// fare must be used instead of the default fare.
+// ─────────────────────────────────────────────
+function fareRequiresZone1Usage(routeDescription) {
+  const desc = String(routeDescription || '')
+  if (!desc) return false
+
+  const lower = desc.toLowerCase()
+
+  // Already handled by their own dedicated modal-change-specific logic —
+  // do not double-handle here based on generic "zone 1" wording alone.
+  const isNrLuChangeFare =
+    lower.includes('changing between london underground and national rail at') ||
+    lower.includes('changing between national rail and london underground at') ||
+    lower.includes('travelling on london underground and national rail in zone 1 changing at') ||
+    lower.includes('travelling on national rail and london underground in zone 1 changing at')
+  if (isNrLuChangeFare) return false
+
+  // "Avoiding Zone X" fares are the negative counterpart — never
+  // treat them as requiring Zone 1.
+  if (fareRequiresZone1Avoidance(desc)) return false
+
+  return /\bzone\s*1\b/i.test(lower) || /\blondon\s+terminals\b/i.test(lower)
 }
 
 function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = [], legs = [], isPeak = false) {
@@ -794,6 +884,8 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
       return null
     }
 
+    const segmentUsesZone1 = journeyPassesThroughZone1(normalisedStations)
+
     const higherLocalFare = findHigherModalChangeFare(fareRows)
     if (higherLocalFare) {
       console.log(
@@ -820,13 +912,31 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
       return higherExtractedFare.cost
     }
 
-    // ── Check cheaper non-default fares ──
-  // Only an individual fare row whose wording says “Avoiding …” is
-  // disqualified by a Zone 1 calling point. Other cheaper fare families
-  // may validly use Zone 1 and must remain eligible.
-  const segmentUsesZone1 = journeyPassesThroughZone1(normalisedStations)
+    // ── Check for a fare that REQUIRES Zone 1 ──
+    // e.g. "Via Zone 1", "Zone 1 / London Terminals". Common on
+    // contactless-only (outer) stations, and can cost MORE than the
+    // default fare. If the journey genuinely passes through Zone 1
+    // (per the existing journeyPassesThroughZone1 station check), the
+    // default fare must not be used — this fare applies instead,
+    // regardless of whether it is higher or lower than default.
+    if (segmentUsesZone1) {
+      const zone1RequiredRow =
+        fareRows.find(row => !row.isDefault && fareRequiresZone1Usage(row.routeDescription)) ||
+        (allExtractedFares || [])
+          .filter(fare => fare.ticketTime === (isPeak ? 'Peak' : 'Off Peak'))
+          .find(fare => fareRequiresZone1Usage(fare.routeDescription))
 
-  const cheaperRows = fareRows.filter(row => {
+      if (zone1RequiredRow) {
+        console.log(
+          'Zone 1 required fare (journey passes through Zone 1):',
+          zone1RequiredRow.routeDescription,
+          formatFare(zone1RequiredRow.cost)
+        )
+        return zone1RequiredRow.cost
+      }
+    }
+
+    const cheaperRows = fareRows.filter(row => {
     if (row.isDefault || !defaultCost || row.cost >= defaultCost) {
       return false
     }
@@ -838,6 +948,22 @@ function getCorrectPAYGFare(faresData, interchangeStations, allExtractedFares = 
     if (invalidAvoidanceFare) {
       console.log(
         'Rejecting avoidance fare because this fare segment passes Zone 1:',
+        row.routeDescription
+      )
+      return false
+    }
+
+    // ── NEW — reject an NR/LU "changing between..." fare row unless a
+    // genuine modal change happened at one of its named stations. Without
+    // this, a station the train merely calls at (with nobody interchanging
+    // there) could falsely satisfy the wording and undercharge the fare.
+    const isUnverifiedNrLuChangeFare =
+      isNrLuModalChangeFareDescription(row.routeDescription) &&
+      !nrLuChangeFareIsGenuinelyTriggered(row.routeDescription, normalisedStations, legs)
+
+    if (isUnverifiedNrLuChangeFare) {
+      console.log(
+        'Rejecting NR/LU change fare — named station is only a calling point, not a genuine interchange:',
         row.routeDescription
       )
       return false
@@ -985,10 +1111,21 @@ function matchFareFromExtracted(allExtractedFares, interchangeStations, departur
       s.includes(stationName) || stationName.includes(s)
     )
 
-  const matchedFares = allExtractedFares.filter(fare => {
+    const matchedFares = allExtractedFares.filter(fare => {
     if (
       fareRequiresZone1Avoidance(fare.routeDescription) &&
       journeyUsesZone1
+    ) {
+      return false
+    }
+
+    // ── NEW — same genuine-interchange guard as getCorrectPAYGFare. Applied
+    // before the validator/waypoint checks below so neither can accept this
+    // fare family based on a station that was merely called at, rather than
+    // actually changed at.
+    if (
+      isNrLuModalChangeFareDescription(fare.routeDescription) &&
+      !nrLuChangeFareIsGenuinelyTriggered(fare.routeDescription, normalisedStations, legs)
     ) {
       return false
     }
@@ -1195,9 +1332,9 @@ function hasModalChangeAt(stationName, legs) {
 
   const nationalRailModes = [
     'national-rail', 'thameslink', 'southeastern', 'west midlands trains',
-    'southern', 'c2c', 'great northern',
-    'south western railway', 'chiltern railways',
-    'great western railway',
+    'southern', 'c2c', 'great northern', 'london north eastern railway', 'lumo', 'avanti west coast',
+    'south western railway', 'chiltern railways', 'east midlands railway', 'crosscountry',
+    'great western railway', 'gatwick express', 'heathrow express', 'greater anglia'
   ]
 
   const tubeModes = [
@@ -1727,7 +1864,7 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       return zone1Fare.cost
     }
 
-    const validatorFare = matchFareFromExtracted(
+     const validatorFare = matchFareFromExtracted(
     allExtractedFares,
     cleanedInterchanges,
     stageDepartureTime,
@@ -1738,6 +1875,37 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     if (validatorFare) {
       console.log('Validator matched fare:', formatFare(validatorFare))
       return validatorFare
+    }
+
+    // ── Check for a fare that REQUIRES Zone 1 ──
+    // Same rule as the through-fare group pricing path: a "Via Zone 1" /
+    // "Zone 1 / London Terminals" fare is common on contactless-only
+    // (outer) stations and can cost MORE than the default fare. If the
+    // journey genuinely passes through Zone 1, the default fare must not
+    // be used — this fare applies instead.
+    const fullStageStations = nonWalkingLegs
+      .flatMap(leg => [
+        leg.departurePoint?.commonName || '',
+        leg.arrivalPoint?.commonName || '',
+        ...(leg.path?.stopPoints || []).map(s => s.name || ''),
+      ])
+      .filter(Boolean)
+      .map(s => cleanStationName(s).toLowerCase())
+
+    if (journeyPassesThroughZone1(fullStageStations)) {
+      const zone1RequiredFare = allExtractedFares.find(f =>
+        f.ticketTime === (stagePeak ? 'Peak' : 'Off Peak') &&
+        fareRequiresZone1Usage(f.routeDescription)
+      )
+
+      if (zone1RequiredFare) {
+        console.log(
+          'Zone 1 required fare (pure through fare, journey passes through Zone 1):',
+          zone1RequiredFare.routeDescription,
+          formatFare(zone1RequiredFare.cost)
+        )
+        return zone1RequiredFare.cost
+      }
     }
 
     const defaultFare =
@@ -2575,7 +2743,12 @@ const LINE_STOCK_IMAGES = {
     front:  lnwrFrontImg,
     middle: lnwrMiddleImg,
     end:    lnwrEndImg,
-  }
+  },
+  'heathrow express': {
+    front:  hexFrontImg,
+    middle: hexMiddleImg,
+    end:    hexEndImg,
+  },
 }
 
 // ─────────────────────────────────────────────
@@ -3033,6 +3206,119 @@ function canonicaliseJourneyLine(leg) {
 }
 
 // ─────────────────────────────────────────────
+// NEW — Background image preloading
+//
+// Warms the browser's image cache for a search's train/bus diagrams
+// ahead of time, so ExpandedJourney can render them instantly instead of
+// triggering a fresh network fetch the moment the user opens a journey.
+// This never touches the DOM and never affects what's actually rendered —
+// it's a pure `new Image()` cache-warm, using the exact same image
+// selection logic already used by JourneyLeg/ExpandedJourney.
+// ─────────────────────────────────────────────
+
+function getBusLegImageUrlForPreload(leg) {
+  if (leg?.mode?.name !== 'bus') return null
+
+  const nonTfLBusLeg = isNonTfLBusLeg(leg)
+  const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
+
+  const busAppearance = !nonTfLBusLeg
+    ? getBusAppearanceFlags(lineId)
+    : {
+        isSuperloop: false,
+        isBakerloop: false,
+        isStreetdeck: false,
+        isGeminiDd: false,
+        isEnviro200Sd: false,
+        isElectric200Mmc: false,
+        isSingleDeck: false,
+        isEnviro400City: false,
+        isEnviro400Mmc: false,
+        isNewRoutemaster: false,
+      }
+
+  return busAppearance.isNewRoutemaster ? newRoutemasterImg
+    : busAppearance.isEnviro400Mmc ? enviro400MmcImg
+    : busAppearance.isEnviro400City ? enviro400CityImg
+    : busAppearance.isSingleDeck ? singleDeckImg
+    : busAppearance.isElectric200Mmc ? electric200MmcImg
+    : busAppearance.isEnviro200Sd ? enviro200SdImg
+    : busAppearance.isGeminiDd ? geminiDdImg
+    : busAppearance.isStreetdeck ? streetdeckImg
+    : busAppearance.isBakerloop ? bakerloopImg
+    : busAppearance.isSuperloop ? superloopImg
+    : busImg
+}
+
+function getRailLegStockImageUrlsForPreload(leg) {
+  const mode = leg?.mode?.name
+  const isRailLike = [
+    'tube', 'national-rail', 'dlr', 'overground', 'elizabeth-line', 'elizabeth',
+  ].includes(mode)
+  if (!isRailLike) return []
+
+  const lineId = canonicaliseJourneyLine(leg)
+  const stock = LINE_STOCK_IMAGES[lineId]
+  if (!stock) return []
+
+  return [stock.front, stock.middle, stock.end].filter(Boolean)
+}
+
+function getJourneyGroupsImageUrlsForPreload(groups) {
+  const urls = new Set()
+
+  ;(groups || []).forEach(group => {
+    const representative = Array.isArray(group) ? group[0] : null
+    if (!representative?.legs) return
+
+    representative.legs.forEach(leg => {
+      if (!leg || leg.mode?.name === 'walking') return
+
+      if (leg.mode?.name === 'bus') {
+        const busUrl = getBusLegImageUrlForPreload(leg)
+        if (busUrl) urls.add(busUrl)
+        return
+      }
+
+      if (leg.mode?.name === 'tram' || String(leg.mode?.name || '').includes('tram')) {
+        urls.add(tramImg)
+        return
+      }
+
+      if (isRiverBusLeg(leg)) {
+        urls.add(boatImg)
+        return
+      }
+
+      getRailLegStockImageUrlsForPreload(leg).forEach(url => urls.add(url))
+    })
+  })
+
+  return [...urls]
+}
+
+function preloadImageUrls(urls) {
+  urls.forEach(url => {
+    if (!url) return
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
+  })
+}
+
+function preloadJourneyImagesInBackground(groups) {
+  try {
+    const urls = getJourneyGroupsImageUrlsForPreload(groups)
+    if (urls.length === 0) return
+
+    preloadImageUrls(urls)
+    console.info(`[ImagePreload] Warmed cache for ${urls.length} journey image asset(s)`)
+  } catch (error) {
+    console.warn('[ImagePreload] Failed to preload journey images:', error)
+  }
+}
+
+// ─────────────────────────────────────────────
 // COMPONENT — Single journey leg (one train/walk)
 //
 // CHANGE (this version — round 16):
@@ -3107,12 +3393,9 @@ function JourneyLeg({
   function getJourneyPointDisplayName(point) {
     const originalName = point?.commonName || point?.name || ''
 
-    const correctedName = originalName.replace(
-      /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
-      'Heathrow Central Bus Station'
-    )
-
-    return isBus ? correctedName : cleanStationName(correctedName)
+    return isBus
+      ? cleanBusDisplayName(originalName)
+      : cleanStationName(originalName)
   }
 
   const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
@@ -3388,29 +3671,29 @@ function JourneyLeg({
             </div>
           </div>
 
-        <div
-  className={`flex min-w-0 items-start gap-2 bg-gray-50 py-1.5 sm:hidden ${
-    isBus && showStops ? 'px-4' : 'px-3'
-  }`}
->
-  {isBus && showStops ? (
-    <div className="flex min-w-0 flex-1 items-stretch">
-      <div className="flex w-3 shrink-0 flex-col items-center self-stretch">
-        <div className="w-[3px] flex-1 bg-gray-300" />
-      </div>
-    </div>
-  ) : (
-    <div className="min-w-0 flex-1 text-sm font-semibold text-gray-800 whitespace-normal break-words">
-      <span>{departureStation}</span>
-      <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
-      <span>{arrivalStation}</span>
-    </div>
-  )}
+          <div
+            className={`flex min-w-0 gap-2 bg-gray-50 py-1.5 sm:hidden ${
+              isBus && showStops ? 'items-stretch px-4' : 'items-start px-3'
+            }`}
+          >
+            {isBus && showStops ? (
+              <div className="flex min-w-0 flex-1 items-stretch self-stretch">
+                <div className="flex w-3 shrink-0 flex-col items-center self-stretch">
+                  <div className="w-[3px] flex-1 bg-gray-300" />
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1 text-sm font-semibold text-gray-800 whitespace-normal break-words">
+                <span>{departureStation}</span>
+                <span className="mx-1 text-gray-400" aria-hidden="true">→</span>
+                <span>{arrivalStation}</span>
+              </div>
+            )}
 
-  <div className="shrink-0">
-    <StopsToggleControl variant="mobile" />
-  </div>
-</div>
+            <div className="shrink-0">
+              <StopsToggleControl variant="mobile" />
+            </div>
+          </div>
 
           {!isDirect && showStops && intermediateStops.length > 0 && (
             <div className="bg-gray-50">
@@ -3425,10 +3708,7 @@ function JourneyLeg({
                     <div className="min-w-0">
                       <p className="text-sm text-gray-500">
                         {isBus
-                          ? stop.name?.replace(
-                              /^Heathrow Central Bus Stn\s*\(Rail-Air\)$/i,
-                              'Heathrow Central Bus Station'
-                            )
+                          ? cleanBusDisplayName(stop.name)
                           : cleanStationName(stop.name)}
                       </p>
                       {isBus && getBusStopLetter(stop) ? <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p> : null}
@@ -3494,8 +3774,10 @@ function JourneyLeg({
                 <p className="text-sm font-semibold text-gray-800">{arrivalStation}</p>
                 {leg.liveRail?.service?.arrival?.platform ? (
                   <p className="text-xs text-gray-400">Arrives platform {leg.liveRail.service.arrival.platform}</p>
-                ) : tip?.scheduleVerified && tip?.arrivalPlatformDisplay ? (
-                  <p className="text-xs text-gray-400">Expected platform {tip.arrivalPlatformDisplay}</p>
+                ) : tip?.arrivalPlatformDisplay ? (
+                  <p className="text-xs text-gray-400">
+                    Expected platform{tip.arrivalPlatformIsSingle ? '' : 's'} {tip.arrivalPlatformDisplay}
+                  </p>
                 ) : null}
                 {arrivalBusStopLetter ? <p className="text-xs text-gray-400">Bus stop {arrivalBusStopLetter}</p> : null}
                 {showDetailedCallingPointLiveTimes ? (
@@ -5766,7 +6048,7 @@ function App() {
   }
 })
 
-          return enrichJourneyGroupsWithArrivalPlatformsInBackground(result.groups)
+                    return enrichJourneyGroupsWithArrivalPlatformsInBackground(result.groups)
         })
         .then(arrivalEnrichedGroups => {
           if (!arrivalEnrichedGroups) return
@@ -5780,9 +6062,21 @@ function App() {
             if (!enrichedJourney) return current
             return { ...current, journey: enrichedJourney }
           })
+
+          // All National Rail / Darwin live-rail and arrival-platform
+          // checks have now fully settled. Warm the image cache for this
+          // search's train/bus diagrams now, so ExpandedJourney renders
+          // them instantly instead of triggering a fresh network fetch
+          // the moment the user opens a journey.
+          preloadJourneyImagesInBackground(arrivalEnrichedGroups)
         })
         .catch(error => {
           console.warn('Live rail or arrival-platform enrichment failed:', error)
+
+          // Enrichment failed — still warm the image cache using the
+          // pre-enrichment groups. Image selection never actually depends
+          // on live rail data, so this remains a safe, useful fallback.
+          preloadJourneyImagesInBackground(groupedWithInterchangeableLines)
         })
 
       // ── Collapse map when results arrive ──

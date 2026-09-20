@@ -139,21 +139,28 @@ function prioritisePreferredJourneyAddress(results, query) {
     queryText.length >= 4 &&
     'imperial college london'.includes(queryText)
 
+    // If NOT Imperial, try the specifically requested Wisley address first.
+  if (!shouldBoostImperial && isRhsGardenWisleyQuery(query)) {
+    const preferredIndex = results.findIndex(
+      isPreferredRhsGardenWisleyAddress
+    )
+
+    if (preferredIndex > 0) {
+      const reordered = [...results]
+      const [preferred] = reordered.splice(preferredIndex, 1)
+      reordered.unshift(preferred)
+      return reordered
+    }
+  }
+
   // If NOT Imperial, try Gatwick
   if (!shouldBoostImperial) {
     const shouldBoostGatwick = isGatwickAirportQuery(query)
     if (!shouldBoostGatwick) return results
 
-    const preferredIndex = results.findIndex(result => {
-      if (!result?.isAddress) return false
-      const name = normaliseSearchText(result.name)
-      return (
-        name === 'gatwick airport' ||
-        name === 'london gatwick airport' ||
-        name.startsWith('gatwick airport ') ||
-        name.startsWith('london gatwick airport ')
-      )
-    })
+    const preferredIndex = results.findIndex(
+  isPreferredGatwickAirportAddress
+)
 
     if (preferredIndex <= 0) return results
     const reordered = [...results]
@@ -211,15 +218,52 @@ function isGatwickAirportQuery(query) {
   )
 }
 
+function isRhsGardenWisleyQuery(query) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText || queryText.length < 3) return false
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  // Only activate this boost when the user has typed Wisley, or a prefix
+  // of Wisley such as `wis`. Do not boost every result beginning with RHS.
+  return queryWords.some(word =>
+    word.length >= 3 && 'wisley'.startsWith(word)
+  )
+}
+
 function isPreferredGatwickAirportAddress(station) {
-  if (!station?.isAddress) return false
-  const name = normaliseSearchText(station.name)
+  const name = normaliseSearchText(station?.name)
+
   return (
     name === 'gatwick airport' ||
     name === 'london gatwick airport' ||
     name.startsWith('gatwick airport ') ||
     name.startsWith('london gatwick airport ')
   )
+}
+
+function isPreferredRhsGardenWisleyAddress(station) {
+  if (!station?.isAddress) return false
+
+  const name = normaliseSearchText(station.name)
+  const hasWisley = name.includes('wisley')
+  const hasGarden = name.includes('garden')
+  const hasRhsIdentity =
+    name.includes('rhs') ||
+    name.includes('royal horticultural')
+
+  return hasWisley && hasGarden && hasRhsIdentity
+}
+
+function getRhsGardenWisleyFallbackAddress() {
+  return {
+    // Coordinates are used as the journey-search endpoint ID.
+    // The address result remains selectable like any other address.
+    id: '51.3153,-0.4747',
+    name: 'RHS Garden Wisley, Wisley, GU23 6QB',
+    isAddress: true,
+    modes: [],
+  }
 }
 
 function getJourneyStationId(station) {
@@ -269,49 +313,106 @@ async function getLocationCoords(station) {
 }
 
 function prepareJourneySearchResults(results, query) {
-  const prioritised = prioritisePreferredJourneyAddress(results, query)
+  const sourceResults = Array.isArray(results) ? results : []
+  const shouldBoostWisley = isRhsGardenWisleyQuery(query)
+
+  const wisleyFallback = getRhsGardenWisleyFallbackAddress()
+  const fallbackName = normaliseSearchText(wisleyFallback.name)
+
+  // Add the exact fallback unless the API already returned that exact
+  // address. Do not use the broad preferred-address test here.
+  const exactWisleyAddressAlreadyExists = sourceResults.some(station =>
+    station?.isAddress &&
+    normaliseSearchText(station.name) === fallbackName
+  )
+
+  const candidates = shouldBoostWisley && !exactWisleyAddressAlreadyExists
+    ? [...sourceResults, wisleyFallback]
+    : sourceResults
+
+  const prioritised = prioritisePreferredJourneyAddress(
+    candidates,
+    query
+  )
+
+  const shouldBoostImperial = isImperialCollegeQuery(query)
+  const shouldBoostGatwick = isGatwickAirportQuery(query)
+
+  // Filter before deduplicating so the fallback is judged using the same
+  // query-matching rules as every other result.
+  const filtered = prioritised.filter(station =>
+    matchesSearchQuery(
+      station.isAddress
+        ? station.name
+        : cleanStationName(station.name),
+      query
+    )
+  )
 
   const seen = new Set()
-  const deduplicated = prioritised.filter(station => {
+  const deduplicated = filtered.filter(station => {
     const key = station.isAddress
       ? normaliseSearchText(station.name)
       : normaliseSearchText(cleanStationName(station.name))
 
-    if (seen.has(key)) return false
+    if (!key || seen.has(key)) return false
+
     seen.add(key)
     return true
   })
 
-  const shouldBoostImperial = isImperialCollegeQuery(query)
-  const shouldBoostGatwick = isGatwickAirportQuery(query)
-  
+  // Final guarantee: for every Wisley-prefix query, ensure that a valid
+  // RHS Garden Wisley address remains in the displayed results.
+  const hasWisleyAddress = deduplicated.some(
+    isPreferredRhsGardenWisleyAddress
+  )
 
-  return deduplicated
-    .filter(station =>
-      matchesSearchQuery(
-        station.isAddress ? station.name : cleanStationName(station.name),
-        query
-      )
+  const guaranteedResults =
+    shouldBoostWisley && !hasWisleyAddress
+      ? [wisleyFallback, ...deduplicated]
+      : deduplicated
+
+  return guaranteedResults.sort((a, b) => {
+    const aScore = getStationSearchScore(
+      a.isAddress ? a.name : cleanStationName(a.name),
+      query
     )
-    .sort((a, b) => {
-      const aScore = getStationSearchScore(
-        a.isAddress ? a.name : cleanStationName(a.name),
-        query
-      )
-      const bScore = getStationSearchScore(
-        b.isAddress ? b.name : cleanStationName(b.name),
-        query
-      )
 
-      const aBoost =
-      (shouldBoostImperial && isPreferredImperialCollegeAddress(a) ? 100 : 0) +
-      (shouldBoostGatwick && isPreferredGatwickAirportAddress(a) ? 100 : 0)
-      const bBoost =
-      (shouldBoostImperial && isPreferredImperialCollegeAddress(b) ? 100 : 0) +
-      (shouldBoostGatwick && isPreferredGatwickAirportAddress(b) ? 100 : 0)
+    const bScore = getStationSearchScore(
+      b.isAddress ? b.name : cleanStationName(b.name),
+      query
+    )
 
-      return (bScore + bBoost) - (aScore + aBoost)
-    })
+    const aBoost =
+      (shouldBoostImperial &&
+        isPreferredImperialCollegeAddress(a)
+        ? 100
+        : 0) +
+      (shouldBoostGatwick &&
+        isPreferredGatwickAirportAddress(a)
+        ? 100
+        : 0) +
+      (shouldBoostWisley &&
+        isPreferredRhsGardenWisleyAddress(a)
+        ? 100
+        : 0)
+
+    const bBoost =
+      (shouldBoostImperial &&
+        isPreferredImperialCollegeAddress(b)
+        ? 100
+        : 0) +
+      (shouldBoostGatwick &&
+        isPreferredGatwickAirportAddress(b)
+        ? 100
+        : 0) +
+      (shouldBoostWisley &&
+        isPreferredRhsGardenWisleyAddress(b)
+        ? 100
+        : 0)
+
+    return (bScore + bBoost) - (aScore + aBoost)
+  })
 }
 
 function JourneySearch({ onSearch, isExpanded = false, onMapStateChange }) {

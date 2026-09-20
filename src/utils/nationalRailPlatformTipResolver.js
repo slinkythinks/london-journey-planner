@@ -43,6 +43,31 @@ function getLivePreviousStop(leg) {
   return index > 0 ? points[index - 1]?.name || null : null
 }
 
+// ─────────────────────────────────────────────
+// NEW — All live calling-point names strictly BEFORE the leg's alighting
+// station, taken from the live Darwin service itself (not the planned
+// route). Used to check a tip's `requiredStations` condition against what
+// this specific live service actually did — proving the route pattern
+// even when the arrival platform itself has not been confirmed yet.
+// Fails safe (returns []) if the alighting point can't be located in the
+// live calling points, so it never wrongly satisfies a requiredStations
+// check.
+// ─────────────────────────────────────────────
+function getLiveCallingPointNamesBeforeAlight(leg) {
+  const service = leg?.liveRail?.service
+  const targetName = normalise(leg?.arrivalPoint?.commonName)
+  const targetCrs = String(leg?.arrivalPoint?.crs || '').toUpperCase()
+  const points = Array.isArray(service?.callingPoints) ? service.callingPoints : []
+  const index = points.findIndex(point =>
+    (targetCrs && String(point?.crs || '').toUpperCase() === targetCrs) ||
+    normalise(point?.name) === targetName
+  )
+
+  if (index <= 0) return []
+
+  return points.slice(0, index).map(point => normalise(point?.name)).filter(Boolean)
+}
+
 /*
  * `connectingLine` in platformTips.json is an onward route condition, not
  * merely a transport-mode condition. For example, a Tube leg has
@@ -86,6 +111,37 @@ function getArrivalPlatformConditions(tip) {
       .map(normalisePlatform)
       .filter(Boolean)
   )]
+}
+
+// ─────────────────────────────────────────────
+// NEW — Efficiently format a list of possible platforms for display.
+// Used only for the grey informational "Expected platform(s)" text line —
+// never for matching logic, which continues to use the raw list from
+// `getArrivalPlatformConditions`.
+//   1 platform   → "2"
+//   2 platforms  → "10/11"
+//   3+ consecutive numeric → "2-5"
+//   3+ non-consecutive or non-numeric → "2/4/7"
+// ─────────────────────────────────────────────
+function isNumericPlatformValue(value) {
+  return /^\d+$/.test(value)
+}
+
+function formatPlatformsDisplay(platforms) {
+  const unique = [...new Set(asArray(platforms).map(normalisePlatform).filter(Boolean))]
+  if (unique.length === 0) return null
+  if (unique.length === 1) return unique[0]
+  if (unique.length === 2) return unique.join('/')
+
+  const allNumeric = unique.every(isNumericPlatformValue)
+  if (allNumeric) {
+    const nums = unique.map(Number).sort((a, b) => a - b)
+    const isConsecutive = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1)
+    if (isConsecutive) return `${nums[0]}-${nums[nums.length - 1]}`
+    return nums.join('/')
+  }
+
+  return unique.join('/')
 }
 
 function isNationalRailTip(tip) {
@@ -302,6 +358,7 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
   const coachCount = getCoachCount(service)
   const formationKnown = coachCount != null
   const arrivalPlatform = normalisePlatform(service?.arrival?.platform) || null
+  const livePriorCallingPoints = getLiveCallingPointNamesBeforeAlight(leg)
 
   // Only a directly adjacent next leg can be a same-platform interchange.
   // It must itself be a Darwin-confirmed service: a platform value without
@@ -362,9 +419,33 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
 
     const platformConditions = getArrivalPlatformConditions(tip)
 
+    // ── NEW — infer the platform from `requiredStations` ──
+    // When the live arrival platform is not yet known, a tip can still be
+    // shown if its `requiredStations` condition is satisfied by this
+    // service's ACTUAL live calling points (proving the specific route
+    // pattern) AND the live formation is known (collapsing the tip's
+    // position list to a single, unambiguous entry). This is only ever a
+    // bypass of the "unknown platform" gate — every other condition below
+    // (line, previousStop, connection, terminatesAtAlight, samePlatform,
+    // unsafeFormation) still applies as normal.
+    let inferredFromRequiredStations = false
+
+    if (!arrivalPlatform) {
+      const canInferFromRequiredStations =
+        formationKnown &&
+        Array.isArray(tip?.requiredStations) &&
+        tip.requiredStations.length > 0 &&
+        includesAnyNormalised(tip.requiredStations, livePriorCallingPoints)
+
+      if (canInferFromRequiredStations) {
+        inferredFromRequiredStations = true
+      } else if (tip?.allowWithoutArrivalPlatform !== true) {
+        return []
+      }
+    }
+
     // Authored National Rail position tips are platform-dependent unless the
     // author has explicitly verified a platform-independent exception.
-    if (!arrivalPlatform && tip?.allowWithoutArrivalPlatform !== true) return []
     if (arrivalPlatform && platformConditions.length > 0 && !platformConditions.includes(arrivalPlatform)) return []
 
     if (tip?.service?.terminatesAtAlight != null &&
@@ -377,14 +458,27 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
         tip?.serviceFlags?.allowReverseFormation !== true &&
         tip?.serviceFlags?.allowSplitService !== true) return []
 
-    const materialised = materialiseTipWithLiveFormation(tip, coachCount)
-    return materialised ? [materialised] : []
+        const materialised = materialiseTipWithLiveFormation(tip, coachCount)
+    if (!materialised) return []
+
+    if (inferredFromRequiredStations) {
+      const arrivalPlatformDisplay = formatPlatformsDisplay(platformConditions)
+      return [{
+        ...materialised,
+        platformInferredFromRequiredStations: true,
+        arrivalPlatformDisplay: arrivalPlatformDisplay || undefined,
+        arrivalPlatformIsSingle: platformConditions.length === 1,
+      }]
+    }
+
+    return [materialised]
   })
 
   const scored = matches.map(tip => {
     let score = 0
     if (tip.previousStop) score += 20
     if (getArrivalPlatformConditions(tip).length && arrivalPlatform) score += 25
+    if (tip.platformInferredFromRequiredStations) score += 25
     if (tip.connection?.samePlatform != null && samePlatform != null) score += 25
     if (tip.service?.terminatesAtAlight != null) score += 15
     if (getRequiredCoachCounts(tip).length && formationKnown) score += 15
@@ -505,16 +599,13 @@ export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = 
     if (!materialised) return []
 
     const arrivalPlatformConditions = getArrivalPlatformConditions(tip)
-    const arrivalPlatformDisplay = arrivalPlatformConditions.length === 1
-      ? arrivalPlatformConditions[0]
-      : arrivalPlatformConditions.length > 1
-      ? arrivalPlatformConditions.join('/')
-      : null
+    const arrivalPlatformDisplay = formatPlatformsDisplay(arrivalPlatformConditions)
 
     return [{
       ...materialised,
       scheduleVerified: true,
-      arrivalPlatformDisplay,
+      arrivalPlatformDisplay: arrivalPlatformDisplay || undefined,
+      arrivalPlatformIsSingle: arrivalPlatformConditions.length === 1,
       reason: materialised.reason || undefined,
     }]
   })

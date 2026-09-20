@@ -199,6 +199,9 @@ import thameslinkEndImg from '../assets/700_end.png'
 import lnwrFrontImg from '../assets/350_front.png'
 import lnwrMiddleImg from '../assets/350_middle.png'
 import lnwrEndImg from '../assets/350_back.png'
+import hexFrontImg from '../assets/hex387_front.png'
+import hexMiddleImg from '../assets/hex387_middle.png'  
+import hexEndImg from '../assets/hex387_end.png'
 
 const LINE_STOCK_IMAGES = {
   northern: { front: frontImg, middle: middleImg, end: endImg },
@@ -223,6 +226,7 @@ const LINE_STOCK_IMAGES = {
   southern: { front: southernElectroFront, middle: southernElectroMiddle, end: southernElectroEnd },
   thameslink: { front: thameslinkFrontImg, middle: thameslinkMiddleImg, end: thameslinkEndImg },
   'west midlands trains': { front: lnwrFrontImg, middle: lnwrMiddleImg, end: lnwrEndImg },
+  'heathrow express': { front: hexFrontImg, middle: hexMiddleImg, end: hexEndImg },
 }
 
 const LIGHT_COLOUR_LINES = new Set([
