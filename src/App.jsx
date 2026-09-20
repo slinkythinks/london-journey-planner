@@ -174,6 +174,7 @@ function cleanTowardsText(value) {
   return String(value)
     .replace(/\bPower Station\b/gi, '__POWER_STATION__')
     .replace(/\bBus Station\b/gi, '__BUS_STATION__')
+    .replace(/\(Olympia\)/gi, '__OLYMPIA__')
     .replace(/\s*\([^)]*\)/g, '')
     .replace(/\bStation\b/gi, '')
     .replace(/\bUnderground\b/gi, '')
@@ -181,6 +182,7 @@ function cleanTowardsText(value) {
     .replace(/\bDLR\b/gi, '')
     .replace(/__BUS_STATION__/g, 'Bus Station')
     .replace(/__POWER_STATION__/g, 'Power Station')
+    .replace(/__OLYMPIA__/g, '(Olympia)')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -439,7 +441,10 @@ const NON_TFL_BUS_LOCATION_NAMES = new Set([
   'guildford (surrey), guildford station',
   'guildford (surrey), friary bus station',
   'cobham, waitrose',
-  'ripley, ockham park turn'
+  'ripley, ockham park turn',
+  'bedmond, high street',
+  'hatfield, town centre',
+  'leavesden, ashfields'
 ])
 
 // MANUAL PRICE CHANGE POINT:
@@ -450,6 +455,9 @@ const VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026 = 300
 const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
   '7': {
     locations: ['heathrow', 'langley', 'slough'],
+  },
+  '302': {
+    locations: ['hatfield', 'st albans', 'welwyn'],
   },
   '702': {
     locations: ['windsor', 'legoland', 'langley', 'slough'],
@@ -501,6 +509,18 @@ const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
   },
   '725': {
     locations: [ 'heathrow', 'watford', 'st albans', 'hatfield', 'stevenage'],
+  },
+  '420': {
+    locations: [ 'sutton', 'banstead', 'tadworth', 'reigate', 'redhill', 'gatwick', 'crawley'],
+  },
+  '460': {
+    locations: [ 'epsom', 'banstead', 'tadworth', 'reigate', 'redhill', 'gatwick', 'crawley'],
+  },
+  '400': {
+    locations: [ 'epsom', 'banstead', 'tadworth', 'reigate', 'redhill', 'gatwick', 'crawley'],
+  },
+  '480': {
+    locations: [ 'epsom', 'banstead', 'tadworth', 'reigate', 'redhill', 'gatwick', 'crawley'],
   },
 }
 
@@ -5301,6 +5321,7 @@ function formatSuppressedJourneySummary(summary) {
     .filter(Boolean)
     .join(' — ')
 }
+
 
 /// MAIN APP
 function App() {

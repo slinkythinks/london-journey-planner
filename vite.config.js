@@ -10,8 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: [
-        'favicon.svg',
-        'icons.svg',
+        'favicon.svg'
       ],
       manifest: {
         name: 'London Journey Planner',

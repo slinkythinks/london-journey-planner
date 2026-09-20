@@ -1922,7 +1922,7 @@
       "id": "shep-eb",
       "line": "central",
       "previousStop": "White City",
-      "alightAt": "Shepherd's Bush (Central)",
+      "alightAt": "Shepherd's Bush",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -1939,7 +1939,7 @@
       "id": "shep-wb",
       "line": "central",
       "previousStop": "Holland Park",
-      "alightAt": "Shepherd's Bush (Central)",
+      "alightAt": "Shepherd's Bush",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4049,6 +4049,165 @@
 
 
 
+
+    {
+      "id": "shep-mim-nb",
+      "line": "mildmay",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Shepherds Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left",
+        "trainImageHint": "rear"
+      },
+      "reason": "Very back of train"
+    },
+    {
+      "id": "shep-mim-nb1",
+      "line": "mildmay",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left",
+        "trainImageHint": "rear"
+      },
+      "reason": "Very back of train"
+    },
+    {
+      "id": "shep-mim-sb",
+      "line": "mildmay",
+      "previousStop": "Willesden Junction",
+      "alightAt": "Shepherds Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+    {
+      "id": "shep-mim-sb1",
+      "line": "mildmay",
+      "previousStop": "Willesden Junction",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+
+
+
+
+    {
+      "id": "shep-sn-nb",
+      "line": "mildmay",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Shepherds Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left",
+        "trainImageHint": "rear"
+      },
+      "reason": "Very back of train"
+    },
+    {
+      "id": "shep-sn-nb1",
+      "line": "mildmay",
+      "previousStop": "Kensington (Olympia)",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left",
+        "trainImageHint": "rear"
+      },
+      "reason": "Very back of train"
+    },
+    {
+      "id": "shep-sn-sb",
+      "line": "mildmay",
+      "previousStop": "Willesden Junction",
+      "alightAt": "Shepherds Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+    {
+      "id": "shep-sn-sb1",
+      "line": "mildmay",
+      "previousStop": "Willesden Junction",
+      "alightAt": "Shepherd's Bush",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 2,
+        "totalCarriages": 5,
+        "side": "left"
+      },
+      "reason": "Very front of train"
+    },
+
+
+
+
+
+
+
+
+
+
+
+
+    
+
     {
       "id": "clj-arr1-sb",
       "line": "mildmay",
@@ -5884,6 +6043,34 @@
       },
       "reason": "Very front of train - follow signs"
     },
+        {
+      "id": "tl-blfr-nb1",
+      "line": "thameslink",
+      "alightAt": "London Blackfriars",
+      "platforms": ["2", "3", "4"],
+      "platformNote": "northbound Thameslink trains",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [{
+        "label": "For main exit (City of London and north side of river)",
+        "carriage": 1,
+        "door": 1,
+        "side": "left",
+        "trainImageHint": "front",
+        "formation": [8,12]
+      },
+    {
+        "label": "For Southbank",
+        "carriage": "rear",
+        "door": 2,
+        "side": "left",
+        "trainImageHint": "middle",
+        "formation": [8,12]
+    }]
+    },
+
     {
       "id": "tl-blfr-sb",
       "line": "thameslink",
@@ -5930,35 +6117,6 @@
       }
     ]
     },
-    
-    {
-      "id": "tl-blfr-nb1",
-      "line": "thameslink",
-      "alightAt": "London Blackfriars",
-      "platforms": ["2", "3", "4"],
-      "platformNote": "northbound Thameslink trains",
-      "connection": {
-        "type": "exit",
-        "connectingLine": null
-      },
-      "position": [{
-        "label": "For main exit (City of London and north side of river)",
-        "carriage": 1,
-        "door": 1,
-        "side": "left",
-        "trainImageHint": "front",
-        "formation": [8,12]
-      },
-    {
-        "label": "For Southbank",
-        "carriage": "rear",
-        "door": 2,
-        "side": "left",
-        "trainImageHint": "middle",
-        "formation": [8,12]
-    }]
-    },
-
 
     {
       "id": "southern-boxhill-sb",
@@ -7055,7 +7213,6 @@
     "line": "southern",
     "alightAt": "Waddon",
     "platforms": ["1"],
-    
     "trainImageHint": "middle",
     "requiredStations": ["West Croydon"],
     "connection": {
@@ -7073,6 +7230,28 @@
     },
     "reason": "For exit."
     },
+
+    {
+    "id": "wcy-sn-p3",
+    "line": "southern",
+    "alightAt": "West Croydon",
+    "platforms": ["3"],
+    "trainImageHint": "rear",
+    "requiredStations": ["Waddon"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": "rear",
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "rear"
+    },
+    "reason": "For exit. Cross-platform interchange to Windrush Overground trains."
+    },
+    
 
     {
       "id": "thameslink-wim-tolondon",

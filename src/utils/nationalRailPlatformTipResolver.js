@@ -474,7 +474,19 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
     return [materialised]
   })
 
-  const scored = matches.map(tip => {
+    // A null `connectingLine` is the generic fallback. If an authored tip
+  // explicitly matches the actual onward connection, do not also return
+  // generic/null tips: they are intended only for every other connection,
+  // exit, bus, walking transfer, or unmatched onward line.
+  const connectionSpecificMatches = matches.filter(
+    tip => tip?.connection?.connectingLine != null
+  )
+
+  const preferredMatches = connectionSpecificMatches.length > 0
+    ? connectionSpecificMatches
+    : matches
+
+  const scored = preferredMatches.map(tip => {
     let score = 0
     if (tip.previousStop) score += 20
     if (getArrivalPlatformConditions(tip).length && arrivalPlatform) score += 25
