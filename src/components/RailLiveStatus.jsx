@@ -110,10 +110,24 @@ export function RailLiveMatchTick() {
   return null
 }
 
-export default function RailLiveStatus({ liveRail, reserveSpace = false }) {
+export default function RailLiveStatus({
+  liveRail,
+  reserveSpace = false,
+  liveRailSearchExpected = true,
+  hideWhenSearchNotExpectedOnMobile = false,
+}) {
   const status = String(liveRail?.status || '').trim().toLowerCase()
   const isLoading = !liveRail || status === 'loading'
   const isMatched = status === 'matched'
+  const shouldHideBecauseSearchWasNotExpectedOnMobile =
+    hideWhenSearchNotExpectedOnMobile &&
+    !liveRailSearchExpected &&
+    !isMatched &&
+    typeof window !== 'undefined' &&
+    window.innerWidth < 640
+  if (shouldHideBecauseSearchWasNotExpectedOnMobile) {
+    return null
+  }
 
   if (!isMatched) {
     if (!reserveSpace) return null

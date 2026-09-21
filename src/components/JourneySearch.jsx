@@ -139,6 +139,20 @@ function prioritisePreferredJourneyAddress(results, query) {
     queryText.length >= 4 &&
     'imperial college london'.includes(queryText)
 
+      // If NOT Imperial, put the National Rail Stansted result first from `stan`.
+  if (!shouldBoostImperial && isStanstedAirportQuery(query)) {
+    const preferredIndex = results.findIndex(
+      isPreferredStanstedAirportRail
+    )
+
+    if (preferredIndex > 0) {
+      const reordered = [...results]
+      const [preferred] = reordered.splice(preferredIndex, 1)
+      reordered.unshift(preferred)
+      return reordered
+    }
+  }
+
     // If NOT Imperial, try the specifically requested Wisley address first.
   if (!shouldBoostImperial && isRhsGardenWisleyQuery(query)) {
     const preferredIndex = results.findIndex(
@@ -156,6 +170,7 @@ function prioritisePreferredJourneyAddress(results, query) {
   // If NOT Imperial, try Gatwick
   if (!shouldBoostImperial) {
     const shouldBoostGatwick = isGatwickAirportQuery(query)
+    
     if (!shouldBoostGatwick) return results
 
     const preferredIndex = results.findIndex(
@@ -218,6 +233,65 @@ function isGatwickAirportQuery(query) {
   )
 }
 
+function isStanstedAirportQuery(query) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText || queryText.length < 4) return false
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+
+  // Activate for every meaningful Stansted prefix:
+  // stans, stanst, stanste, stansted, stansted airport, etc.
+  // `station` and unrelated `stan…` words do not match because they are
+  // not prefixes of the exact target word `stansted`.
+  return queryWords.some(word =>
+    word.length >= 4 &&
+    word.length <= 'stansted'.length &&
+    'stansted'.startsWith(word)
+  )
+}
+
+function isLutonAirportQuery(query) {
+  const queryText = normaliseSearchText(query)
+  if (!queryText) return false
+
+  const queryWords = queryText.split(/\s+/).filter(Boolean)
+  const targetWords = ['london', 'luton', 'airport']
+
+  // Allow either a Luton-led search (`luto`, `luton a`) or a London-led
+  // search (`londo`, `london l`, `london lu`, `london luton airport`).
+  // Every typed word must still be a prefix of one of the intended airport
+  // words, so unrelated London searches do not inject this result.
+  const startsWithLutonOrLondon =
+    queryText.startsWith('luto') ||
+    queryText.startsWith('londo')
+
+  return (
+    startsWithLutonOrLondon &&
+    queryWords.every(queryWord =>
+      targetWords.some(targetWord => targetWord.startsWith(queryWord))
+    )
+  )
+}
+
+function getLutonAirportFallbackAddress() {
+  return {
+    // Coordinate endpoint accepted by the existing journey planner.
+    // If needed, replace only this value with your verified map-point
+    // coordinate for the airport terminal.
+    id: '51.878399,-0.3757925',
+    name: 'London Luton Airport',
+    isAddress: true,
+    modes: [],
+  }
+}
+
+function isPreferredLutonAirportAddress(station) {
+  if (!station?.isAddress) return false
+
+  const name = normaliseSearchText(station.name)
+  return name === 'london luton airport' || name === 'luton airport'
+}
+
 function isRhsGardenWisleyQuery(query) {
   const queryText = normaliseSearchText(query)
   if (!queryText || queryText.length < 3) return false
@@ -240,6 +314,23 @@ function isPreferredGatwickAirportAddress(station) {
     name.startsWith('gatwick airport ') ||
     name.startsWith('london gatwick airport ')
   )
+}
+
+function isPreferredStanstedAirportRail(station) {
+  if (!station) return false
+
+  const name = normaliseSearchText(station.name)
+  const modes = Array.isArray(station.modes)
+    ? station.modes.map(mode => String(mode).toLowerCase())
+    : []
+
+  const hasStanstedName =
+    name === 'london stansted airport' ||
+    name === 'stansted airport' ||
+    name.startsWith('london stansted airport ') ||
+    name.startsWith('stansted airport ')
+
+  return hasStanstedName && modes.includes('national-rail')
 }
 
 function isPreferredRhsGardenWisleyAddress(station) {
@@ -315,8 +406,10 @@ async function getLocationCoords(station) {
 function prepareJourneySearchResults(results, query) {
   const sourceResults = Array.isArray(results) ? results : []
   const shouldBoostWisley = isRhsGardenWisleyQuery(query)
+  const shouldAddLutonFallback = isLutonAirportQuery(query)
 
   const wisleyFallback = getRhsGardenWisleyFallbackAddress()
+  const lutonFallback = getLutonAirportFallbackAddress()
   const fallbackName = normaliseSearchText(wisleyFallback.name)
 
   // Add the exact fallback unless the API already returned that exact
@@ -326,9 +419,19 @@ function prepareJourneySearchResults(results, query) {
     normaliseSearchText(station.name) === fallbackName
   )
 
-  const candidates = shouldBoostWisley && !exactWisleyAddressAlreadyExists
-    ? [...sourceResults, wisleyFallback]
-    : sourceResults
+  const lutonAirportAlreadyExists = sourceResults.some(station =>
+  isPreferredLutonAirportAddress(station)
+)
+
+let candidates = sourceResults
+
+if (shouldBoostWisley && !exactWisleyAddressAlreadyExists) {
+  candidates = [...candidates, wisleyFallback]
+}
+
+if (shouldAddLutonFallback && !lutonAirportAlreadyExists) {
+  candidates = [...candidates, lutonFallback]
+}
 
   const prioritised = prioritisePreferredJourneyAddress(
     candidates,
@@ -337,7 +440,8 @@ function prepareJourneySearchResults(results, query) {
 
   const shouldBoostImperial = isImperialCollegeQuery(query)
   const shouldBoostGatwick = isGatwickAirportQuery(query)
-
+    const shouldBoostStansted = isStanstedAirportQuery(query)
+const shouldBoostLuton = isLutonAirportQuery(query)
   // Filter before deduplicating so the fallback is judged using the same
   // query-matching rules as every other result.
   const filtered = prioritised.filter(station =>
@@ -364,13 +468,21 @@ function prepareJourneySearchResults(results, query) {
   // Final guarantee: for every Wisley-prefix query, ensure that a valid
   // RHS Garden Wisley address remains in the displayed results.
   const hasWisleyAddress = deduplicated.some(
-    isPreferredRhsGardenWisleyAddress
-  )
+  isPreferredRhsGardenWisleyAddress
+)
+const hasLutonAirport = deduplicated.some(
+  isPreferredLutonAirportAddress
+)
 
-  const guaranteedResults =
-    shouldBoostWisley && !hasWisleyAddress
-      ? [wisleyFallback, ...deduplicated]
-      : deduplicated
+let guaranteedResults = deduplicated
+
+if (shouldBoostWisley && !hasWisleyAddress) {
+  guaranteedResults = [wisleyFallback, ...guaranteedResults]
+}
+
+if (shouldAddLutonFallback && !hasLutonAirport) {
+  guaranteedResults = [lutonFallback, ...guaranteedResults]
+}
 
   return guaranteedResults.sort((a, b) => {
     const aScore = getStationSearchScore(
@@ -383,33 +495,49 @@ function prepareJourneySearchResults(results, query) {
       query
     )
 
-    const aBoost =
-      (shouldBoostImperial &&
-        isPreferredImperialCollegeAddress(a)
-        ? 100
-        : 0) +
-      (shouldBoostGatwick &&
-        isPreferredGatwickAirportAddress(a)
-        ? 100
-        : 0) +
-      (shouldBoostWisley &&
-        isPreferredRhsGardenWisleyAddress(a)
-        ? 100
-        : 0)
+     const aBoost =
+  (shouldBoostImperial &&
+    isPreferredImperialCollegeAddress(a)
+    ? 100
+    : 0) +
+  (shouldBoostGatwick &&
+    isPreferredGatwickAirportAddress(a)
+    ? 100
+    : 0) +
+  (shouldBoostWisley &&
+    isPreferredRhsGardenWisleyAddress(a)
+    ? 100
+    : 0) +
+  (shouldBoostStansted &&
+    isPreferredStanstedAirportRail(a)
+    ? 1000
+    : 0) +
+  (shouldBoostLuton &&
+    isPreferredLutonAirportAddress(a)
+    ? 1000
+    : 0)
 
-    const bBoost =
-      (shouldBoostImperial &&
-        isPreferredImperialCollegeAddress(b)
-        ? 100
-        : 0) +
-      (shouldBoostGatwick &&
-        isPreferredGatwickAirportAddress(b)
-        ? 100
-        : 0) +
-      (shouldBoostWisley &&
-        isPreferredRhsGardenWisleyAddress(b)
-        ? 100
-        : 0)
+const bBoost =
+  (shouldBoostImperial &&
+    isPreferredImperialCollegeAddress(b)
+    ? 100
+    : 0) +
+  (shouldBoostGatwick &&
+    isPreferredGatwickAirportAddress(b)
+    ? 100
+    : 0) +
+  (shouldBoostWisley &&
+    isPreferredRhsGardenWisleyAddress(b)
+    ? 100
+    : 0) +
+  (shouldBoostStansted &&
+    isPreferredStanstedAirportRail(b)
+    ? 1000
+    : 0) +
+  (shouldBoostLuton &&
+    isPreferredLutonAirportAddress(b)
+    ? 1000
+    : 0)
 
     return (bScore + bBoost) - (aScore + aBoost)
   })

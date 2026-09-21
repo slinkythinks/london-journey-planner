@@ -187,6 +187,16 @@ function cleanTowardsText(value) {
     .trim()
 }
 
+function cleanCoachTowardsText(value) {
+  const cleaned = cleanTowardsText(value)
+  if (!cleaned) return ''
+  // Only remove the prefix when there is a clearly spaced separator with
+  // meaningful text on both sides. Otherwise preserve the original text.
+  const match = cleaned.match(/^.+\s+-\s+(.+)$/)
+
+  return match?.[1]?.trim() || cleaned
+}
+
 // ─────────────────────────────────────────────
 // HELPER — Format time from ISO string to HH:MM
 // ─────────────────────────────────────────────
@@ -392,9 +402,9 @@ function getFareInfo(journey) {
 // (bus or tram)
 // ─────────────────────────────────────────────
 function isFlatFareMode(leg) {
+  if (isRailReplacementBusLeg(leg)) return false
   const mode = leg.mode?.name?.toLowerCase() || ''
   const id = leg.mode?.id?.toLowerCase() || ''
-  console.log('isFlatFareMode:', { mode, id })
   return (
     mode === 'bus' ||
     mode === 'tram' ||
@@ -409,6 +419,119 @@ function isRiverBusLeg(leg) {
   const mode = leg.mode?.name?.toLowerCase() || ''
   const lineId = (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase()
   return mode === 'river-bus' || lineId.startsWith('rb')
+}
+
+function isRailReplacementBusLeg(leg) {
+  const modeName = String(leg?.mode?.name || '').toLowerCase().trim()
+  const modeId = String(leg?.mode?.id || '').toLowerCase().trim()
+
+  return modeName === 'replacement-bus' || modeId === 'replacement-bus'
+}
+
+const LUTON_AIRPORT_DART_FARE_PENCE = 490
+
+function isLutonAirportDartLeg(leg) {
+  const modeName = String(leg?.mode?.name || '').toLowerCase().trim()
+  const modeId = String(leg?.mode?.id || '').toLowerCase().trim()
+  const lineName = String(leg?.routeOptions?.[0]?.name || '').toLowerCase().trim()
+  const lineId = String(leg?.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase().trim()
+  const instructionSummary = String(leg?.instruction?.summary || '').toLowerCase().trim()
+  const instructionDetailed = String(leg?.instruction?.detailed || '').toLowerCase().trim()
+  const departureName = cleanStationName(leg?.departurePoint?.commonName || '').toLowerCase().trim()
+  const arrivalName = cleanStationName(leg?.arrivalPoint?.commonName || '').toLowerCase().trim()
+
+  return (
+    lineName === 'luton airport dart' ||
+    lineId === 'luton airport dart' ||
+    instructionSummary.includes('luton airport dart') ||
+    instructionDetailed.includes('luton airport dart') ||
+    departureName === 'london luton airport dart' ||
+    arrivalName === 'london luton airport dart' ||
+    (
+      (modeName === 'national-rail' || modeId === 'national-rail') &&
+      (
+        departureName.includes('luton airport') ||
+        arrivalName.includes('luton airport')
+      ) &&
+      (
+        departureName.includes('dart') ||
+        lineName.includes('dart') ||
+        instructionSummary.includes('dart')
+      )
+    )
+  )
+}
+
+function isCoachLeg(leg) {
+  const modeName = String(leg?.mode?.name || '')
+    .toLowerCase()
+    .trim()
+
+  const modeId = String(leg?.mode?.id || '')
+    .toLowerCase()
+    .trim()
+
+  const lineName = String(leg?.routeOptions?.[0]?.name || '')
+    .toLowerCase()
+    .trim()
+
+  const lineId = String(
+    leg?.routeOptions?.[0]?.lineIdentifier?.id || ''
+  )
+    .toLowerCase()
+    .trim()
+
+  return (
+    modeName === 'coach' ||
+    modeId === 'coach' ||
+    modeName === 'express-bus' ||
+    modeId === 'express-bus' ||
+    modeName === 'express bus' ||
+    modeId === 'express bus' ||
+    lineName.startsWith('express bus') ||
+    lineId === 'express-bus' ||
+    lineName.includes('national express')
+  )
+}
+
+function getDisplayedServiceName(leg) {
+  const rawName = String(
+    leg?.routeOptions?.[0]?.name ||
+    leg?.mode?.name ||
+    'Unknown'
+  ).trim()
+
+  if (!isCoachLeg(leg)) {
+    return rawName
+  }
+
+  // Preserve the coach/service number:
+  // Express Bus 940 → Coach 940
+  // Express Bus 230 → Coach 230
+  const coachName = rawName.replace(
+    /^express\s+bus\b/i,
+    'Coach'
+  )
+
+  // If the API only supplies `express-bus` without a route name,
+  // provide the clean fallback label.
+  return coachName === rawName &&
+    /^(express[-\s]?bus|coach)$/i.test(rawName)
+    ? 'Coach'
+    : coachName
+}
+
+function isExitConnectingLeg(leg) {
+  const mode = String(
+    leg?.mode?.name || leg?.mode?.id || ''
+  ).toLowerCase().trim()
+
+  return (
+    mode === 'bus' ||
+    mode === 'river-bus' ||
+    isRailReplacementBusLeg(leg) ||
+    isCoachLeg(leg)
+  )
 }
 
 // Add only destination/calling-point names which conclusively identify a
@@ -595,11 +718,9 @@ function getVerifiedNonTfLContactlessBusFare(leg) {
 function isNonTfLBusLeg(leg) {
   const mode = String(leg?.mode?.name || '').toLowerCase()
   const id = String(leg?.mode?.id || '').toLowerCase()
-  const lineName = String(leg?.routeOptions?.[0]?.name || '').toLowerCase()
   const isBus = mode === 'bus' || id === 'bus'
 
-  if (mode === 'coach' || id === 'coach') return true
-  if (lineName.startsWith('express bus')) return true
+  if (isCoachLeg(leg)) return true
 
   // The broad exact-location list identifies unpriced external buses. The
   // much narrower configured number-plus-location rule identifies verified
@@ -615,6 +736,8 @@ function isNonTfLBusLeg(leg) {
 // (tube, rail, DLR, overground, elizabeth)
 // ─────────────────────────────────────────────
 function isThroughFareMode(leg) {
+  if (isLutonAirportDartLeg(leg)) return false
+
   const mode = leg.mode?.name
   return [
     'tube',
@@ -1253,7 +1376,7 @@ function seedJourneyLiveRailLoading(journey) {
   return {
     ...journey,
     legs: journey.legs.map(leg => {
-      if (!isDarwinEligibleLeg(leg)) {
+      if (!isDarwinEligibleLeg(leg) || isRailReplacementBusLeg(leg) || isLutonAirportDartLeg(leg)) {
         return leg
       }
 
@@ -1273,7 +1396,7 @@ function ensureJourneyLiveRailTerminalStatuses(journey) {
   return {
     ...journey,
     legs: journey.legs.map(leg => {
-      if (!isDarwinEligibleLeg(leg)) {
+      if (!isDarwinEligibleLeg(leg) || isRailReplacementBusLeg(leg) || isLutonAirportDartLeg(leg)) {
         return leg.liveRail?.status
           ? leg
           : { ...leg, liveRail: { status: 'ineligible' } }
@@ -1351,7 +1474,7 @@ function hasModalChangeAt(stationName, legs) {
   if (arrivingLegs.length === 0 || departingLegs.length === 0) return false
 
   const nationalRailModes = [
-    'national-rail', 'thameslink', 'southeastern', 'west midlands trains',
+    'national-rail', 'thameslink', 'southeastern', 'west-midlands-trains', 'lnr & wmr',
     'southern', 'c2c', 'great northern', 'london north eastern railway', 'lumo', 'avanti west coast',
     'south western railway', 'chiltern railways', 'east midlands railway', 'crosscountry',
     'great western railway', 'gatwick express', 'heathrow express', 'greater anglia'
@@ -1707,6 +1830,12 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     return 0
   }
 
+  // ── Rail replacement bus — fare unknown ──
+  if (journey.legs.some(isRailReplacementBusLeg)) {
+    console.log('Journey contains rail replacement bus leg — fare unknown')
+    return null
+  }
+
   // ── Unknown external bus/coach means the whole fare is unavailable ──
   const nonTfLBusLegs = journey.legs.filter(isNonTfLBusLeg)
   const hasUnknownNonTfLBus = nonTfLBusLegs.some(leg =>
@@ -1771,18 +1900,19 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
       }))
     })
 
-  const hasFlatFareLegs = relevantLegs.some(l => isFlatFareMode(l))
+    const hasFlatFareLegs = relevantLegs.some(l => isFlatFareMode(l))
   const hasExpressLegs = relevantLegs.some(l =>
     isHeathrowExpressLeg(l) ||
     isGatwickExpressLeg(l) ||
     isSoutheasternHighSpeedLeg(l)
   )
+  const hasLutonDartLegs = relevantLegs.some(l => isLutonAirportDartLeg(l))
 
   // FIX: also require `!hasFareChainBreak` — a journey with a non-OSI
   // walk in the middle (even with no bus/tram legs) must NOT be priced
   // as one single origin→destination through fare via the fast path.
-  if (!hasFlatFareLegs && !hasExpressLegs && !hasFareChainBreak && allExtractedFares.length > 0) {
-    console.log('Pure through fare journey — using allExtractedFares')
+    if (!hasFlatFareLegs && !hasExpressLegs && !hasFareChainBreak && !hasLutonDartLegs && allExtractedFares.length > 0) {
+      console.log('Pure through fare journey — using allExtractedFares')
 
     console.log('All fares for matching:', allExtractedFares.map(f => ({
       cost: f.cost,
@@ -1958,6 +2088,14 @@ async function calculateJourneyFare(journey, allExtractedFares = []) {
     // ── OSI walking leg — skip ──
     if (leg.mode?.name === 'walking' && isOSIWalk(leg, i, relevantLegs)) {
       console.log('OSI walk — skipping for fare purposes')
+      i++
+      continue
+    }
+
+        // ── Luton Airport DART — fixed fare, priced independently ──
+    if (isLutonAirportDartLeg(leg)) {
+      totalFare += LUTON_AIRPORT_DART_FARE_PENCE
+      console.log('Luton Airport DART leg — fare:', formatFare(LUTON_AIRPORT_DART_FARE_PENCE))
       i++
       continue
     }
@@ -2759,7 +2897,7 @@ const LINE_STOCK_IMAGES = {
     middle: thameslinkMiddleImg,
     end:    thameslinkEndImg,
   },
-  'west midlands trains': {
+  'lnr & wmr': {
     front:  lnwrFrontImg,
     middle: lnwrMiddleImg,
     end:    lnwrEndImg,
@@ -2831,20 +2969,33 @@ function combineNationalRailTipsForDisplay(tips) {
 // are completely unaffected — same matching logic as before.
 // ─────────────────────────────────────────────
 function findPlatformTip(leg, nextLeg, options = {}) {
+  if (isLutonAirportDartLeg(leg)) {
+    return null
+  }
 
-  console.log('platformTipsData:', platformTipsData)
-  console.log('tips array:', platformTipsData?.tips)
+    console.log('[findPlatformTip] called for leg:', {
+    modeName: leg?.mode?.name,
+    rawLineId: leg?.routeOptions?.[0]?.lineIdentifier?.id,
+    rawLineName: leg?.routeOptions?.[0]?.name,
+    alightAt: leg?.arrivalPoint?.commonName,
+    isNationalRailLike: isNationalRailLikeLeg(leg),
+    liveStatus: leg?.liveRail?.status,
+    liveRailSearchExpected: options?.liveRailSearchExpected,
+  })
 
   if (isNationalRailLikeLeg(leg)) {
     const liveStatus = String(leg?.liveRail?.status || '').toLowerCase()
     const liveRailSearchExpected = Boolean(options?.liveRailSearchExpected)
+    const arrivalPlatformResolutionPending = Boolean(
+      options?.arrivalPlatformResolutionPending
+    )
     const liveRailPending =
       liveRailSearchExpected &&
       (!liveStatus || liveStatus === 'loading')
 
     // Do not show schedule-verified formation alternatives while Darwin is
     // actively being queried. The platform area will show its own loading text.
-    if (liveRailPending) {
+    if (liveRailPending || arrivalPlatformResolutionPending) {
       return { platformTipLoading: true }
     }
 
@@ -2882,7 +3033,7 @@ function findPlatformTip(leg, nextLeg, options = {}) {
     return combineNationalRailTipsForDisplay(scheduled.tips)
   }
 
-  const tips = platformTipsData.tips
+    const tips = platformTipsData.tips
   const lineId = (
     leg.routeOptions?.[0]?.lineIdentifier?.id || ''
   ).toLowerCase()
@@ -2890,11 +3041,23 @@ function findPlatformTip(leg, nextLeg, options = {}) {
     leg.arrivalPoint?.commonName || ''
   ).toLowerCase()
   const previousStop = getPreviousStop(leg).toLowerCase()
-  const connectingLine = nextLeg
-    ? (nextLeg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase()
-    : null
 
-  console.log('Looking for tip:', { lineId, previousStop, alightAt, connectingLine })
+  // For ordinary connection matching, use the next relevant transit leg.
+  // When the immediate next leg is walking, App.jsx supplies the transit
+  // leg after the walk through options.connectionLeg.
+  const connectionLeg = options.connectionLeg || nextLeg
+  const followingLegIsExitTransfer = isExitConnectingLeg(connectionLeg)
+
+  const connectingLine = followingLegIsExitTransfer
+    ? null
+    : connectionLeg
+      ? (
+          connectionLeg.routeOptions?.[0]?.lineIdentifier?.id ||
+          connectionLeg.routeOptions?.[0]?.name ||
+          connectionLeg.mode?.name ||
+          ''
+        ).toLowerCase()
+      : null
 
   // Filter to all matching tips first
   const matchingTips = tips.filter(tip => {
@@ -2921,36 +3084,56 @@ function findPlatformTip(leg, nextLeg, options = {}) {
       )
     })()
 
-      const connectionMatch = (() => {
+          const connectionMatch = (() => {
       const tipConnection = tip.connection?.connectingLine
 
-      // ── No connecting line in tip — matches absolutely anything ──
-      if (tipConnection === null || tipConnection === undefined) return true
+      // A bus-like onward leg is represented by the platform-tip `exit`
+      // condition, not by a connecting line called "bus", "coach", etc.
+      //
+      // Accept `exit` either as a single value or within an array, but do
+      // not allow a generic null connectingLine tip to override this rule.
+      if (followingLegIsExitTransfer) {
+        if (Array.isArray(tipConnection)) {
+          return tipConnection.some(
+            value => String(value || '').toLowerCase() === 'exit'
+          )
+        }
 
-      // ── Array of connecting lines ──
+        return String(tipConnection || '').toLowerCase() === 'exit'
+      }
+
+      // No connecting line in the tip — matches absolutely anything when
+      // the onward leg is not one of the special bus-like cases.
+      if (tipConnection === null || tipConnection === undefined) {
+        return true
+      }
+
+      // Array of connecting lines.
       if (Array.isArray(tipConnection)) {
-        const lowerCased = tipConnection.map(l => l.toLowerCase())
+        const lowerCased = tipConnection.map(value =>
+          String(value || '').toLowerCase()
+        )
 
-        // User has no connecting line (just exiting the station)
-        // check if "exit" is listed in the array
         if (!connectingLine) {
           return lowerCased.includes('exit')
         }
 
-        // User is connecting to a line —
-        // check if that line is listed in the array
-        // also allow if "exit" is in array alongside line names
-        return lowerCased.includes(connectingLine.toLowerCase())
+        return lowerCased.includes(connectingLine)
       }
 
-      // ── Single string connecting line ──
-      // If tip has "exit" and user has no connecting line
-      if (tipConnection.toLowerCase() === 'exit' && !connectingLine) return true
+      // Single string connecting line.
+      const lowerTipConnection = String(tipConnection).toLowerCase()
 
-      // Direct line name match
-      if (!connectingLine) return false
-      return tipConnection.toLowerCase() === connectingLine.toLowerCase()
-      })()
+      if (lowerTipConnection === 'exit' && !connectingLine) {
+        return true
+      }
+
+      if (!connectingLine) {
+        return false
+      }
+
+      return lowerTipConnection === connectingLine
+    })()
 
     return lineMatch && alightMatch && prevStopMatch && connectionMatch
   })
@@ -2970,6 +3153,20 @@ function findPlatformTip(leg, nextLeg, options = {}) {
   return sorted[0]
 }
 
+function journeyHasPendingArrivalPlatformResolution(journey, now = Date.now()) {
+  const legs = Array.isArray(journey?.legs) ? journey.legs : []
+
+  return legs.some(leg => {
+    if (!isNationalRailLikeLeg(leg)) return false
+    if (isRailReplacementBusLeg(leg)) return false
+    if (isLutonAirportDartLeg(leg)) return false
+
+    const liveRailSearchExpected = isWithinLiveRailSearchHorizon(journey, now)
+    const liveStatus = String(leg?.liveRail?.status || '').toLowerCase()
+
+    return liveRailSearchExpected && (!liveStatus || liveStatus === 'loading')
+  })
+}
 
 // Generate a unique route signature for a journey
 function journeySignature(journey) {
@@ -3048,6 +3245,38 @@ function PlatformTip({ tip }) {
     // Get image — always middle for multiple or any
     const firstPos = positions[0]
 
+      function groupPositionsForDisplay(items) {
+    const groups = []
+
+    items.forEach((pos, index) => {
+      const label = String(pos?.label || '').trim()
+
+      if (!label) {
+        groups.push({
+          key: `unlabelled-${index}`,
+          label: null,
+          positions: [pos],
+        })
+        return
+      }
+
+      const existingGroup = groups.find(group => group.label === label)
+
+      if (existingGroup) {
+        existingGroup.positions.push(pos)
+        return
+      }
+
+      groups.push({
+        key: `labelled-${index}`,
+        label,
+        positions: [pos],
+      })
+    })
+
+    return groups
+  }
+
     // Get the line ID for image lookup
     // If array, use the first matching line that has images
     const tipLineId = (() => {
@@ -3060,6 +3289,10 @@ function PlatformTip({ tip }) {
 
     const trainImagePart = resolveTrainImagePart(firstPos, firstPos.totalCarriages, tip.trainImageHint)
     const trainImage = getTrainImageForPart(trainImagePart, tipLineId)
+
+      const groupedPositions = isMultiple
+    ? groupPositionsForDisplay(positions)
+    : []
 
     function carriageLabel(pos) {
     if (pos.carriage === 'any') return 'Any carriage'
@@ -3139,26 +3372,34 @@ function PlatformTip({ tip }) {
           )}
 
           {/* ── Multiple positions ── */}
-          {isMultiple && (
-            <div className="flex flex-col gap-2 mt-1">
-              {positions.map((pos, i) => (
+                    {isMultiple && (
+            <div className="mt-1 flex flex-col gap-2">
+              {groupedPositions.map(group => (
                 <div
-                  key={i}
+                  key={group.key}
                   className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-left"
                 >
-                  {/* Option label */}
-                  {pos.label && (
-                    <p className="text-xs font-semibold text-blue-600 mb-1">
-                      {pos.label}
+                  {group.label && (
+                    <p className="mb-1 text-xs font-semibold text-blue-600">
+                      {group.label}
                     </p>
                   )}
-                  <p className="text-base font-bold text-gray-800 leading-tight">
-                    {carriageLabel(pos)}
-                  </p>
-                  <p className="mt-1.5 text-sm font-semibold text-blue-700">
-                    Door {pos.door}
-                    {sideLabel(pos) ? <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span> : ''}
-                  </p>
+
+                  <div className="flex flex-col gap-2">
+                    {group.positions.map((pos, index) => (
+                      <div key={index}>
+                        <p className="text-base font-bold text-gray-800 leading-tight">
+                          {carriageLabel(pos)}
+                        </p>
+                        <p className="mt-1.5 text-sm font-semibold text-blue-700">
+                          Door {pos.door}
+                          {sideLabel(pos) ? (
+                            <span className="font-medium text-gray-500"> · {sideLabel(pos)}</span>
+                          ) : ''}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>
@@ -3398,12 +3639,16 @@ function JourneyLeg({
   isNewRoutemaster,
   showTip = false,
   expandedView = false,
+  liveRailSearchExpected = true,
 }) {
   const [showStops, setShowStops] = useState(false)
 
   const stops = leg.path?.stopPoints || []
   const isWalking = leg.mode?.name === 'walking'
-  const isBus = leg.mode?.name === 'bus'
+  const isCoach = isCoachLeg(leg)
+  const isBus =
+    (leg.mode?.name === 'bus' || isRailReplacementBusLeg(leg)) &&
+    !isCoach
   const isTube = ['tube', 'underground'].includes(
     (leg.mode?.name || leg.mode?.id || '').toLowerCase()
   )
@@ -3418,7 +3663,7 @@ function JourneyLeg({
       : cleanStationName(originalName)
   }
 
-  const rawLineName = leg.routeOptions?.[0]?.name || leg.mode?.name || 'Unknown'
+  const rawLineName = getDisplayedServiceName(leg)
   const lineName = rawLineName.replace(/^tramway\s*/i, '').trim() || 'Tram'
   const currentLine = canonicaliseJourneyLine(leg)
 
@@ -3433,9 +3678,10 @@ function JourneyLeg({
 
   const isMultiLineCorridor = currentLegInterchangeableChoices.length > 1
   const platformTipIsLoading = tip?.platformTipLoading === true
-  const direction = cleanTowardsText(
-    leg.routeOptions?.[0]?.directions?.[0] || ''
-  )
+  const directionText = leg.routeOptions?.[0]?.directions?.[0] || ''
+  const direction = isCoach
+    ? cleanCoachTowardsText(directionText)
+    : cleanTowardsText(directionText)
   const departureTime = formatTime(leg.departureTime)
   const arrivalTime = formatTime(leg.arrivalTime)
   const duration = leg.duration || 0
@@ -3476,8 +3722,9 @@ function JourneyLeg({
     isDirect &&
     showDetailedCallingPointLiveTimes &&
     Boolean(arrivalLivePoint)
-  const isLiveRailEligible = isDarwinEligibleLeg(leg)
-
+  const isReplacementBus = isRailReplacementBusLeg(leg)
+  const isLutonDart = isLutonAirportDartLeg(leg)
+  const isLiveRailEligible = isDarwinEligibleLeg(leg) && !isReplacementBus && !isLutonDart
   const useFullWidthBusStopsOnMobile = isBus && !expandedView
 
   function StopsToggleControl({ variant }) {
@@ -3620,8 +3867,10 @@ function JourneyLeg({
       <div className="journey-leg-header flex items-center justify-between bg-white p-4">
         <div className="flex items-center gap-3">
           <span className="text-2xl">
-  {isBus ? '🚌'
-      : isRiverBus ? '⛴️'
+{isCoach ? '🚌'
+    : isBus ? '🚌'
+    : isRiverBus ? '⛴️'
+    : isLutonDart ? '🚈'
     : leg.mode?.name === 'national-rail' ? '🚆'
     : leg.mode?.name === 'overground' ? '🚊'
     : leg.mode?.name === 'dlr' ? '🚈'
@@ -3631,7 +3880,7 @@ function JourneyLeg({
           <div className="min-w-0">
             {transitHeader}
 
-                        <p className="text-sm text-gray-500">
+                                  <p className="text-sm text-gray-500">
               {departureTime && arrivalTime ? (
                 <>
                   {departureTime} → {arrivalTime} · {durationLabel}
@@ -3641,15 +3890,26 @@ function JourneyLeg({
                   {durationLabel}
                 </>
               )}
+
+              {isReplacementBus ? (
+                <span className="font-bold text-gray-500">
+                  <span className="mx-2 font-normal text-gray-400">·</span>
+                  Rail replacement bus
+                </span>
+              ) : null}
             </p>
           </div>
         </div>
       </div>
 
-      <RailLiveStatus
-        liveRail={leg.liveRail}
-        reserveSpace={isLiveRailEligible}
-      />
+             {!isReplacementBus && !isLutonDart && (
+        <RailLiveStatus
+          liveRail={leg.liveRail}
+          reserveSpace={isLiveRailEligible}
+          liveRailSearchExpected={liveRailSearchExpected}
+          hideWhenSearchNotExpectedOnMobile={true}
+        />
+      )}
 
       <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${showsMediaPanel ? 'flex flex-col sm:flex-row' : 'flex'}`}>
   <div
@@ -4015,6 +4275,10 @@ function ExpandedJourney({
             <div className="journey-group-legs flex flex-col gap-3">
               {journey.legs.map((leg, i) => {
                 const nextLeg = journey.legs[i + 1] || null
+                const nextTransitLeg =
+                journey.legs
+                  .slice(i + 1)
+                  .find(candidate => candidate.mode?.name !== 'walking') || null
                 const isBusLeg = leg.mode?.name === 'bus'
                 const isTramLeg = leg.mode?.name === 'tram'
                 const isRiverBusLeg = leg.mode?.name === 'river-bus' ||
@@ -4044,10 +4308,21 @@ function ExpandedJourney({
                   Date.now()
                 )
 
-                const tip = leg.mode?.name !== 'walking' && !isBusLeg && !isRiverBusLeg
+                const arrivalPlatformResolutionPending = arrivalPlatformLoading ||
+                  journeyHasPendingArrivalPlatformResolution(journey)
+
+                const isReplacementBusLeg = isRailReplacementBusLeg(leg)
+                const isLutonDartLeg = isLutonAirportDartLeg(leg)
+                const tip = leg.mode?.name !== 'walking' &&
+                  !isBusLeg &&
+                  !isRiverBusLeg &&
+                  !isReplacementBusLeg &&
+                  !isLutonDartLeg
                   ? findPlatformTip(leg, nextLeg, {
-                      liveRailSearchExpected,
-                    })
+                    liveRailSearchExpected,
+                    arrivalPlatformResolutionPending,
+                    connectionLeg: nextTransitLeg,
+                  })
                   : null
 
                 return (
@@ -4073,6 +4348,7 @@ function ExpandedJourney({
                     isNewRoutemaster={busAppearance.isNewRoutemaster}
                     showTip={true}
                     expandedView={true}
+                    liveRailSearchExpected={liveRailSearchExpected}
                   />
                 )
               })}
@@ -4305,16 +4581,50 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
 
       {/* Journey legs */}
       <div className="journey-group-legs px-4 pb-4 pt-2 flex flex-col gap-3">
-        {first.legs.map((leg, i) => (
-          <JourneyLeg
-            key={i}
-            leg={leg}
-            interchangeableLineChoices={
-              first.interchangeableLineChoicesByLeg?.[i] || []
-            }
-            expandedView={false}
-          />
-        ))}
+        {first.legs.map((leg, i) => {
+  const nextLeg = first.legs[i + 1] || null
+  const nextTransitLeg =
+    first.legs
+      .slice(i + 1)
+      .find(candidate => candidate.mode?.name !== 'walking') || null
+
+  const isBusLeg = leg.mode?.name === 'bus'
+  const isRiverBusLeg = leg.mode?.name === 'river-bus' ||
+    (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase().startsWith('rb')
+  const isReplacementBusLeg = isRailReplacementBusLeg(leg)
+  const isLutonDartLeg = isLutonAirportDartLeg(leg)
+
+  const liveRailSearchExpected = isWithinLiveRailSearchHorizon(
+    first,
+    Date.now()
+  )
+  const arrivalPlatformResolutionPending = journeyHasPendingArrivalPlatformResolution(first)
+
+  const tip = leg.mode?.name !== 'walking' &&
+    !isBusLeg &&
+    !isRiverBusLeg &&
+    !isReplacementBusLeg &&
+    !isLutonDartLeg
+    ? findPlatformTip(leg, nextLeg, {
+        liveRailSearchExpected,
+        arrivalPlatformResolutionPending,
+        connectionLeg: nextTransitLeg,
+      })
+    : null
+
+  return (
+    <JourneyLeg
+      key={i}
+      leg={leg}
+      tip={tip}
+      interchangeableLineChoices={
+        first.interchangeableLineChoicesByLeg?.[i] || []
+      }
+      expandedView={false}
+      liveRailSearchExpected={liveRailSearchExpected}
+    />
+  )
+})}
       </div>
 
       {/* Later departures on same route */}
@@ -4568,7 +4878,11 @@ function CheapestFareCard({
                         key={`${leg.departurePoint?.commonName || 'leg'}-${index}`}
                         className="rounded-full bg-white px-2 py-1 text-xs text-green-700 border border-green-200"
                       >
-                        {leg.routeOptions?.[0]?.name || leg.mode?.name || 'Leg'}: {cleanStationName(leg.departurePoint?.commonName || '')} → {cleanStationName(leg.arrivalPoint?.commonName || '')}
+                        {getDisplayedServiceName(leg)}: {cleanStationName(
+                          leg.departurePoint?.commonName || ''
+                        )} → {cleanStationName(
+                          leg.arrivalPoint?.commonName || ''
+                        )}
                       </span>
                     ))}
                 </div>
@@ -5019,7 +5333,9 @@ function resolveJourneyFareNaptans(journey, fromInput, toInput) {
   const nonWalkingLegs = journey.legs.filter(l => l.mode?.name !== 'walking')
   if (nonWalkingLegs.length === 0) return { fromId: fromInput, toId: toInput }
 
-  const throughFareLegs = nonWalkingLegs.filter(l => isThroughFareMode(l))
+  const throughFareLegs = nonWalkingLegs.filter(l =>
+    isThroughFareMode(l) && !isLutonAirportDartLeg(l)
+  )
   const firstTransitLeg = throughFareLegs[0] ?? nonWalkingLegs[0]
   const lastTransitLeg = throughFareLegs[throughFareLegs.length - 1] ?? nonWalkingLegs[nonWalkingLegs.length - 1]
 
@@ -5345,6 +5661,11 @@ function App() {
   const [lastSearchContext, setLastSearchContext] = useState(null)
   const [pinkRouteResults, setPinkRouteResults] = useState({})
   const [arrivalPlatformLoading, setArrivalPlatformLoading] = useState(false)
+  
+  const resultsSectionRef = useRef(null)
+  const resultsSummaryRef = useRef(null)
+  const hasAutoScrolledResultsRef = useRef(false)
+  const hasAutoScrolledSummaryRef = useRef(false)
 
   useEffect(() => {
     if (selectedJourney) {
@@ -5357,6 +5678,47 @@ function App() {
       document.body.style.overflow = ''
     }
   }, [selectedJourney])
+
+  function jumpToJourneyLoadingOnMobile() {
+  if (typeof window === 'undefined') return
+  if (window.innerWidth >= 1024) return
+
+  const section = resultsSectionRef.current
+  if (!section) return
+
+  if (hasAutoScrolledResultsRef.current) return
+  hasAutoScrolledResultsRef.current = true
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        section.scrollIntoView({
+          behavior: 'auto',
+          block: 'start',
+        })
+      }, 0)
+    })
+  })
+}
+    function jumpToJourneyResultsSummaryOnMobile() {
+    if (typeof window === 'undefined') return
+    if (window.innerWidth >= 1024) return
+
+    const summary = resultsSummaryRef.current
+    if (!summary) return
+
+    if (hasAutoScrolledSummaryRef.current) return
+    hasAutoScrolledSummaryRef.current = true
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        summary.scrollIntoView({
+          behavior: 'auto',
+          block: 'start',
+        })
+      })
+    })
+  }
 
   function getJourneyModes(journeys) {
     const journey = journeys[0]
@@ -5569,6 +5931,22 @@ function App() {
 
     return enrichedGroups
   }
+
+  useEffect(() => {
+  if (!loading) return
+  if (activeTab !== 'journey') return
+
+  jumpToJourneyLoadingOnMobile()
+}, [loading, activeTab])
+
+  useEffect(() => {
+    if (loading) return
+    if (error) return
+    if (activeTab !== 'journey') return
+    if (journeys.length === 0) return
+
+    jumpToJourneyResultsSummaryOnMobile()
+  }, [loading, error, journeys, activeTab])
     
 
   async function handleSearch(from, to, timeOptions) {
@@ -5584,6 +5962,8 @@ function App() {
     setPlatformTipsSelection({ station: null, line: null, direction: null, tips: [] })
     setPinkRouteResults({})
     setLastSearchContext({ from, to, timeOptions })
+    hasAutoScrolledResultsRef.current = false
+    hasAutoScrolledSummaryRef.current = false
 
     try {
       // Step 1 — get main journeys
@@ -5861,6 +6241,8 @@ function App() {
             isNonTfLBusLeg(leg) && !getVerifiedNonTfLContactlessBusFare(leg)
           )
 
+          const hasReplacementBusLeg = journey.legs.some(isRailReplacementBusLeg)
+
           const hasUnpricedDefaultBusImageLeg = journey.legs.some(leg => {
             if (leg.mode?.name !== 'bus') return false
 
@@ -5872,7 +6254,7 @@ function App() {
           // Preserve the existing safety suppression for an unknown external bus and
           // any separately configured unknown/default-image bus. A verified configured
           // external bus must continue to calculation instead.
-          if (hasUnknownNonTfLBus || hasUnpricedDefaultBusImageLeg) {
+          if (hasUnknownNonTfLBus || hasUnpricedDefaultBusImageLeg || hasReplacementBusLeg) {
             return {
               ...journey,
               fare: {
@@ -5885,6 +6267,7 @@ function App() {
                 calculated: false,
                 validatorStation: null,
                 suppressedAsUnknown: true,
+                paymentMethod: null,
               }
             }
           }
@@ -6427,8 +6810,12 @@ function App() {
           _selectedJourneyKey:
             current.journey?._selectedJourneyKey ||
             arrivalJourney?._selectedJourneyKey,
-          legs: (arrivalJourney.legs || []).map((arrivalLeg, index) => {
+                    legs: (arrivalJourney.legs || []).map((arrivalLeg, index) => {
             const currentLeg = current.journey?.legs?.[index]
+
+            if (isLutonAirportDartLeg(currentLeg || arrivalLeg)) {
+              return currentLeg || arrivalLeg
+            }
 
             // Preserve any terminal/generated liveRail state already shown
             // in the overlay. Arrival-platform refresh must not revert a leg
@@ -6610,7 +6997,7 @@ function App() {
 
           {/* RIGHT — Map (when open) or Results */}
           <div className="flex flex-col gap-6">
-
+           
             {/* ── Desktop map — shown in right panel when map is toggled ── */}
             {journeyMapState?.showMap !== undefined && journeyMapState?.showMap !== null && (
               <div className="bg-white rounded-xl shadow-md overflow-hidden">
@@ -6700,11 +7087,47 @@ function App() {
               </div>
             )}
 
-            {loading && (
-              <div className="text-center mt-8">
-                <p className="text-gray-500 text-lg animate-pulse">Finding journeys... ⏳</p>
-              </div>
-            )}
+            <div ref={resultsSectionRef} className="scroll-mt-2">
+
+          {loading && (
+  <div className="rounded-xl bg-gray-100 lg:bg-transparent">
+    <div className="flex min-h-[72vh] flex-col gap-4 rounded-xl bg-gray-100 p-3 sm:min-h-[75vh] sm:p-4 lg:min-h-0 lg:bg-transparent lg:p-0">
+      <div className="rounded-xl border border-blue-100 bg-white px-4 py-5 shadow-sm">
+        <div className="flex flex-col gap-3">
+          <p className="text-lg font-semibold text-gray-700">
+            Finding journeys...
+          </p>
+
+          <div className="h-2 w-full overflow-hidden rounded-full bg-blue-50">
+            <div className="h-full w-1/3 animate-pulse rounded-full bg-blue-500" />
+          </div>
+
+          <div className="space-y-2 text-sm text-gray-500">
+            <p className="font-medium text-gray-600">Looking for the best route...</p>
+            <p>Searching for platform tips...</p>
+            <p>Looking for train services...</p>
+            <p>Checking cheaper fares...</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col rounded-xl border border-dashed border-gray-200 bg-gray-50/80 px-4 py-5 lg:hidden">
+        <div className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-500">
+          <span className="text-base">🚌</span>
+          <span>Preparing your results…</span>
+        </div>
+
+        <div className="space-y-3">
+          <div className="h-3 w-3/4 animate-pulse rounded-full bg-gray-200" />
+          <div className="h-3 w-5/6 animate-pulse rounded-full bg-gray-200" />
+          <div className="h-3 w-2/3 animate-pulse rounded-full bg-gray-200" />
+        </div>
+
+        <div className="mt-6 flex-1 rounded-2xl bg-gradient-to-b from-gray-100 via-gray-100 to-gray-200" />
+      </div>
+    </div>
+  </div>
+)}
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-xl p-4">
@@ -6714,34 +7137,31 @@ function App() {
 
             {journeys.length > 0 && (
               <div className="flex flex-col gap-4">
-                <p className="text-gray-500 text-sm text-center">
+                <p ref={resultsSummaryRef} className="text-gray-500 text-sm text-center scroll-mt-2">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
                   {cheapestGroupIndex !== null ? ' · ✅ cheapest highlighted' : ''}
                   {cheapestFareInfo ? ' · 💰 cheaper fares available' : ''}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {journeys.map((group, i) => (
-                    <JourneyGroup
-                      key={i}
-                      journeys={group}
-                      groupIndex={i}
-                      isCheapest={false}
-                      isAlsoCheapest={cheapestGroupIndex !== null && i === cheapestGroupIndex}
-                      extractedFares={extractedFares}
-                      onSelect={(journey, index) => {
-                        // Keep the specific later departure the user clicked, while preferring
-                        // the latest enriched copy from the current journey group when available.
-                        const freshJourney = (journeys[index] || []).find(candidate =>
-                          candidate.startDateTime === journey.startDateTime &&
-                          candidate.arrivalDateTime === journey.arrivalDateTime &&
-                          journeySignature(candidate) === journeySignature(journey)
-                        ) || journey
+    <JourneyGroup
+      journeys={group}
+      groupIndex={i}
+      isCheapest={false}
+      isAlsoCheapest={cheapestGroupIndex !== null && i === cheapestGroupIndex}
+      extractedFares={extractedFares}
+      onSelect={(journey, index) => {
+        const freshJourney = (journeys[index] || []).find(candidate =>
+          candidate.startDateTime === journey.startDateTime &&
+          candidate.arrivalDateTime === journey.arrivalDateTime &&
+          journeySignature(candidate) === journeySignature(journey)
+        ) || journey
 
-                        setSelectedJourney({ journey: freshJourney, index })
-                        setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
-                      }}
-                    />
-                  ))}
+        setSelectedJourney({ journey: freshJourney, index })
+        setJourneyMapState(prev => prev ? { ...prev, showMap: false } : prev)
+      }}
+    />
+))}
                   {cheapestFareInfo && cheapestFareInfo.length > 0 && (
                     <CheapestFareCard
                       fares={cheapestFareInfo}
@@ -6764,7 +7184,7 @@ function App() {
                 <p className="text-sm mt-2">Search for a journey to get started!</p>
               </div>
             )}
-
+          </div>
           </div>
         </div>
       )}

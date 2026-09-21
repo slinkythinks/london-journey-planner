@@ -1743,6 +1743,23 @@
       "reason": "Use this passageway for northbound Bakerloo line only."
     },
     {
+      "id": "jub-finchr-nb-any",
+      "line": "jubilee",
+      "previousStop": "Swiss Cottage",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": "any",
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Cross-platform connection to all westbound Metropolitan line trains."
+    },
+    {
       "id": "jub-finchr-nb-exit",
       "line": "jubilee",
       "previousStop": "Swiss Cottage",
@@ -1758,6 +1775,60 @@
         "side": "left"
       },
       "reason": "Back of train - turn right and head upstairs for main exit"
+    },
+    {
+      "id": "jub-finchr-sb-any",
+      "line": "jubilee",
+      "previousStop": "West Hampstead",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": "any",
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Cross-platform connection to all eastbound Metropolitan line trains."
+    },
+    {
+      "id": "jub-finchr-sb-exit",
+      "line": "jubilee",
+      "previousStop": "West Hampstead",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["exit"]
+      },
+      "position": {
+        "carriage": 1,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Front of train - turn right and head upstairs for main exit"
+    },
+
+
+
+    {
+      "id": "jub-stanmore-nb",
+      "line": "jubilee",
+      "previousStop": "Canons Park",
+      "alightAt": "Stanmore",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Very front of train - for street exit"
     },
 
 
@@ -2420,6 +2491,115 @@
       "reason": "Down stairs for passageway to Bakerloo or Jubilee line platforms"
     },
 
+    {
+      "id": "metfinchleyroad-nb-JUB",
+      "line": "metropolitan",
+      "previousStop": "Baker Street",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "jubilee"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Cross-platform connection to all northbound Jubilee line trains"
+    },
+    {
+      "id": "metfinchleyroad-nb-exit",
+      "line": "metropolitan",
+      "previousStop": "Baker Street",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Back of train - go up stairs for exit"
+    },
+    
+    {
+      "id": "metfinchleyroad-sb-exit",
+      "line": "metropolitan",
+      "previousStop": "Wembley Park",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Front of train - go up stairs for exit"
+    },
+    {
+      "id": "metfinchleyroad-sb-JUB",
+      "line": "metropolitan",
+      "previousStop": "Wembley Park",
+      "alightAt": "Finchley Road",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "jubilee"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Cross-platform connection to southbound Jubilee line trains"
+    },
+
+    {
+      "id": "metwembleypark-sb-jub",
+      "line": "metropolitan",
+      "previousStop": "Preston Road",
+      "alightAt": "Wembley Park",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": "jubilee"
+      },
+      "position": {
+        "carriage": "any",
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Cross-platform connection to all eastbound Jubilee line trains. Middle of train for Jubilee line towards Stanmore."
+    },
+
+
+
+
+    {
+      "id": "metwatfordnb",
+      "line": "metropolitan",
+      "previousStop": "Croxley",
+      "alightAt": "Watford",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": null
+      },
+      "reason": "Very front of train - for street exit"
+    },
+    
 
 
 
@@ -2479,6 +2659,45 @@
       },
       "reason": "Front of train - exit station and cross road for any interchange."
     },
+
+
+    {
+      "id": "royoak-hc-eb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "Westbourne Park",
+      "alightAt": "Royal Oak",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Rear of train - go up stairs for street exit"
+    },
+    {
+      "id": "royoak-hc-wb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "Paddington (H&C Line)",
+      "alightAt": "Royal Oak",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Rear of train - go up stairs for street exit"
+    },
+
+
+
     {
       "id": "bakerst-hc-eb",
       "line": ["circle", "hammersmith-city"],
@@ -5826,6 +6045,24 @@
     ],
       "reason": "Middle of train - go down for main concourse, any interchange or exit"
     },
+
+
+    {
+      "id": "southeastern-cst",
+      "line": "southeastern",
+      "alightAt": "London Cannon Street",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
     
 
 
@@ -5965,7 +6202,7 @@
     },
     {
       "id": "eus-any-arrival",
-      "line": "west midlands trains",
+      "line": "lnr & wmr",
       "alightAt": "London Euston",
       "allowWithoutArrivalPlatform": true,
       "connection": {
@@ -5977,7 +6214,7 @@
         "door": 1,
         "side": null
       },
-      "reason": "Very front of train for any exit or interchange."
+      "reason": "Very front of train for any exit or interchange. If arriving on platforms 8-11, 2nd carriage may be better."
     },
     {
       "id": "chx-any-arrival",
@@ -6703,6 +6940,7 @@
       "line": "thameslink",
       "alightAt": "Gatwick Airport",
       "platformNote": "from East Croydon",
+      "requiredStations": ["East Croydon"],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -6713,14 +6951,14 @@
           "carriage": 3,
           "door": 1,
           "formation": [12],
-          "side": null,
+          "side": "left",
           "trainImageHint": "middle"
         },
         {
           "label": "For escalators up to airport terminal",
           "carriage": 6,
           "door": 2,
-          "side": null,
+          "side": "left",
           "trainImageHint": "middle",
           "formation": [12]
         },
@@ -6728,7 +6966,7 @@
           "label": "For lift access to airport terminal",
           "carriage": 5,
           "door": 1,
-          "side": null,
+          "side": "left",
           "trainImageHint": "middle",
           "formation": [12]
         }
@@ -6738,8 +6976,8 @@
 
 
     {
-      "id": "harrowwealdstone-lnr-arr",
-      "line": "west midlands trains",
+      "id": "harrowwealdstone-lnwr-arr",
+      "line": "lnr & wmr",
       "alightAt": "Harrow & Wealdstone",
       "platforms": ["6"],
       
@@ -6754,7 +6992,8 @@
           "door": 1,
           "side": "left",
           "trainImageHint": "middle"
-        }
+        },
+        "reason": "For street exit or go up stairs for any interchange"
     },
 
 

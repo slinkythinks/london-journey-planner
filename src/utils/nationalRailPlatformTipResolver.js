@@ -347,6 +347,13 @@ function createSamePlatformTip({ leg, service, coachCount, connection, arrivalPl
 
 export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
   const service = leg?.liveRail?.service
+
+  console.log('Darwin service operator debug:', {
+  operator: service?.operator,
+  operatorCode: service?.operatorCode,
+  rsid: service?.rsid,
+})
+
   if (leg?.liveRail?.status !== 'matched' || !service) {
     return { tips: [], formationKnown: false, coachCount: null, reason: 'No matched Darwin service' }
   }
@@ -568,7 +575,12 @@ export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = 
     }
   }
 
-  const eligibleTips = tips.filter(tip => Array.isArray(tip?.requiredStations) && tip.requiredStations.length > 0)
+  const eligibleTips = tips.filter(tip => {
+    const hasRequiredStations = Array.isArray(tip?.requiredStations) && tip.requiredStations.length > 0
+    const allowsWithoutArrivalPlatform = tip?.allowWithoutArrivalPlatform === true
+
+    return hasRequiredStations || allowsWithoutArrivalPlatform
+  })
 
   const matches = eligibleTips.flatMap(tip => {
     if (!isNationalRailTip(tip)) return []
@@ -587,10 +599,22 @@ export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = 
       if (!lineMatches) return []
     }
 
+        const hasRequiredStations = Array.isArray(tip?.requiredStations) && tip.requiredStations.length > 0
+
     // OR match — the planned service only needs to have called at ONE of
     // the listed required stations before reaching `alightAt`.
-    const requiredStationMatch = includesAnyNormalised(tip.requiredStations, plannedCallingPoints)
-    if (!requiredStationMatch) return []
+    //
+    // Tips authored with `allowWithoutArrivalPlatform: true` do not need
+    // `requiredStations`; they are already explicitly marked as valid even
+    // when the arrival platform is unknown.
+    if (hasRequiredStations) {
+      const requiredStationMatch = includesAnyNormalised(
+        tip.requiredStations,
+        plannedCallingPoints
+      )
+
+      if (!requiredStationMatch) return []
+    }
 
     if (tip?.previousStop) {
       const scheduledPreviousStop = normalise(
@@ -622,8 +646,16 @@ export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = 
     }]
   })
 
+    const connectionSpecificMatches = matches.filter(
+    tip => tip?.connection?.connectingLine != null
+  )
+
+  const preferredMatches = connectionSpecificMatches.length > 0
+    ? connectionSpecificMatches
+    : matches
+
   return {
-    tips: matches,
-    reason: matches.length ? null : 'No schedule-verified National Rail platform tip',
+    tips: preferredMatches,
+    reason: preferredMatches.length ? null : 'No schedule-verified National Rail platform tip',
   }
 }

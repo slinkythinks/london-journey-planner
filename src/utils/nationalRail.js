@@ -16,6 +16,7 @@ export const NATIONAL_RAIL_OPERATOR_KEYS = new Set([
   'west midlands trains',
   'london northwestern railway',
   'london north western railway',
+  'lnr & wmr',
   'east midlands railway',
   'avanti west coast',
   'crosscountry',

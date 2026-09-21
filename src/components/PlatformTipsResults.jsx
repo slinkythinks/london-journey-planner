@@ -225,7 +225,7 @@ const LINE_STOCK_IMAGES = {
   bakerloo: { front: bakerlooFrontImg, middle: bakerlooMiddleImg, end: bakerlooEndImg },
   southern: { front: southernElectroFront, middle: southernElectroMiddle, end: southernElectroEnd },
   thameslink: { front: thameslinkFrontImg, middle: thameslinkMiddleImg, end: thameslinkEndImg },
-  'west midlands trains': { front: lnwrFrontImg, middle: lnwrMiddleImg, end: lnwrEndImg },
+  'lnr & wmr': { front: lnwrFrontImg, middle: lnwrMiddleImg, end: lnwrEndImg },
   'heathrow express': { front: hexFrontImg, middle: hexMiddleImg, end: hexEndImg },
 }
 
@@ -790,21 +790,50 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
   const tipImageHint = String(tip?.trainImageHint || '').toLowerCase().trim()
 
   function resolveTrainImageHint(pos) {
-    const posHint = String(pos?.trainImageHint || '').toLowerCase().trim()
+  const posHint = String(pos?.trainImageHint || '')
+    .toLowerCase()
+    .trim()
 
-    if (posHint === 'front' || posHint === 'middle' || posHint === 'rear') {
-      return posHint
-    }
-
-    if (tipImageHint === 'front' || tipImageHint === 'middle' || tipImageHint === 'rear') {
-      return tipImageHint
-    }
-
-    if (isMultiple) return 'middle'
-    if (pos?.carriage === 'rear') return 'rear'
-    if (Number(pos?.carriage) === 1) return 'front'
-    return 'middle'
+  // An explicit position-level or tip-level hint is definitive.
+  if (
+    posHint === 'front' ||
+    posHint === 'middle' ||
+    posHint === 'rear'
+  ) {
+    return posHint
   }
+
+  if (
+    tipImageHint === 'front' ||
+    tipImageHint === 'middle' ||
+    tipImageHint === 'rear'
+  ) {
+    return tipImageHint
+  }
+
+  const carriage = Number(pos?.carriage)
+  const totalCarriages = Number(pos?.totalCarriages)
+
+  // Infer the train section only when no explicit image hint exists.
+  if (
+    Number.isFinite(carriage) &&
+    Number.isFinite(totalCarriages) &&
+    totalCarriages > 0 &&
+    carriage === totalCarriages
+  ) {
+    return 'rear'
+  }
+
+  if (carriage === 1) {
+    return 'front'
+  }
+
+  // There is only one image for a multi-position display, so retain the
+  // existing middle-image fallback in that case.
+  if (isMultiple) return 'middle'
+
+  return 'middle'
+}
 
   function getTrainImageForHint(hint, lineId) {
     const stock = LINE_STOCK_IMAGES[lineId?.toLowerCase()]
