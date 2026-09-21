@@ -122,8 +122,8 @@ export default function RailLiveStatus({
   const shouldHideBecauseSearchWasNotExpectedOnMobile =
     hideWhenSearchNotExpectedOnMobile &&
     !liveRailSearchExpected &&
-    !isMatched &&
-    typeof window !== 'undefined' &&
+    !isMatched //&&
+    //typeof window !== 'undefined' &&
     window.innerWidth < 640
   if (shouldHideBecauseSearchWasNotExpectedOnMobile) {
     return null

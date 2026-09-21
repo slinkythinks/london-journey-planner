@@ -6805,7 +6805,7 @@
 
 
     {
-      "id": "epsom-sn",
+      "id": "epsom-sn-p12",
       "line": "southern",
       "alightAt": "Epsom",
       "platforms": ["1","2"],
@@ -6820,6 +6820,26 @@
       {
             "carriage": "rear",
             "door": 1,
+            "side": null
+      },
+      "reason": "Rear of train - for stairs or lift down to street exit"
+    },
+    {
+      "id": "epsom-swr-p2",
+      "line": "south western railway",
+      "alightAt": "Epsom",
+      "platforms": ["2"],
+      "trainImageHint": "rear",
+      "platformNote": "from Ewell West",
+      "requiredStations": ["Ewell West"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": "rear",
+            "door": 2,
             "side": null
       },
       "reason": "Rear of train - for stairs or lift down to street exit"
@@ -6939,6 +6959,7 @@
       "id": "gtw-tl-p7",
       "line": "thameslink",
       "alightAt": "Gatwick Airport",
+      "platforms": ["7"],
       "platformNote": "from East Croydon",
       "requiredStations": ["East Croydon"],
       "connection": {
@@ -7303,9 +7324,6 @@
     }],
       "reason": "Middle of train - follow signs"
     },
-    
-
-
 
     {
       "id": "southern-suo-p1",

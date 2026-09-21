@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
-import { Clock3, Lightbulb, MapPinned, TrainFront } from 'lucide-react'
+import { Clock3, CreditCard, Lightbulb, MapPinned, Nfc, TrainFront } from 'lucide-react'
+import { CaretDoubleLeftIcon , CaretDoubleRightIcon } from '@phosphor-icons/react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
@@ -3324,10 +3325,36 @@ function PlatformTip({ tip }) {
 
   // Human readable side label
   function sideLabel(pos) {
-    if (!pos.side || pos.side === 'any') return null
-    if (pos.side === 'either') return 'Either side'
-    return pos.side === 'left' ? 'Left side' : 'Right side'
+  const side = String(pos?.side || '').toLowerCase();
+  if (!side || side === 'any') return null;
+
+  if (side === 'either') {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <CaretDoubleLeftIcon size={11} weight="bold" className="inline-block" />
+        Either side
+        <CaretDoubleRightIcon size={11} weight="bold" className="inline-block" />
+      </span>
+    );
   }
+
+  if (side === 'left') {
+    return (
+      <span className="inline-flex items-center">
+        <CaretDoubleLeftIcon size={11} weight="bold" className="mr-1 inline-block" />
+        Left side
+      </span>
+    );
+  }
+
+  // right
+  return (
+    <span className="inline-flex items-center">
+      Right side
+      <CaretDoubleRightIcon size={11} weight="bold" className="ml-1 inline-block" />
+    </span>
+  );
+}
 
   return (
     <div className="platform-tip flex flex-col items-center gap-2">
@@ -4228,9 +4255,14 @@ function ExpandedJourney({
           <div className="flex flex-col gap-3 lg:w-3/5 shrink-0">
 
             {/* Fare info */}
-            <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
-              <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-                💳 {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
+                       <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
+                {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
+                  <Nfc size={16} className="shrink-0" aria-hidden="true" />
+                ) : (
+                  <CreditCard size={16} className="shrink-0" aria-hidden="true" />
+                )}
+                {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
               </span>
               {fareInfo ? (
                 <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -4537,9 +4569,14 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
 
 
       {/* Fare section */}
-      <div className="border-t border-gray-100 px-4 pt-3 pb-2 bg-gray-50 flex items-center justify-between">
-        <span className="text-sm text-gray-600 font-medium uppercase tracking-wide">
-          💳 {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
+            <div className="border-t border-gray-100 px-4 pt-3 pb-2 bg-gray-50 flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
+          {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
+            <Nfc size={16} className="shrink-0" aria-hidden="true" />
+          ) : (
+            <CreditCard size={16} className="shrink-0" aria-hidden="true" />
+          )}
+          {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
         </span>
         {fareInfo ? (
           <div className="flex items-center gap-2 flex-wrap justify-end">

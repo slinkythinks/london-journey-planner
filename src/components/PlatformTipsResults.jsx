@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import platformTipsData from '../data/platformTips.json'
 import { LINE_COLOURS } from '../data/lineColours'
 import { isNationalRailLikeTip } from '../utils/nationalRail'
+import { CaretDoubleLeftIcon, CaretDoubleRightIcon } from '@phosphor-icons/react'
 
 function cleanStationName(name) {
   if (!name) return ''
@@ -938,10 +939,35 @@ function PlatformTipDisplay({ tip, selectedLine, tips }) {
     }${positionHint ? ` (${positionHint})` : ''}`
   }
 
-  function sideLabel(pos) {
-    if (!pos.side || pos.side === 'any') return null
-    if (pos.side === 'either') return 'Either side'
-    return pos.side === 'left' ? 'Left side' : 'Right side'
+function sideLabel(pos) {
+    const side = String(pos?.side || '').toLowerCase()
+    if (!side || side === 'any') return null
+
+    if (side === 'either') {
+      return (
+        <span className="inline-flex items-center gap-1">
+          <CaretDoubleLeftIcon size={11} weight="bold" className="inline-block leading-none" />
+          Either side
+          <CaretDoubleRightIcon size={11} weight="bold" className="inline-block leading-none" />        
+        </span>
+      )
+    }
+
+    if (side === 'left') {
+      return (
+        <span className="inline-flex items-center">
+          <CaretDoubleLeftIcon size={11} weight="bold" className="mr-1 inline-block leading-none" />
+          Left side
+        </span>
+      )
+    }
+
+    return (
+      <span className="inline-flex items-center">
+        Right side
+        <CaretDoubleRightIcon size={11} weight="bold" className="ml-1 inline-block leading-none" />
+      </span>
+    )
   }
 
   const getConnectionLabel = () => {
