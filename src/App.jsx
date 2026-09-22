@@ -79,6 +79,9 @@ import boatImg from './assets/boat.jpg'
 import hexFrontImg from './assets/hex387_front.png'
 import hexMiddleImg from './assets/hex387_middle.png'  
 import hexEndImg from './assets/hex387_end.png'
+import gAFrontImg from './assets/ga720_front.png'
+import gAMiddleImg from './assets/ga720_middle.png'
+import gAEndImg from './assets/ga720_end.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -2942,6 +2945,11 @@ const LINE_STOCK_IMAGES = {
     middle: hexMiddleImg,
     end:    hexEndImg,
   },
+  'greater anglia': {
+    front:  gAFrontImg,
+    middle: gAMiddleImg,
+    end:    gAEndImg,
+  },
 }
 
 // ─────────────────────────────────────────────
@@ -3122,19 +3130,33 @@ function findPlatformTip(leg, nextLeg, options = {}) {
           const connectionMatch = (() => {
       const tipConnection = tip.connection?.connectingLine
 
-      // A bus-like onward leg is represented by the platform-tip `exit`
-      // condition, not by a connecting line called "bus", "coach", etc.
-      //
-      // Accept `exit` either as a single value or within an array, but do
-      // not allow a generic null connectingLine tip to override this rule.
-      if (followingLegIsExitTransfer) {
+            if (followingLegIsExitTransfer) {
         if (Array.isArray(tipConnection)) {
           return tipConnection.some(
             value => String(value || '').toLowerCase() === 'exit'
           )
         }
 
-        return String(tipConnection || '').toLowerCase() === 'exit'
+        if (String(tipConnection || '').toLowerCase() === 'exit') {
+          return true
+        }
+
+        // A tip authored as `{ type: 'exit', connectingLine: null }` uses
+        // null purely as shorthand for "no specific onward line" — the
+        // same generic-exit convention used elsewhere in the platform
+        // tips data (e.g. National Rail exit tips). Recognise that here
+        // too, rather than only accepting the literal string "exit".
+        // A tip with a real connecting line (e.g. "Piccadilly") still
+        // correctly falls through to `false` below, since a bus/coach
+        // onward leg can never satisfy a specific-line requirement.
+        if (
+          (tipConnection === null || tipConnection === undefined) &&
+          String(tip.connection?.type || '').toLowerCase() === 'exit'
+        ) {
+          return true
+        }
+
+        return false
       }
 
       // No connecting line in the tip — matches absolutely anything when
@@ -3983,15 +4005,16 @@ function JourneyLeg({
       )}
 
       <div className={`journey-leg-content border-t border-gray-100 ${isBus ? 'journey-bus-leg' : ''} ${isBus && showStops ? 'journey-bus-leg-open' : ''} ${showsMediaPanel ? 'flex flex-col sm:flex-row' : 'flex'}`}>
-  <div
+    <div
     className={`journey-leg-stations flex flex-col justify-center self-stretch bg-white ${
       useFullWidthBusStopsOnMobile
-        ? 'w-full'
+        ? '!w-full'
         : showsMediaPanel
         ? (showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[33%]')
         : 'w-full'
     }`}
-  > <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
+  >
+  <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-green-500 shadow" />
               <div className="w-[3px] flex-1 bg-gray-300" />
@@ -4915,8 +4938,7 @@ function CheapestFareCard({
           </>
         )}
 
-                  {!fare.heathrowLabel &&
-                    onFindPinkFareRoute &&
+                {onFindPinkFareRoute &&
                     !String(fare.routeDescription || '').toLowerCase().includes('default route') && (
           <div className="pt-1">
             {!pinkRouteState && (

@@ -203,6 +203,9 @@ import lnwrEndImg from '../assets/350_back.png'
 import hexFrontImg from '../assets/hex387_front.png'
 import hexMiddleImg from '../assets/hex387_middle.png'  
 import hexEndImg from '../assets/hex387_end.png'
+import gAFrontImg from '../assets/ga720_front.png'
+import gAMiddleImg from '../assets/ga720_middle.png'
+import gAEndImg from '../assets/ga720_end.png'
 
 const LINE_STOCK_IMAGES = {
   northern: { front: frontImg, middle: middleImg, end: endImg },
@@ -228,6 +231,7 @@ const LINE_STOCK_IMAGES = {
   thameslink: { front: thameslinkFrontImg, middle: thameslinkMiddleImg, end: thameslinkEndImg },
   'lnr & wmr': { front: lnwrFrontImg, middle: lnwrMiddleImg, end: lnwrEndImg },
   'heathrow express': { front: hexFrontImg, middle: hexMiddleImg, end: hexEndImg },
+  'greater anglia': { front:  gAFrontImg, middle: gAMiddleImg, end: gAEndImg },
 }
 
 const LIGHT_COLOUR_LINES = new Set([
@@ -965,7 +969,7 @@ function sideLabel(pos) {
     return (
       <span className="inline-flex items-center">
         Right side
-        <CaretDoubleRightIcon size={11} weight="bold" className="ml-1 inline-block leading-none" />
+        <CaretDoubleRightIcon size={10} weight="bold" className="ml-1 inline-block leading-none" />
       </span>
     )
   }

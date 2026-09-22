@@ -2767,7 +2767,7 @@
         "totalCarriages": 7,
         "side": "right"
       },
-      "reason": "Rear of train - go up stairs for street exit"
+      "reason": "Front of train - go up stairs for street exit"
     },
 
 
@@ -3479,7 +3479,7 @@
     },
 
     {
-      "id": "westbrom-nb",
+      "id": "westbrom-nbdt",
       "line": "district",
       "previousStop": "Fulham Broadway",
       "alightAt": "West Brompton",
@@ -3911,23 +3911,6 @@
     },
     
     {
-      "id": "sk-dc-wb1",
-      "line": ["district", "circle"],
-      "previousStop": "Sloane Square",
-      "alightAt": "South Kensington",
-      "connection": {
-        "type": "exit",
-        "connectingLine": null
-      },
-      "position": {
-        "carriage": 3,
-        "door": 1,
-        "totalCarriages": 7,
-        "side": "right"
-      },
-      "reason": "Front/middle of train - go up stairs for exit."
-    },
-    {
       "id": "sk-dc-wb2",
       "line": ["district", "circle"],
       "previousStop": "Sloane Square",
@@ -3950,6 +3933,24 @@
       }],
       "reason": "Middle or rear of train - either set of stairs take you to the passageway to Piccadilly line."
     },
+    {
+      "id": "sk-dc-wb1",
+      "line": ["district", "circle"],
+      "previousStop": "Sloane Square",
+      "alightAt": "South Kensington",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Front/middle of train - go up stairs for exit."
+    },
+    
 
     {
       "id": "slsq-dc-wb",
@@ -4317,6 +4318,42 @@
       "reason": "Towards back of train - follow signs"
     },
 
+
+    {
+      "id": "eastham-eb",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Upton Park",
+      "alightAt": "East Ham",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Very back of train - go up stairs for exit"
+    },
+    {
+      "id": "eastham-wb",
+      "line": ["hammersmith-city", "district"],
+      "previousStop": "Barking",
+      "alightAt": "East Ham",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Very front of train - go up stairs for exit"
+    },
+
     
 
 
@@ -4536,7 +4573,7 @@
       "reason": "Middle of train - go down stairs for the subway for any rail connections or either exit."
     },
     {
-      "id": "westbrom-nb",
+      "id": "westbrom-nbmm",
       "line": "mildmay",
       "previousStop": "Imperial Wharf",
       "alightAt": "West Brompton",
@@ -4553,7 +4590,7 @@
       "reason": "Very front of train - go up stairs for District line interchange or street exit"
     },
     {
-      "id": "westbrom-sb",
+      "id": "westbrom-sbmm",
       "line": "mildmay",
       "previousStop": "Kensington (Olympia)",
       "alightAt": "West Brompton",
@@ -6111,7 +6148,7 @@
       "platforms": ["6"],
       "trainImageHint": "middle",
       "platformNote": "Southeastern trains from Charing Cross",
-      "requiredStations": ["London Charing Cross, London Waterloo East"],
+      "requiredStations": ["London Charing Cross", "London Waterloo East"],
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -6342,7 +6379,7 @@
     },
     {
       "id": "swrwat-anyarrival",
-      "line": "southern",
+      "line": "south western railway",
       "alightAt": "London Waterloo",
       "allowWithoutArrivalPlatform": true,
       "connection": {
@@ -6411,7 +6448,7 @@
         "carriage": "rear",
         "door": 2,
         "side": "left",
-        "trainImageHint": "middle",
+        "trainImageHint": "rear",
         "formation": [8,12]
     }]
     },
@@ -6517,6 +6554,29 @@
             "trainImageHint": "middle"
       },
       "reason": "Towards back of train - for street exit"
+    },
+
+
+
+
+
+    {
+      "id": "cheshunt-p2",
+      "line": "greater anglia",
+      "alightAt": "Cheshunt",
+      "platformNote": "northbound trains",
+      "platforms": ["2"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        {
+          "carriage": 1,
+          "door": 2,
+          "side": "left"
+        },
+        "reason": "Towards front of train"
     },
 
 
@@ -7131,7 +7191,6 @@
     {
       "id": "hxx123-hex-wb",
       "line": "heathrow express",
-      "previousStop": "London Paddington",
       "alightAt": "Heathrow Terminals 2 & 3",
       "platforms": ["1"],
       "allowWithoutArrivalPlatform": true,
@@ -7153,7 +7212,6 @@
     {
       "id": "hxx123-hex-eb",
       "line": "heathrow express",
-      "previousStop": "Heathrow Terminal 5",
       "alightAt": "Heathrow Terminals 2 & 3",
       "platforms": ["2"],
       "platformNote": "from Heathrow Terminal 5",
@@ -7307,7 +7365,7 @@
 
 
     {
-      "id": "nwd-exit",
+      "id": "nwd-exit-snp1",
       "line": "southern",
       "alightAt": "Norwood Junction",
       "platforms": ["1"],
@@ -7333,7 +7391,7 @@
       }]
     },
     {
-      "id": "nwd-exit",
+      "id": "nwd-exit-windrush-nb",
       "line": "windrush",
       "previousStop": "West Croydon",
       "alightAt": "Norwood Junction",
@@ -7477,7 +7535,6 @@
     "line": "southern",
     "alightAt": "Sutton (London)",
     "platforms": ["2"],
-    "trainImageHint": "middle",
     "requiredStations": ["Carshalton"],
     "connection": {
       "type": "exit",
@@ -7490,8 +7547,7 @@
           "formation": [4, 5],
           "carriage": 4,
           "door": 2,
-          "side": "left",
-          "trainImageHint": "middle"
+          "side": "left"
         },
         {
 
@@ -7570,6 +7626,68 @@
     },
     "reason": "For stairs up to main concourse or Platforms 1 and 4."
     },
+
+
+    {
+      "id": "totthale-p2nb",
+      "line": "greater anglia",
+      "alightAt": "Tottenham Hale",
+      "platformNote": "for Stratford - Meridian Water shuttles",
+      "requiredStations": ["Stratford", "Stratford (London)", "Lea Bridge"],
+      "trainImageHint": "rear",
+      "platforms": ["2"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        {
+          "label": "Northbound trains from Stratford",
+          "carriage": "rear",
+          "door": 2,
+          "side": "left"
+        },
+        "reason": "Towards back of train - go up escalator and cross bridge for any interchange or exit."
+    },
+    {
+      "id": "totthale-p2sb",
+      "line": "greater anglia",
+      "alightAt": "Tottenham Hale",
+      "platformNote": "for Stratford - Meridian Water shuttles",
+      "requiredStations": ["Northumberland Park", "Meridian Water"],
+      "platforms": ["2"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        {
+          "label": "Southbound trains from Meridian Water",
+          "carriage": 1,
+          "door": 2,
+          "side": "right"
+        },
+        "reason": "Towards front of train - go up escalator and cross bridge for any interchange or exit."
+    },
+    {
+      "id": "totthale-p3",
+      "line": "greater anglia",
+      "alightAt": "Tottenham Hale",
+      "platformNote": "southbound trains",
+      "platforms": ["3"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+        {
+          "carriage": 1,
+          "door": 2,
+          "side": "left"
+        },
+        "reason": "Towards front of train - go up escalator and cross bridge for any interchange or exit."
+    },
+    
 
 
 
@@ -7695,6 +7813,45 @@
         "trainImageHint": "rear"
       },
       "reason": "Go up stairs for any interchange or exit."
+    },
+
+
+
+
+    {
+    "id": "windsoretonriver",
+    "line": "south western railway",
+    "alightAt": "Windsor & Eton Riverside",
+    "trainImageHint": "front",
+    "requiredStations": ["Datchet", "Staines"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 1,
+          "door": 1,
+          "side": null
+    },
+    "reason": "Very front of train - for street exit"
+    },
+    {
+    "id": "windsoretonctl",
+    "line": "great western railway",
+    "alightAt": "Windsor & Eton Central",
+    "requiredStations": ["Slough"],
+    "connection": {
+      "type": "exit",
+      "connectingLine": null
+    },
+    "position": 
+    {
+          "carriage": 1,
+          "door": 1,
+          "side": "left"
+    },
+    "reason": "Very front of train - for street exit"
     }
   ]
 }

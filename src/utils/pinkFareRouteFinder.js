@@ -46,23 +46,12 @@ function canonicaliseStationAlias(value) {
 }
 
 const ZONE1_STATIONS = [
-  'aldgate', 'aldgate east', 'angel', 'baker street', 'bank',
-  'barbican', 'blackfriars', 'bond street', 'cannon street',
-  'chancery lane', 'charing cross', 'city thameslink',
-  'embankment', 'euston', 'euston square',
-  'farringdon', 'fenchurch street', 'gloucester road',
-  'goodge street', 'great portland street', 'green park',
-  'holborn', 'hyde park corner',
-  "king's cross", 'kings cross', 'knightsbridge',
-  'lambeth north', 'lancaster gate', 'leicester square',
-  'liverpool street', 'london bridge', 'mansion house',
-  'marble arch', 'marylebone', 'monument', 'moorgate',
-  'old street', 'oxford circus', 'paddington', 'pimlico',
-  'queensway', "regent's park", 'russell square',
-  "st james's park", "st paul's", 'southwark',
-  'temple', 'tottenham court road', 'tower gateway',
-  'tower hill', 'vauxhall', 'victoria', 'warren street',
-  'waterloo', 'westminster'
+  'aldgate',  'angel',  'bank', 'barbican', 'blackfriars', 
+  'embankment', 'euston', 'farringdon', 'holborn', 
+ 'knightsbridge','marylebone', 'monument', 'moorgate',
+ 'paddington', 'pimlico', 'queensway', 'southwark',
+  'temple', 'tower hill', 'vauxhall', 'victoria', 
+  'waterloo', 'westminster', 'bayswater', 'cannon'
 ];
 
 function isNationalRailMode(value) {
@@ -992,7 +981,7 @@ async function getBestSegmentJourney({
 
   const nonZone1 = validCandidates.filter((item) => !item.passesZone1);
   const selected = (nonZone1.length ? nonZone1 : validCandidates)
-    .sort((a, b) => a.journey.duration - b.journey.duration)[0];
+    .sort((a, b) => new Date(a.journey.arrivalDateTime) - new Date(b.journey.arrivalDateTime))[0];
 
   return selected?.journey || null;
 }
