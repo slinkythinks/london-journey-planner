@@ -52,7 +52,7 @@ const ZONE1_STATIONS = [
   'embankment', 'euston', 'euston square',
   'farringdon', 'fenchurch street', 'gloucester road',
   'goodge street', 'great portland street', 'green park',
-  'high street kensington', 'holborn', 'hyde park corner',
+  'holborn', 'hyde park corner',
   "king's cross", 'kings cross', 'knightsbridge',
   'lambeth north', 'lancaster gate', 'leicester square',
   'liverpool street', 'london bridge', 'mansion house',

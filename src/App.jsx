@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
-import { Clock3, CreditCard, Lightbulb, MapPinned, Nfc, TrainFront } from 'lucide-react'
-import { CaretDoubleLeftIcon , CaretDoubleRightIcon } from '@phosphor-icons/react'
+import { Clock3, CreditCard, Lightbulb, MapPinned, TrainFront, Bus } from 'lucide-react'
+import { CaretDoubleLeftIcon , CaretDoubleRightIcon, BoatIcon, BusIcon, TramIcon, TrainIcon, TrainRegionalIcon, TrainSimpleIcon, SubwayIcon, CoinsIcon, ContactlessPaymentIcon } from '@phosphor-icons/react'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
@@ -576,6 +576,7 @@ const NON_TFL_BUS_LOCATION_NAMES = new Set([
 // contactless fare changes from £3.00 to £2.00 per leg.
 const VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026 = 300
 
+
 const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
   '7': {
     locations: ['heathrow', 'langley', 'slough'],
@@ -648,6 +649,16 @@ const VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES = {
   },
 }
 
+const VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_FOUR_POUND = 400
+
+const VERIFIED_FOUR_POUND_CONTACTLESS_BUS_ROUTES = {
+  '462': {
+    locations: ['woking', 'guildford', 'wisley', 'clandon', 'ripley'],
+  },
+  '463': {
+    locations: ['woking', 'guildford', 'wisley', 'clandon', 'ripley'],
+  },
+}
 function normaliseNonTfLBusLocation(value) {
   return String(value || '')
     .replace(/\s+/g, ' ')
@@ -688,14 +699,24 @@ function hasKnownNonTfLBusLocation(leg) {
 }
 
 function getVerifiedNonTfLContactlessBusFare(leg) {
-  const mode = String(leg?.mode?.name || leg?.mode?.id || '').toLowerCase()
+  const mode = String(
+    leg?.mode?.name || leg?.mode?.id || ''
+  ).toLowerCase()
+
   if (mode !== 'bus') return null
 
   const routeNumber = getBusRouteNumber(leg)
-  const route = VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES[routeNumber]
-  if (!route) return null
 
-  const locationTerms = (route.locations || [])
+  const threePoundRoute =
+    VERIFIED_NON_TFL_CONTACTLESS_BUS_ROUTES[routeNumber] || null
+
+  const fourPoundRoute =
+    VERIFIED_FOUR_POUND_CONTACTLESS_BUS_ROUTES[routeNumber] || null
+
+  const configuredRoute = fourPoundRoute || threePoundRoute
+  if (!configuredRoute) return null
+
+  const locationTerms = (configuredRoute.locations || [])
     .map(normaliseNonTfLBusLocation)
     .filter(Boolean)
 
@@ -709,8 +730,21 @@ function getVerifiedNonTfLContactlessBusFare(leg) {
 
   return {
     routeNumber,
-    farePence: VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026,
+    farePence: fourPoundRoute
+      ? VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_FOUR_POUND
+      : VERIFIED_NON_TFL_CONTACTLESS_BUS_FARE_PENCE_DECEMBER_2026,
   }
+}
+
+function getVerifiedFlatFarePillLabelForLeg(leg) {
+  // The pill belongs on an individual verified external bus leg, not on the
+  // entire journey. This safely returns nothing for TfL buses, trains,
+  // walking, coaches, unknown external buses, and the Luton DART.
+  const verifiedFare = getVerifiedNonTfLContactlessBusFare(leg)
+
+  if (!verifiedFare) return null
+
+  return `£${verifiedFare.farePence / 100}`
 }
 
 // ─────────────────────────────────────────────
@@ -790,7 +824,7 @@ const ZONE1_STATIONS = [
   'embankment', 'euston', 'euston square',
   'farringdon', 'fenchurch street', 'gloucester road',
   'goodge street', 'great portland street', 'green park',
-  'high street kensington', 'holborn', 'hyde park corner',
+  'holborn', 'hyde park corner',
   'king\'s cross', 'kings cross', 'knightsbridge',
   'lambeth north', 'lancaster gate', 'leicester square',
   'liverpool street', 'london bridge', 'mansion house',
@@ -3651,6 +3685,7 @@ function JourneyLeg({
   leg,
   tip,
   interchangeableLineChoices = [],
+  flatFarePillLabel = null,
   showBusImage,
   showTramImage,
   showBoatImage,
@@ -3891,18 +3926,18 @@ function JourneyLeg({
         />
       )}
 
-      <div className="journey-leg-header flex items-center justify-between bg-white p-4">
-        <div className="flex items-center gap-3">
+      <div className="journey-leg-header flex items-center justify-between gap-3 bg-white p-4">
+  <div className="flex min-w-0 items-center gap-3">
           <span className="text-2xl">
-{isCoach ? '🚌'
-    : isBus ? '🚌'
-    : isRiverBus ? '⛴️'
-    : isLutonDart ? '🚈'
-    : leg.mode?.name === 'national-rail' ? '🚆'
-    : leg.mode?.name === 'overground' ? '🚊'
-    : leg.mode?.name === 'dlr' ? '🚈'
-    : leg.mode?.name === 'tram' ? '🚋'
-    : '🚇'}
+{isCoach ? <Bus weight="bold" className="inline-block" />
+    : isBus ? <Bus  weight="bold" className="inline-block" />
+    : isRiverBus ? <BoatIcon  weight="bold" className="inline-block" />
+    : isLutonDart ? <TrainRegionalIcon  weight="bold" className="inline-block" />
+    : leg.mode?.name === 'national-rail' ? <TrainSimpleIcon  weight="bold" className="inline-block" />
+    : leg.mode?.name === 'overground' ? <TrainSimpleIcon  weight="bold" className="inline-block" />
+    : leg.mode?.name === 'dlr' ? <TrainRegionalIcon  weight="bold" className="inline-block" />
+    : leg.mode?.name === 'tram' ? <TramIcon  weight="bold" className="inline-block" />
+    : <SubwayIcon  weight="bold" className="inline-block" />}
 </span>
           <div className="min-w-0">
             {transitHeader}
@@ -3927,6 +3962,15 @@ function JourneyLeg({
             </p>
           </div>
         </div>
+
+        {flatFarePillLabel ? (
+  <span
+    className="shrink-0 whitespace-nowrap rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 shadow-sm"
+    aria-label={`Verified flat fare ${flatFarePillLabel}`}
+  >
+    {flatFarePillLabel}
+  </span>
+) : null}
       </div>
 
              {!isReplacementBus && !isLutonDart && (
@@ -4258,7 +4302,7 @@ function ExpandedJourney({
                        <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
                 {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
-                  <Nfc size={16} className="shrink-0" aria-hidden="true" />
+                  <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
                 ) : (
                   <CreditCard size={16} className="shrink-0" aria-hidden="true" />
                 )}
@@ -4266,11 +4310,16 @@ function ExpandedJourney({
               </span>
               {fareInfo ? (
                 <div className="flex items-center gap-2 flex-wrap justify-end">
-                  {fareInfo.lowZone && fareInfo.highZone && (
-                    <span className="text-xs text-gray-400">
-                      Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
-                    </span>
-                  )}
+                  {fareInfo.paymentMethod !== 'CONTACTLESS' &&
+  fareInfo.lowZone &&
+  fareInfo.highZone && (
+    <span className="text-xs text-gray-400">
+      Zone {fareInfo.lowZone}
+      {fareInfo.highZone !== fareInfo.lowZone
+        ? `–${fareInfo.highZone}`
+        : ''}
+    </span>
+  )}
                   <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
                     {fareInfo.cost}
                   </span>
@@ -4356,6 +4405,8 @@ function ExpandedJourney({
                     connectionLeg: nextTransitLeg,
                   })
                   : null
+                
+                  const flatFarePillLabel = getVerifiedFlatFarePillLabelForLeg(leg)
 
                 return (
                   <JourneyLeg
@@ -4365,6 +4416,7 @@ function ExpandedJourney({
                     interchangeableLineChoices={
                       journey.interchangeableLineChoicesByLeg?.[i] || []
                     }
+                    flatFarePillLabel={flatFarePillLabel}
                     showBusImage={isBusLeg}
                     showTramImage={isTramLeg}
                     showBoatImage={isRiverBusLeg}
@@ -4572,7 +4624,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
             <div className="border-t border-gray-100 px-4 pt-3 pb-2 bg-gray-50 flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
           {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
-            <Nfc size={16} className="shrink-0" aria-hidden="true" />
+            <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
           ) : (
             <CreditCard size={16} className="shrink-0" aria-hidden="true" />
           )}
@@ -4580,11 +4632,16 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
         </span>
         {fareInfo ? (
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {fareInfo.lowZone && fareInfo.highZone && (
-              <span className="text-xs text-gray-400">
-                Zone {fareInfo.lowZone}{fareInfo.highZone !== fareInfo.lowZone ? `–${fareInfo.highZone}` : ''}
-              </span>
-            )}
+            {fareInfo.paymentMethod !== 'CONTACTLESS' &&
+  fareInfo.lowZone &&
+  fareInfo.highZone && (
+    <span className="text-xs text-gray-400">
+      Zone {fareInfo.lowZone}
+      {fareInfo.highZone !== fareInfo.lowZone
+        ? `–${fareInfo.highZone}`
+        : ''}
+    </span>
+  )}
             {/* Main fare */}
             <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
               {fareInfo.cost}
@@ -4620,6 +4677,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       <div className="journey-group-legs px-4 pb-4 pt-2 flex flex-col gap-3">
         {first.legs.map((leg, i) => {
   const nextLeg = first.legs[i + 1] || null
+    const flatFarePillLabel = getVerifiedFlatFarePillLabelForLeg(leg)
   const nextTransitLeg =
     first.legs
       .slice(i + 1)
@@ -4657,6 +4715,7 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       interchangeableLineChoices={
         first.interchangeableLineChoicesByLeg?.[i] || []
       }
+      flatFarePillLabel={flatFarePillLabel}
       expandedView={false}
       liveRailSearchExpected={liveRailSearchExpected}
     />
@@ -5680,6 +5739,7 @@ function formatSuppressedJourneySummary(summary) {
 function App() {
   const [journeys, setJourneys] = useState([])
   const [loading, setLoading] = useState(false)
+  const [loadingProgress, setLoadingProgress] = useState(0)
   const [error, setError] = useState(null)
   const [selectedJourney, setSelectedJourney] = useState(null)
   const [cheapestGroupIndex, setCheapestGroupIndex] = useState(null)
@@ -5715,6 +5775,39 @@ function App() {
       document.body.style.overflow = ''
     }
   }, [selectedJourney])
+
+  useEffect(() => {
+  if (!loading) {
+    setLoadingProgress(0)
+    return undefined
+  }
+
+  const MAX_PROGRESS = 80
+  const DURATION_MS = 4_000
+  const startedAt = performance.now()
+  let frameId = null
+
+  function updateProgress(now) {
+    const elapsed = now - startedAt
+    const fraction = Math.min(elapsed / DURATION_MS, 1)
+
+    // Ease out: visibly advances early, then naturally slows before 80%.
+    const easedFraction = 1 - Math.pow(1 - fraction, 2)
+    setLoadingProgress(Math.round(MAX_PROGRESS * easedFraction))
+
+    if (fraction < 1) {
+      frameId = requestAnimationFrame(updateProgress)
+    }
+  }
+
+  frameId = requestAnimationFrame(updateProgress)
+
+  return () => {
+    if (frameId != null) {
+      cancelAnimationFrame(frameId)
+    }
+  }
+}, [loading])
 
   function jumpToJourneyLoadingOnMobile() {
   if (typeof window === 'undefined') return
@@ -7135,9 +7228,19 @@ function App() {
             Finding journeys...
           </p>
 
-          <div className="h-2 w-full overflow-hidden rounded-full bg-blue-50">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-blue-500" />
-          </div>
+          <div
+  className="h-2 w-full overflow-hidden rounded-full bg-blue-50"
+  role="progressbar"
+  aria-label="Finding journeys"
+  aria-valuemin={0}
+  aria-valuemax={100}
+  aria-valuenow={loadingProgress}
+>
+  <div
+    className="h-full rounded-full bg-blue-500 transition-[width] duration-150 ease-out"
+    style={{ width: `${loadingProgress}%` }}
+  />
+</div>
 
           <div className="space-y-2 text-sm text-gray-500">
             <p className="font-medium text-gray-600">Looking for the best route...</p>
@@ -7177,7 +7280,9 @@ function App() {
                 <p ref={resultsSummaryRef} className="text-gray-500 text-sm text-center scroll-mt-2">
                   {journeys.length} journey option{journeys.length !== 1 ? 's' : ''} found
                   {cheapestGroupIndex !== null ? ' · ✅ cheapest highlighted' : ''}
-                  {cheapestFareInfo ? ' · 💰 cheaper fares available' : ''}
+                  {cheapestFareInfo ? ' · ' : ''}
+                  {cheapestFareInfo && <CoinsIcon size={16} weight="fill" className="inline align-text-bottom text-pink-500" />}
+                  {cheapestFareInfo ? ' cheaper fares available' : ''}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {journeys.map((group, i) => (
