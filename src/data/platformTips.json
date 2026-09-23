@@ -15,7 +15,7 @@
         "totalCarriages": 6,
         "side": "right"
       },
-      "reason": "Very front of train - follow signs"
+      "reason": "Very front of train - follow signs - or C6 D3 for Euston Road exit?"
     },
     {
       "id": "northern-kgxstp-int-nb",
@@ -32,7 +32,7 @@
         "totalCarriages": 6,
         "side": "right"
       },
-      "reason": "Very back of train - follow signs"
+      "reason": "Very back of train - follow signs - or C1 D1 for Euston Road exit?"
     },
     {
       "id": "northern-eustonviabank-nb",
@@ -408,6 +408,23 @@
         "side": "left"
       },
       "reason": "Follow signs"
+    },
+    {
+      "id": "northern-bank-sb1",
+      "line": "northern",
+      "previousStop": "Moorgate",
+      "alightAt": "Bank",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": ["exit", "circle", "district"]
+      },
+      "position": {
+        "carriage": 4,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "left"
+      },
+      "reason": "For Cannon Street street exit - short walk to Monument or Cannon Street stations."
     },
 
 
@@ -1432,7 +1449,7 @@
         "carriage": 8,
         "door": 3,
         "totalCarriages": 8,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Best position for Euston Road exit, does not involve long interchange passageway. Also fastest access to King's Cross station."
     },
@@ -1443,15 +1460,32 @@
       "alightAt": "King's Cross St. Pancras",
       "connection":{
         "type": "interchange",
-        "connectingLine":  "exit"
+        "connectingLine": ["exit", "circle", "hammersmith-city", "metropolitan", "northern"]
       },
       "position": {
         "carriage": 1,
         "door": 1,
         "totalCarriages": 8,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Best position for Euston Road exit, does not involve long interchange passageway. Also fastest access to King's Cross station."
+    },
+    {
+      "id": "kgxstpvic-sbpicc",
+      "line": "victoria",
+      "previousStop": "Highbury & Islington",
+      "alightAt": "King's Cross St. Pancras",
+      "connection":{
+        "type": "interchange",
+        "connectingLine": ["piccadilly", "national-rail"]
+      },
+      "position": {
+        "carriage": 5,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "For transfer passageway. Ignoring signs and using Euston Road exit (very front of train) may be faster at peak times if connecting to National Rail services."
     },
 
 
@@ -2013,9 +2047,44 @@
     },
 
     {
+      "id": "eastact-wb",
+      "line": "central",
+      "previousStop": "White City",
+      "alightAt": "East Acton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 8,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Towards back of train - go down stairs for exit"
+    },
+    {
+      "id": "eastact-eb",
+      "line": "central",
+      "previousStop": "North Acton",
+      "alightAt": "East Acton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Very front of train - go down stairs for exit"
+    },
+
+    {
       "id": "wac-wb",
       "line": "central",
-      "previousStop": "Shepherd's Bush",
+      "previousStop": "Shepherd's Bush (Central)",
       "alightAt": "White City",
       "connection": {
         "type": "exit",
@@ -2067,6 +2136,23 @@
       "id": "shep-eb",
       "line": "central",
       "previousStop": "White City",
+      "alightAt": "Shepherd's Bush (Central)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Follow signs for exit. At very empty times only, ignore signs and use the last carriage and head up those stairs instead."
+    },
+    {
+      "id": "shep-eb2",
+      "line": "central",
+      "previousStop": "White City",
       "alightAt": "Shepherd's Bush",
       "connection": {
         "type": "exit",
@@ -2084,6 +2170,23 @@
       "id": "shep-wb",
       "line": "central",
       "previousStop": "Holland Park",
+      "alightAt": "Shepherd's Bush (Central)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Very front of train - go up stairs and escalator for exit"
+    },
+    {
+      "id": "shep-wb2",
+      "line": "central",
+      "previousStop": "Holland Park",
       "alightAt": "Shepherd's Bush",
       "connection": {
         "type": "exit",
@@ -2096,6 +2199,25 @@
         "side": "right"
       },
       "reason": "Very front of train - go up stairs and escalator for exit"
+    },
+
+
+    {
+      "id": "holpark-wb1",
+      "line": "central",
+      "previousStop": "Notting Hill Gate",
+      "alightAt": "Holland Park",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up the stairs, then take lift for exit"
     },
 
     {
@@ -2377,19 +2499,19 @@
     },
 
     {
-      "id": "tcr-cen-wb",
+      "id": "holborn-cen-wb",
       "line": "central",
-      "previousStop": "Tottenham Court Road",
+      "previousStop": "Chancery Lane",
       "alightAt": "Holborn",
       "connection": {
         "type": "exit",
         "connectingLine": null
       },
       "position": {
-        "carriage": 6,
-        "door": 1,
+        "carriage": 3,
+        "door": 4,
         "totalCarriages": 8,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Middle of train - follow signs"
     },
@@ -2497,6 +2619,42 @@
         "side": "right"
       },
       "reason": "Front of train - go up escalators and follow signs"
+    },
+
+
+    {
+      "id": "beth-cen-wb",
+      "line": "central",
+      "previousStop": "Mile End",
+      "alightAt": "Bethnal Green",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 3,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up escalators for exit"
+    },
+    {
+      "id": "beth-cen-eb",
+      "line": "central",
+      "previousStop": "Liverpool Street",
+      "alightAt": "Bethnal Green",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 2,
+        "totalCarriages": 8,
+        "side": "right"
+      },
+      "reason": "Go up escalators for exit"
     },
 
     {
@@ -4226,13 +4384,11 @@
     },
 
 
-
-
-    {
-      "id": "towerhill-cd-eb",
-      "line": ["district", "circle"],
-      "previousStop": "Monument",
-      "alightAt": "Tower Hill",
+        {
+      "id": "monument-wb",
+      "line": ["circle", "district"],
+      "previousStop": "Tower Hill",
+      "alightAt": "Monument",
       "connection": {
         "type": "exit",
         "connectingLine": null
@@ -4243,8 +4399,48 @@
         "totalCarriages": 7,
         "side": "left"
       },
-      "reason": "Towards middle of train - go up stairs for exit."
+      "reason": "For any exit or interchange"
     },
+
+
+
+
+    {
+      "id": "towerhill-cd-wb",
+      "line": ["circle", "district"],
+      "previousStop": "Aldgate",
+      "alightAt": "Tower Hill",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Go up stairs for any interchange or exit."
+    },
+    {
+      "id": "towerhill-cd-wb2",
+      "line": ["circle", "district"],
+      "previousStop": "Aldgate East",
+      "alightAt": "Tower Hill",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Go up stairs for any interchange or exit."
+    },
+
+
 
 
     {
@@ -4755,6 +4951,23 @@
         "connectingLine": null
       },
       "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 2,
+        "side": "right"
+      },
+      "reason": "Front of train - go up escalators and follow signs for exit or interchange"
+    },
+    {
+      "id": "bank-arr2-wb",
+      "line": "dlr",
+      "previousStop": "Shadwell",
+      "alightAt": "Bank",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["circle", "district"]
+      },
+      "position": {
         "carriage": 2,
         "door": 4,
         "totalCarriages": 2,
@@ -5155,6 +5368,24 @@
     },
 
     {
+      "id": "piccirc-exit-wb1",
+      "line": "piccadilly",
+      "previousStop": "Leicester Square",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 3,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Go up stairs for street exit"
+    },
+
+    {
       "id": "leisq-picceb2",
       "line": "piccadilly",
       "previousStop": "Piccadilly Circus",
@@ -5186,7 +5417,7 @@
         "totalCarriages": 6,
         "side": "right"
       },
-      "reason": "Middle of train - follow signs"
+      "reason": "Middle of train - follow signs. Alternative walk to Northern line at very front of train C1 D1."
     },
 
     {
@@ -5247,13 +5478,13 @@
       "alightAt": "Holborn",
       "connection": {
         "type": "exit",
-        "connectingLine": "central"
+        "connectingLine": null
       },
       "position": {
         "carriage": 2,
-        "door": 2,
+        "door": 4,
         "totalCarriages": 6,
-        "side": "right"
+        "side": "left"
       },
       "reason": "Follow signs"
     },
@@ -5764,6 +5995,45 @@
         "side": "left"
       },
       "reason": "Approximate - towards middle of train"
+    },
+
+
+
+
+
+    {
+      "id": "watcity-watarr",
+      "line": "waterloo-city",
+      "previousStop": "Bank",
+      "alightAt": "Waterloo",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["national-rail", "exit"]
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 4,
+        "side": null
+      },
+      "reason": "Very front of train - go up stairs for exit or SWR trains"
+    },
+    {
+      "id": "watcity-watarr",
+      "line": "waterloo-city",
+      "previousStop": "Bank",
+      "alightAt": "Waterloo",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 4,
+        "side": null
+      },
+      "reason": "Towards back of train - follow signs"
     },
 
 
@@ -7453,6 +7723,31 @@
           "side": "left"
         },
         "reason": "Towards rear of train - for any interchange or exit."
+    },
+
+
+
+
+
+    {
+      "id": "sevensisters-sb",
+      "line": "weaver",
+      "alightAt": "Seven Sisters",
+      "platforms": ["1"],
+      "trainImageHint": "middle",
+      "platformNote": "southbound trains",
+      "requiredStations": ["Bruce Grove"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 3,
+            "door": 2,
+            "side": "left"
+      },
+      "reason": "Go down stairs for street exit and any interchange."
     },
 
 
