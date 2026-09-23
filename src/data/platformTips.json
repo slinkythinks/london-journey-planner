@@ -7164,6 +7164,26 @@
 
 
 
+
+    {
+      "id": "scotrail-glq",
+      "line": "scotrail",
+      "alightAt": "Glasgow Queen Street",
+      "requiredStations": ["Falkirk High", "Robroyston", "Bishopbriggs", "Perth", "Stirling", "Camelon"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
+
+
+
     {
       "id": "harrowwealdstone-lnwr-arr",
       "line": "lnr & wmr",

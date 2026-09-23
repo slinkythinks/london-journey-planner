@@ -815,21 +815,22 @@ function LiveDepartureBoard({ data }) {
             return (
               <div key={stopId} className="w-full bg-white rounded-xl shadow-md overflow-hidden">
                 <div className="bg-gray-200 border-b border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
-                  <p className="font-bold text-gray-700 text-base">
-                    Bus Stop{platformLetter ? ` ${platformLetter}` : ''}
-                    {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setBusView('grouped')}
-                    className="w-8 h-8 rounded-lg border border-gray-300 bg-white text-gray-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center justify-center"
-                    title="Group departures by route"
-                    aria-label="Group departures by route"
-                    aria-pressed="true"
-                  >
-                    <Columns2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
+  <Bus size={18} aria-hidden="true" />
+  <p className="font-bold text-gray-700 text-base mr-auto">
+    Bus Stop{platformLetter ? ` ${platformLetter}` : ''}
+    {stopTowards && <span className="font-medium text-sm text-gray-500"> · towards {stopTowards}</span>}
+  </p>
+  <button
+    type="button"
+    onClick={() => setBusView('grouped')}
+    className="w-8 h-8 rounded-lg border border-gray-300 bg-white text-gray-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center justify-center"
+    title="Group departures by route"
+    aria-label="Group departures by route"
+    aria-pressed="true"
+  >
+    <Columns2 size={16} aria-hidden="true" />
+  </button>
+</div>
                 <div className="divide-y divide-gray-100">
                   {chronologicalDepartures.map((dep, index) => {
                     const route = dep.lineId || dep.lineName || 'Unknown'

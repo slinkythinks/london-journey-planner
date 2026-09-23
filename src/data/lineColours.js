@@ -42,6 +42,7 @@ export const LINE_COLOURS = {
   'thameslink':           '#e8418b',
   'heathrow express':     '#5d226d',
   'west midlands trains': '#004c46',
+  'lnr & wmr': '#004c46',
   'southeastern':         '#1e1e51',
   'east midlands railway':'#4c2f49',
   'scotrail':             '#002563',

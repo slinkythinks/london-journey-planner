@@ -53,23 +53,21 @@ function LoadingPill({ value }) {
   );
 }
 
-function LinePill({ lineId, label }) {
-  const key = String(lineId || '').toLowerCase();
-  const colour = key === 'overground'
-    ? '#E86A10'
-    : LINE_COLOURS[key] || '#4e4e4e';
+function LinePill({ lineId, label, colour }) {
+  const key = String(lineId || '').toLowerCase()
+  const resolvedColour = colour || LINE_COLOURS[key] || '#4e4e4e'
 
   return (
     <span
       className="rounded-lg px-3 py-1.5 text-sm font-bold"
       style={{
-        backgroundColor: colour,
+        backgroundColor: resolvedColour,
         color: '#ffffff',
       }}
     >
       {label}
     </span>
-  );
+  )
 }
 
 function MobileAlternatingTimeStatus({ departure }) {
@@ -137,6 +135,126 @@ function getDarwinLineMeta(departure) {
   }
 
   return { type: 'national-rail', lineId: 'national-rail', label: 'National Rail' };
+}
+
+const DARWIN_OPERATOR_META = {
+  // Darwin/National Rail operator codes mapped to keys in LINE_COLOURS.
+  gwr: { label: 'Great Western Railway', lineId: 'great western railway' },
+  gw: { label: 'Great Western Railway', lineId: 'great western railway' },
+  swr: { label: 'South Western Railway', lineId: 'south western railway' },
+  sn: { label: 'Southern', lineId: 'southern' },
+  southern: { label: 'Southern', lineId: 'southern' },
+  tl: { label: 'Thameslink', lineId: 'thameslink' },
+  thameslink: { label: 'Thameslink', lineId: 'thameslink' },
+  se: { label: 'Southeastern', lineId: 'southeastern' },
+  southeastern: { label: 'Southeastern', lineId: 'southeastern' },
+  gn: { label: 'Great Northern', lineId: 'great northern' },
+  greatnorthern: { label: 'Great Northern', lineId: 'great northern' },
+  'great northern': { label: 'Great Northern', lineId: 'great northern' },
+  ga: { label: 'Greater Anglia', lineId: 'greater anglia' },
+  greateranglia: { label: 'Greater Anglia', lineId: 'greater anglia' },
+  'greater anglia': { label: 'Greater Anglia', lineId: 'greater anglia' },
+  lner: { label: 'LNER', lineId: 'london north eastern railway' },
+  'london north eastern railway': {
+    label: 'LNER',
+    lineId: 'london north eastern railway',
+  },
+  xc: { label: 'CrossCountry', lineId: 'crosscountry' },
+  crosscountry: { label: 'CrossCountry', lineId: 'crosscountry' },
+  'cross country': { label: 'CrossCountry', lineId: 'crosscountry' },
+  aw: { label: 'Avanti West Coast', lineId: 'avanti west coast' },
+  avanti: { label: 'Avanti West Coast', lineId: 'avanti west coast' },
+  'avanti west coast': { label: 'Avanti West Coast', lineId: 'avanti west coast' },
+  em: { label: 'East Midlands Railway', lineId: 'east midlands railway' },
+  'east midlands railway': {
+    label: 'East Midlands Railway',
+    lineId: 'east midlands railway',
+  },
+  ch: { label: 'Chiltern Railways', lineId: 'chiltern railways' },
+  chiltern: { label: 'Chiltern Railways', lineId: 'chiltern railways' },
+  'chiltern railways': {
+    label: 'Chiltern Railways',
+    lineId: 'chiltern railways',
+  },
+  c2c: { label: 'c2c', lineId: 'c2c' },
+  gc: { label: 'Grand Central', lineId: 'c2c' },
+  ht: { label: 'Hull Trains', lineId: 'crosscountry' },
+  sc: { label: 'ScotRail', lineId: 'scotrail' },
+  scotrail: { label: 'ScotRail', lineId: 'scotrail' },
+  tp: { label: 'TransPennine Express', lineId: 'transpennine express' },
+  'transpennine express': {
+    label: 'TransPennine Express',
+    lineId: 'transpennine express',
+  },
+  lumo: { label: 'Lumo', lineId: 'lumo' },
+  lm: { label: 'LNR & WMR', lineId: 'lnr & wmr' },
+}
+
+function normaliseDarwinOperatorKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
+function getDarwinOperatorMeta(departure) {
+  const operatorCode = normaliseDarwinOperatorKey(departure?.operatorCode)
+  const operatorName = normaliseDarwinOperatorKey(departure?.operator)
+  const aliases = [operatorCode, operatorName].filter(Boolean)
+
+  const exactMatch = aliases
+    .map(alias => DARWIN_OPERATOR_META[alias])
+    .find(Boolean)
+
+  if (exactMatch) {
+    return {
+      ...exactMatch,
+      colour: LINE_COLOURS[exactMatch.lineId] || '#4e4e4e',
+    }
+  }
+
+  const nameMatch = Object.entries(DARWIN_OPERATOR_META).find(([key]) =>
+    operatorName && (operatorName.includes(key) || key.includes(operatorName))
+  )?.[1]
+
+  if (nameMatch) {
+    return {
+      ...nameMatch,
+      colour: LINE_COLOURS[nameMatch.lineId] || '#4e4e4e',
+    }
+  }
+
+  // Keep an upcoming operator visible even when it is not in the reviewed map.
+  return {
+    label: String(
+      departure?.operator || departure?.operatorCode || 'National Rail'
+    ),
+    lineId: 'national-rail',
+    colour: '#4e4e4e',
+  }
+}
+
+function getDisplayedDarwinOperatorPills(departures) {
+  const seen = new Set()
+
+  return departures
+    .map(departure => {
+      const meta = getDarwinOperatorMeta(departure)
+      const key = `${meta.label.toLowerCase()}|${meta.colour}`
+
+      if (seen.has(key)) return null
+      seen.add(key)
+
+      return {
+        key,
+        label: meta.label,
+        lineId: meta.lineId,
+        colour: meta.colour,
+      }
+    })
+    .filter(Boolean)
 }
 
 function getBranchPortionLabel(index, branchCount, coachCount) {
@@ -611,36 +729,43 @@ function DarwinDepartureBoard({ data }) {
         />
       ) : null}
 
-      {nationalRailDepartures.length > 0 ? (
-        <div className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
-            <div className="flex flex-wrap gap-2">
-              <LinePill lineId="national-rail" label="National Rail" />
-            </div>
-          </div>
+    {nationalRailDepartures.length > 0 ? (
+  <div className="bg-white rounded-xl shadow-md overflow-hidden">
+    <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
+      <div className="flex flex-wrap gap-2">
+        {getDisplayedDarwinOperatorPills(nationalRailDepartures).map(pill => (
+          <LinePill
+            key={pill.key}
+            lineId={pill.lineId}
+            label={pill.label}
+            colour={pill.colour}
+          />
+        ))}
+      </div>
+    </div>
 
-          <div className="hidden grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] gap-3 bg-gray-200 px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500 sm:grid">
-            <span>Destination</span>
-            <span>STD</span>
-            <span>Status</span>
-            <span>Platform</span>
-            <span>Operator</span>
-            <span>Carriages</span>
-            <span></span>
-          </div>
+    <div className="hidden grid-cols-[minmax(0,1.2fr)_0.7fr_0.8fr_0.8fr_1fr_0.7fr_auto] gap-3 bg-gray-200 px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500 sm:grid">
+      <span>Destination</span>
+      <span>STD</span>
+      <span>Status</span>
+      <span>Platform</span>
+      <span>Operator</span>
+      <span>Carriages</span>
+      <span></span>
+    </div>
 
-          <div className="divide-y divide-gray-100">
-            {nationalRailDepartures.map((departure) => (
-              <DepartureRow
-                key={departure.id}
-                departure={departure}
-                expanded={expandedIds.includes(departure.id)}
-                onToggle={() => toggleExpanded(departure.id)}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
+    <div className="divide-y divide-gray-100">
+      {nationalRailDepartures.map(departure => (
+        <DepartureRow
+          key={departure.id}
+          departure={departure}
+          expanded={expandedIds.includes(departure.id)}
+          onToggle={() => toggleExpanded(departure.id)}
+        />
+      ))}
+    </div>
+  </div>
+) : null}
     </div>
   );
 }

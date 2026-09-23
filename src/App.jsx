@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
 import { Clock3, CreditCard, Lightbulb, MapPinned, TrainFront, Bus } from 'lucide-react'
 import { CaretDoubleLeftIcon , CaretDoubleRightIcon, BoatIcon, BusIcon, TramIcon, TrainIcon, TrainRegionalIcon, TrainSimpleIcon, SubwayIcon, CoinsIcon, ContactlessPaymentIcon } from '@phosphor-icons/react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faPersonWalking } from '@fortawesome/free-solid-svg-icons'
 import JourneySearch from './components/JourneySearch'
 import LiveDepartureSearch from './components/LiveDepartureSearch'
 import LiveDepartureBoard from './components/LiveDepartureBoard'
@@ -3859,8 +3861,10 @@ function JourneyLeg({
 
   if (isWalking) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-        <span className="text-2xl">🚶</span>
+      <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+        <span className="flex shrink-0 items-center justify-center text-2xl translate-y-0.5">
+          <FontAwesomeIcon icon={faPersonWalking} className="block" />
+        </span>
         <div>
           <p className="font-semibold text-gray-700">
             Walk — {duration} min{duration !== 1 ? 's' : ''}
@@ -6744,8 +6748,8 @@ function App() {
           console.log(
             'Cheapest group found:',
             minDisplayedFare,
-            '— index:', groupIdx,
-            '— duration:', fastestCheapestGroup.group[0].duration, 'mins'
+            '- index:', groupIdx,
+            '- duration:', fastestCheapestGroup.group[0].duration, 'mins'
           )
         }
       } else {
