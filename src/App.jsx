@@ -84,6 +84,8 @@ import hexEndImg from './assets/hex387_end.png'
 import gAFrontImg from './assets/ga720_front.png'
 import gAMiddleImg from './assets/ga720_middle.png'
 import gAEndImg from './assets/ga720_end.png'
+import avantiImg from './assets/avanti.jpg'
+import lnerImg from './assets/lner.png'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -3708,6 +3710,7 @@ function preloadJourneyImagesInBackground(groups) {
 function JourneyLeg({
   leg,
   tip,
+  specialNationalRailImage = null,
   interchangeableLineChoices = [],
   flatFarePillLabel = null,
   showBusImage,
@@ -3794,7 +3797,20 @@ function JourneyLeg({
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
 
-  const showsMediaPanel = showTip && (tip || platformTipIsLoading || showBusImage || showTramImage || showBoatImage)
+  const showsSpecialNationalRailImage = Boolean(
+    expandedView &&
+    showTip &&
+    specialNationalRailImage
+  )
+
+  const showsMediaPanel = showTip && (
+    tip ||
+    platformTipIsLoading ||
+    showBusImage ||
+    showTramImage ||
+    showBoatImage ||
+    showsSpecialNationalRailImage
+  )
 
   const liveService = leg.liveRail?.status === 'matched'
     ? leg.liveRail.service
@@ -4170,28 +4186,80 @@ function JourneyLeg({
         </div>
 
         {showsMediaPanel && (
-          <div className={`journey-leg-media ${showBusImage ? 'journey-bus-image' : ''} ${showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[67%]'} shrink-0 border-t border-gray-100 bg-gray-50 px-3 py-3 flex items-center justify-center sm:border-l sm:border-t-0`}>
-            {showBusImage ? (
-              <img
-                src={isNewRoutemaster ? newRoutemasterImg : isEnviro400Mmc ? enviro400MmcImg : isEnviro400City ? enviro400CityImg : isSingleDeck ? singleDeckImg : isElectric200Mmc ? electric200MmcImg : isEnviro200Sd ? enviro200SdImg : isGeminiDd ? geminiDdImg : isStreetdeck ? streetdeckImg : isBakerloop ? bakerloopImg : isSuperloop ? superloopImg : busImg}
-                alt={isNewRoutemaster ? 'New Routemaster bus' : isEnviro400Mmc ? 'Enviro400 MMC bus' : isEnviro400City ? 'Enviro400 City bus' : isSingleDeck ? 'Single-decker bus' : isElectric200Mmc ? 'Electric 200 MMC bus' : isEnviro200Sd ? 'Enviro200 single-decker bus' : isGeminiDd ? 'Gemini DD bus' : isStreetdeck ? 'StreetDeck bus' : isBakerloop ? 'Bakerloop bus' : isSuperloop ? 'Superloop bus' : 'Bus'}
-                className="w-full max-w-[180px] object-contain"
-              />
-            ) : showTramImage ? (
-              <img src={tramImg} alt="Tram" className="w-full max-w-[320px] object-contain" />
-            ) : showBoatImage ? (
-             <img src={boatImg} alt="River bus" className="w-full max-w-[320px] object-contain" />
-            ) : platformTipIsLoading ? (
-              <div
-                className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-center text-xs font-medium text-gray-500"
-                role="status"
-                aria-live="polite"
-              >
-                Loading platform tips…
-              </div>
-            ) : (
-              <PlatformTip tip={tip} />
-            )}
+          <div
+  className={`journey-leg-media ${
+    showBusImage ? 'journey-bus-image' : ''
+  } ${
+    showBusImage ? 'w-full sm:w-1/2' : 'w-full sm:w-[67%]'
+  } shrink-0 border-t border-gray-100 bg-gray-50 px-3 py-3 ${
+    showsSpecialNationalRailImage
+      ? 'hidden sm:flex'
+      : 'flex'
+  } items-center justify-center sm:border-l sm:border-t-0`}
+>
+   {showsSpecialNationalRailImage ? (
+  <div className="hidden w-full items-center justify-center sm:flex">
+    <img
+      src={specialNationalRailImage}
+      alt={
+        getSpecialNationalRailOperator(leg) === 'avanti'
+          ? 'Avanti West Coast train'
+          : 'LNER train'
+      }
+      className="w-full max-w-[320px] object-contain"
+    />
+  </div>
+) : showBusImage ? (
+  <img
+    src={
+      isNewRoutemaster
+        ? newRoutemasterImg
+        : isEnviro400Mmc
+        ? enviro400MmcImg
+        : isEnviro400City
+        ? enviro400CityImg
+        : isSingleDeck
+        ? singleDeckImg
+        : isElectric200Mmc
+        ? electric200MmcImg
+        : isEnviro200Sd
+        ? enviro200SdImg
+        : isGeminiDd
+        ? geminiDdImg
+        : isStreetdeck
+        ? streetdeckImg
+        : isBakerloop
+        ? bakerloopImg
+        : isSuperloop
+        ? superloopImg
+        : busImg
+    }
+    alt="Bus"
+    className="w-full max-w-[180px] object-contain"
+  />
+) : showTramImage ? (
+  <img
+    src={tramImg}
+    alt="Tram"
+    className="w-full max-w-[320px] object-contain"
+  />
+) : showBoatImage ? (
+  <img
+    src={boatImg}
+    alt="River bus"
+    className="w-full max-w-[320px] object-contain"
+  />
+) : platformTipIsLoading ? (
+  <div
+    className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-center text-xs font-medium text-gray-500"
+    role="status"
+    aria-live="polite"
+  >
+    Loading platform tips…
+  </div>
+) : (
+  <PlatformTip tip={tip} />
+)}
           </div>
         )}
       </div>
@@ -4328,12 +4396,8 @@ function ExpandedJourney({
             {/* Fare info */}
                        <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
-                {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
-                  <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
-                ) : (
-                  <CreditCard size={16} className="shrink-0" aria-hidden="true" />
-                )}
-                {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
+                <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
+                CONTACTLESS
               </span>
               {fareInfo ? (
                 <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -4392,7 +4456,7 @@ function ExpandedJourney({
                 const isRiverBusLeg = leg.mode?.name === 'river-bus' ||
                  (leg.routeOptions?.[0]?.lineIdentifier?.id || '').toLowerCase().startsWith('rb')
                 const lineId = leg.routeOptions?.[0]?.lineIdentifier?.id || ''
-                
+                const specialNationalRailImage = getSpecialNationalRailImage(leg)
                 const nonTfLBusLeg = isNonTfLBusLeg(leg)
 
                 const busAppearance = isBusLeg && !nonTfLBusLeg
@@ -4440,6 +4504,7 @@ function ExpandedJourney({
                     key={i}
                     leg={leg}
                     tip={tip}
+                    specialNationalRailImage={specialNationalRailImage}
                     interchangeableLineChoices={
                       journey.interchangeableLineChoicesByLeg?.[i] || []
                     }
@@ -4650,25 +4715,12 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
       {/* Fare section */}
             <div className="border-t border-gray-100 px-4 pt-3 pb-2 bg-gray-50 flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-sm text-gray-600 font-medium uppercase tracking-wide">
-          {fareInfo?.paymentMethod === 'CONTACTLESS' ? (
-            <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
-          ) : (
-            <CreditCard size={16} className="shrink-0" aria-hidden="true" />
-          )}
-          {fareInfo?.paymentMethod === 'CONTACTLESS' ? 'CONTACTLESS' : 'OYSTER PAYG'}
+          <ContactlessPaymentIcon size={32} className="shrink-0" aria-hidden="true" />
+          CONTACTLESS
         </span>
         {fareInfo ? (
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {fareInfo.paymentMethod !== 'CONTACTLESS' &&
-  fareInfo.lowZone &&
-  fareInfo.highZone && (
-    <span className="text-xs text-gray-400">
-      Zone {fareInfo.lowZone}
-      {fareInfo.highZone !== fareInfo.lowZone
-        ? `–${fareInfo.highZone}`
-        : ''}
-    </span>
-  )}
+
             {/* Main fare */}
             <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
               {fareInfo.cost}
@@ -5095,6 +5147,55 @@ const KNOWN_STATION_NAPTANS = {
   "london king's cross": '910GKNGX',
   'london kings cross': '910GKNGX',
   'london euston': '910GEUSTON',
+}
+
+// ─────────────────────────────────────────────
+// HELPER — Detect special long-distance National Rail operators
+// whose expanded desktop view uses a company image instead of
+// platform-tip train diagrams.
+//
+// This is deliberately separate from LINE_STOCK_IMAGES so the
+// Avanti/LNER carveout cannot affect existing train image selection,
+// platform-tip resolution, or image preloading.
+// ─────────────────────────────────────────────
+function getSpecialNationalRailOperator(leg) {
+  const values = [
+    leg?.routeOptions?.[0]?.lineIdentifier?.id,
+    leg?.routeOptions?.[0]?.name,
+    leg?.operator?.name,
+    leg?.operator?.id,
+    leg?.serviceOperator?.name,
+    leg?.serviceOperator?.id,
+  ]
+    .map(value => String(value || '').toLowerCase().trim())
+    .filter(Boolean)
+
+  const combined = values.join(' | ')
+
+  if (
+    combined.includes('avanti west coast') ||
+    combined.includes('avanti')
+  ) {
+    return 'avanti'
+  }
+
+  if (
+    combined.includes('london north eastern railway') ||
+    combined.includes('lner')
+  ) {
+    return 'lner'
+  }
+
+  return null
+}
+
+function getSpecialNationalRailImage(leg) {
+  const operator = getSpecialNationalRailOperator(leg)
+
+  if (operator === 'avanti') return avantiImg
+  if (operator === 'lner') return lnerImg
+
+  return null
 }
 
 // ─────────────────────────────────────────────
@@ -5808,22 +5909,53 @@ function App() {
     return undefined
   }
 
-  const MAX_PROGRESS = 80
-  const DURATION_MS = 4_000
+  const FIRST_PHASE_MS = 4_000
+  const SECOND_PHASE_MS = 4_000
+  const FIRST_PHASE_MAX = 80
+  const FINAL_PROGRESS = 100
   const startedAt = performance.now()
   let frameId = null
 
   function updateProgress(now) {
     const elapsed = now - startedAt
-    const fraction = Math.min(elapsed / DURATION_MS, 1)
+    let progress
 
-    // Ease out: visibly advances early, then naturally slows before 80%.
-    const easedFraction = 1 - Math.pow(1 - fraction, 2)
-    setLoadingProgress(Math.round(MAX_PROGRESS * easedFraction))
+    if (elapsed <= FIRST_PHASE_MS) {
+      // Cubic easing with a small, non-zero slope at 80%.
+      // This prevents a visible pause at the phase boundary.
+      const fraction = elapsed / FIRST_PHASE_MS
+      const easedFraction =
+        2.25 * fraction -
+        1.75 * fraction ** 2 +
+        0.5 * fraction ** 3
 
-    if (fraction < 1) {
-      frameId = requestAnimationFrame(updateProgress)
+      progress = FIRST_PHASE_MAX * easedFraction
+    } else {
+      // Continue from the same slope at 80%, then gradually slow toward 100%.
+      // The asymptotic curve avoids another abrupt stop if the request is slow.
+      const secondPhaseElapsed = elapsed - FIRST_PHASE_MS
+      const seconds = secondPhaseElapsed / 1_000
+      const initialSlope = 10 // percentage points per second at 80%
+      const decayRate = 0.5
+      const remainingAfterEightSeconds =
+        (initialSlope / decayRate) * Math.exp(-decayRate * SECOND_PHASE_MS / 1_000)
+
+      progress = FINAL_PROGRESS -
+        remainingAfterEightSeconds * Math.exp(
+          -decayRate * Math.max(seconds - SECOND_PHASE_MS / 1_000, 0)
+        )
+
+      // Before the eight-second reference point, use the exact continuation
+      // from 80% so the curve remains continuous across the boundary.
+      if (secondPhaseElapsed < SECOND_PHASE_MS) {
+        progress = FINAL_PROGRESS -
+          (FINAL_PROGRESS - FIRST_PHASE_MAX) *
+            Math.exp(-decayRate * seconds)
+      }
     }
+
+    setLoadingProgress(Math.min(Math.round(progress), FINAL_PROGRESS))
+    frameId = requestAnimationFrame(updateProgress)
   }
 
   frameId = requestAnimationFrame(updateProgress)
@@ -5834,6 +5966,7 @@ function App() {
     }
   }
 }, [loading])
+
 
   function jumpToJourneyLoadingOnMobile() {
   if (typeof window === 'undefined') return

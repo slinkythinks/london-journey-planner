@@ -7928,6 +7928,47 @@
     },
 
 
+
+    {
+      "id": "stoneleigh-nb",
+      "line": "south western railway",
+      "alightAt": "Stoneleigh",
+      "platforms": ["1"],
+      "trainImageHint": "rear",
+      "platformNote": "northbound trains from Epsom",
+      "requiredStations": ["Epsom", "Ewell West"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": "rear",
+        "door": 2,
+        "side": "right"
+      },
+      "reason": "Rear of train - for street exit."
+    },
+    {
+      "id": "stoneleigh-sb",
+      "line": "south western railway",
+      "alightAt": "Stoneleigh",
+      "platforms": ["2"],
+      "platformNote": "southbound trains from London Waterloo",
+      "trainImageHint": "front",
+      "requiredStations": ["Wimbledon", "Worcester Park"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": "right"
+      },
+      "reason": "Front of train - for street exit."
+    },
+
+
     {
       "id": "tl-stp-sb",
       "line": "thameslink",
