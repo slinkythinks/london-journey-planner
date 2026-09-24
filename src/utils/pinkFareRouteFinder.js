@@ -51,7 +51,7 @@ const ZONE1_STATIONS = [
  'knightsbridge','marylebone', 'monument', 'moorgate',
  'paddington', 'pimlico', 'queensway', 'southwark',
   'temple', 'tower hill', 'vauxhall', 'victoria', 
-  'waterloo', 'westminster', 'bayswater', 'cannon'
+  'waterloo', 'westminster', 'bayswater', 'cannon', 'london bridge', 'pancras'
 ];
 
 function isNationalRailMode(value) {
@@ -69,14 +69,6 @@ function isTubeLikeMode(value) {
     'hammersmith city', 'waterloo city', 'waterloo & city', 'central'
   ].includes(mode)
 }
-
-const TUBE_LIKE_MODES = [
-  'tube', 'dlr', 'overground', 'elizabeth-line', 'elizabeth',
-  'windrush', 'lioness', 'mildmay', 'weaver', 'suffragette',
-  'liberty', 'northern', 'piccadilly', 'district', 'circle',
-  'victoria', 'bakerloo', 'jubilee', 'metropolitan',
-  'hammersmith-city', 'waterloo-city', 'waterloo & city', 'central'
-];
 
 const OSI_PAIRS = Array.isArray(osiData?.osiPairs)
   ? osiData.osiPairs.map(pair => [pair.station1, pair.station2])
