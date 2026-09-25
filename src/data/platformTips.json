@@ -6838,7 +6838,7 @@
       {
             "carriage": 4,
             "door": 1,
-            "side": null
+            "side": "right"
       },
       "reason": "Go down stairs for street exit and any interchange."
     },
