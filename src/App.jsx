@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Analytics } from "@vercel/analytics/react"
-import { Clock3, CreditCard, Lightbulb, MapPinned, TrainFront, Bus } from 'lucide-react'
+import { Clock3, CreditCard, Lightbulb, MapPinned, TrainFront, Bus, Signal,  Wifi, } from 'lucide-react'
 import { CaretDoubleLeftIcon , CaretDoubleRightIcon, BoatIcon, BusIcon, TramIcon, TrainIcon, TrainRegionalIcon, TrainSimpleIcon, SubwayIcon, CoinsIcon, ContactlessPaymentIcon } from '@phosphor-icons/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPersonWalking } from '@fortawesome/free-solid-svg-icons'
@@ -86,6 +86,11 @@ import gAMiddleImg from './assets/ga720_middle.png'
 import gAEndImg from './assets/ga720_end.png'
 import avantiImg from './assets/avanti.jpg'
 import lnerImg from './assets/lner.png'
+
+import {
+  MOBILE_SIGNAL_SECTIONS,
+  MOBILE_SIGNAL_WHOLE_LINES,
+} from './data/mobileSignalCoverage'
 
 // ─────────────────────────────────────────────
 // HELPER — Clean up station names from TfL data
@@ -3553,6 +3558,98 @@ function canonicaliseJourneyLine(leg) {
   return raw
 }
 
+function normaliseMobileSignalStationName(name) {
+  return cleanStationName(name)
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function isRailLegWithMobileSignalAtStop(leg, stop) {
+  const mode = String(leg?.mode?.name || leg?.mode?.id || '').toLowerCase()
+  const isRailLike = [
+    'tube',
+    'underground',
+    'overground',
+    'dlr',
+    'elizabeth',
+    'elizabeth-line',
+    'national-rail',
+  ].includes(mode)
+
+  if (!isRailLike) return false
+
+  const line = canonicaliseJourneyLine(leg)
+  if (!line) return false
+
+  // The complete Elizabeth line is covered; no individual-station records.
+  if (MOBILE_SIGNAL_WHOLE_LINES.has(line)) return true
+
+  const stopName = normaliseMobileSignalStationName(stop?.name || stop?.commonName || '')
+  if (!stopName) return false
+
+  return MOBILE_SIGNAL_SECTIONS.some(section => {
+    if (section.line !== line) return false
+
+    return section.stations.some(station =>
+      normaliseMobileSignalStationName(station) === stopName
+    )
+  })
+}
+
+function isNationalRailLeg(leg) {
+  const mode = String(
+    leg?.mode?.name || leg?.mode?.id || ''
+  )
+    .toLowerCase()
+    .trim()
+
+  return mode === 'national-rail'
+}
+
+function isRailLegWithMobileSignalBetweenStops(leg, fromStop, toStop) {
+  const mode = String(
+    leg?.mode?.name || leg?.mode?.id || ''
+  ).toLowerCase()
+
+  const isRailLike = [
+    'tube',
+    'underground',
+    'overground',
+    'dlr',
+    'elizabeth',
+    'elizabeth-line',
+    'national-rail',
+  ].includes(mode)
+
+  if (!isRailLike) return false
+
+  const line = canonicaliseJourneyLine(leg)
+  if (!line) return false
+
+  // Every section of the Elizabeth line is covered.
+  if (MOBILE_SIGNAL_WHOLE_LINES.has(line)) return true
+
+  const fromName = normaliseMobileSignalStationName(
+    fromStop?.name || fromStop?.commonName || ''
+  )
+  const toName = normaliseMobileSignalStationName(
+    toStop?.name || toStop?.commonName || ''
+  )
+
+  if (!fromName || !toName) return false
+
+  // Both ends must appear in the SAME configured coverage section.
+  return MOBILE_SIGNAL_SECTIONS.some(section => {
+    if (section.line !== line) return false
+
+    const stations = section.stations.map(normaliseMobileSignalStationName)
+
+    return stations.includes(fromName) && stations.includes(toName)
+  })
+}
+
 // ─────────────────────────────────────────────
 // NEW — Background image preloading
 //
@@ -3796,6 +3893,25 @@ function JourneyLeg({
   const numberOfStops = stops.length
   const intermediateStops = stops.slice(0, -1)
   const isDirect = numberOfStops <= 1
+  const departureHasMobileSignal = isRailLegWithMobileSignalAtStop(
+  leg,
+  leg.departurePoint
+)
+
+const arrivalHasMobileSignal = isRailLegWithMobileSignalAtStop(
+  leg,
+  leg.arrivalPoint
+)
+
+const firstCallingPoint = intermediateStops[0] || null
+
+const hasMobileSignalFromDepartureToFirstCallingPoint =
+  Boolean(firstCallingPoint) &&
+  isRailLegWithMobileSignalBetweenStops(
+    leg,
+    leg.departurePoint,
+    firstCallingPoint
+  )
 
   const showsSpecialNationalRailImage = Boolean(
     expandedView &&
@@ -3827,6 +3943,7 @@ function JourneyLeg({
   const isReplacementBus = isRailReplacementBusLeg(leg)
   const isLutonDart = isLutonAirportDartLeg(leg)
   const isLiveRailEligible = isDarwinEligibleLeg(leg) && !isReplacementBus && !isLutonDart
+  const showExpandedNationalRailWifi = expandedView && isNationalRailLeg(leg)
   const useFullWidthBusStopsOnMobile = isBus && !expandedView
 
   function StopsToggleControl({ variant }) {
@@ -4005,14 +4122,25 @@ function JourneyLeg({
           </div>
         </div>
 
-        {flatFarePillLabel ? (
-  <span
-    className="shrink-0 whitespace-nowrap rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 shadow-sm"
-    aria-label={`Verified flat fare ${flatFarePillLabel}`}
-  >
-    {flatFarePillLabel}
-  </span>
-) : null}
+        <div className="flex shrink-0 items-center gap-2">
+  {showExpandedNationalRailWifi ? (
+    <Wifi
+      size={18}
+      className="text-gray-500"
+      aria-label="Wi-Fi available on this National Rail service"
+    />
+  ) : null}
+
+  {flatFarePillLabel ? (
+    <span
+      className="whitespace-nowrap rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 shadow-sm"
+      aria-label={`Verified flat fare ${flatFarePillLabel}`}
+    >
+      {flatFarePillLabel}
+    </span>
+  ) : null}
+</div>
+
       </div>
 
              {!isReplacementBus && !isLutonDart && (
@@ -4034,7 +4162,13 @@ function JourneyLeg({
         : 'w-full'
     }`}
   >
-  <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
+<div
+  className={`journey-station-detail flex items-stretch gap-3 px-4 py-2 ${
+    showStops && !isBus && departureHasMobileSignal
+      ? 'bg-blue-100'
+      : 'bg-gray-50'
+  }`}
+>
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-green-500 shadow" />
               <div className="w-[3px] flex-1 bg-gray-300" />
@@ -4050,13 +4184,37 @@ function JourneyLeg({
                   <RailDepartureLiveTime service={liveService} detailed className="mt-1 hidden justify-start sm:flex" />
                 ) : null}
               </div>
-              {showDetailedCallingPointLiveTimes && liveService ? (
-                <RailDepartureLiveTime service={liveService} detailed className="shrink-0 sm:hidden" />
-              ) : liveService ? <RailDepartureLiveTime service={liveService} /> : null}
+  <div className="flex shrink-0 items-center gap-2">
+  {showStops && !isBus && departureHasMobileSignal ? (
+    <Signal
+      size={17}
+      className="text-blue-700"
+      aria-label="Mobile signal available"
+    />
+  ) : null}
+
+  {showDetailedCallingPointLiveTimes && liveService ? (
+    <RailDepartureLiveTime
+      service={liveService}
+      detailed
+      className="sm:hidden"
+    />
+  ) : liveService ? (
+    <RailDepartureLiveTime service={liveService} />
+  ) : null}
+</div>
             </div>
           </div>
 
-          <div className="hidden items-stretch gap-3 bg-gray-50 px-4 sm:flex">
+         <div
+  className={`hidden items-stretch gap-3 px-4 sm:flex ${
+    showStops &&
+    !isBus &&
+    hasMobileSignalFromDepartureToFirstCallingPoint
+      ? 'bg-blue-100'
+      : 'bg-gray-50'
+  }`}
+>
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="w-[3px] flex-1 bg-gray-300" />
             </div>
@@ -4066,10 +4224,16 @@ function JourneyLeg({
           </div>
 
           <div
-            className={`flex min-w-0 gap-2 bg-gray-50 py-1.5 sm:hidden ${
-              isBus && showStops ? 'items-stretch px-4' : 'items-start px-3'
-            }`}
-          >
+  className={`flex min-w-0 gap-2 py-1.5 sm:hidden ${
+    showStops &&
+    !isBus &&
+    hasMobileSignalFromDepartureToFirstCallingPoint
+      ? 'bg-blue-100'
+      : 'bg-gray-50'
+  } ${
+    isBus && showStops ? 'items-stretch px-4' : 'items-start px-3'
+  }`}
+>
             {isBus && showStops ? (
               <div className="flex min-w-0 flex-1 items-stretch self-stretch">
                 <div className="flex w-3 shrink-0 flex-col items-center self-stretch">
@@ -4089,49 +4253,91 @@ function JourneyLeg({
             </div>
           </div>
 
-          {!isDirect && showStops && intermediateStops.length > 0 && (
-            <div className="bg-gray-50">
-              {intermediateStops.map((stop, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-1">
-                  <div className="flex w-3 shrink-0 flex-col items-center">
-                    <div className="h-1.5 w-[3px] bg-gray-300" />
-                    <div className="h-2 w-2 rounded-full border border-gray-400 bg-gray-300" />
-                    <div className="h-1.5 w-[3px] bg-gray-300" />
-                  </div>
-                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm text-gray-500">
-                        {isBus
-                          ? cleanBusDisplayName(stop.name)
-                          : cleanStationName(stop.name)}
-                      </p>
-                      {isBus && getBusStopLetter(stop) ? <p className="text-xs text-gray-400">Bus stop {getBusStopLetter(stop)}</p> : null}
-                      {showDetailedCallingPointLiveTimes ? (
-                        <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} detailed className="mt-1 hidden justify-start sm:flex" />
-                      ) : null}
-                    </div>
-                    {showDetailedCallingPointLiveTimes ? (
-                      <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} detailed className="shrink-0 sm:hidden" />
-                    ) : <RailCallingPointLiveTime point={getLiveCallingPoint(liveService, stop)} />}
-                  </div>
-                </div>
-              ))}
+       {!isDirect && showStops && intermediateStops.length > 0 && (
+  <div className="bg-gray-50">
+    {intermediateStops.map((stop, i) => {
+      const hasMobileSignal = isRailLegWithMobileSignalAtStop(leg, stop)
 
-              {!isBus && (
-                <div className="flex items-center gap-3 px-4 py-1.5 sm:hidden">
-                  <div className="flex w-3 shrink-0 flex-col items-center">
-                    <div className="h-2 w-[3px] bg-gray-300" />
-                      <div className="h-3 w-3 rounded-full border-2 border-white bg-red-500 shadow" />
-                  </div>
-                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                    <p className="text-sm text-gray-500">{arrivalStation}</p>
-                    <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="shrink-0" />
-                  </div>
-                </div>
+      return (
+        <div
+          key={i}
+          className={`flex items-center gap-3 px-4 py-1 ${
+            !isBus && hasMobileSignal ? 'bg-blue-100' : 'bg-gray-50'
+          }`}
+        >
+          <div className="flex w-3 shrink-0 flex-col items-center">
+            <div className="h-1.5 w-[3px] bg-gray-300" />
+            <div className="h-2 w-2 rounded-full border border-gray-400 bg-gray-300" />
+            <div className="h-1.5 w-[3px] bg-gray-300" />
+          </div>
+
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-gray-500">
+                {isBus
+                  ? cleanBusDisplayName(stop.name)
+                  : cleanStationName(stop.name)}
+              </p>
+
+              {isBus && getBusStopLetter(stop) ? (
+                <p className="text-xs text-gray-400">
+                  Bus stop {getBusStopLetter(stop)}
+                </p>
+              ) : null}
+
+              {showDetailedCallingPointLiveTimes ? (
+                <RailCallingPointLiveTime
+                  point={getLiveCallingPoint(liveService, stop)}
+                  detailed
+                  className="mt-1 hidden justify-start sm:flex"
+                />
+              ) : null}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {!isBus && hasMobileSignal ? (
+                <Signal
+                  size={17}
+                  className="text-blue-700"
+                  aria-label="Mobile signal available"
+                />
+              ) : null}
+
+              {showDetailedCallingPointLiveTimes ? (
+                <RailCallingPointLiveTime
+                  point={getLiveCallingPoint(liveService, stop)}
+                  detailed
+                  className="sm:hidden"
+                />
+              ) : (
+                <RailCallingPointLiveTime
+                  point={getLiveCallingPoint(liveService, stop)}
+                />
               )}
             </div>
-          )}
+          </div>
+        </div>
+      )
+    })}
 
+    {!isBus && (
+      <div className="flex items-center gap-3 px-4 py-1.5 sm:hidden">
+        <div className="flex w-3 shrink-0 flex-col items-center">
+          <div className="h-2 w-[3px] bg-gray-300" />
+          <div className="h-3 w-3 rounded-full border-2 border-white bg-red-500 shadow" />
+        </div>
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+          <p className="text-sm text-gray-500">{arrivalStation}</p>
+          <RailCallingPointLiveTime
+            point={arrivalLivePoint}
+            detailed
+            className="shrink-0"
+          />
+        </div>
+      </div>
+    )}
+  </div>
+)}
           {/* A direct (one-stop) expanded mobile rail journey has no intermediate
               calling-point rows. When the blue one-stop disclosure is opened, show
               the same red-dot destination preview and Darwin clock/status that a
@@ -4158,7 +4364,13 @@ function JourneyLeg({
             </div>
           )}
 
-          <div className="journey-station-detail flex items-stretch gap-3 bg-gray-50 px-4 py-2">
+          <div
+  className={`journey-station-detail flex items-stretch gap-3 px-4 py-2 ${
+    showStops && !isBus && arrivalHasMobileSignal
+      ? 'bg-blue-100'
+      : 'bg-gray-50'
+  }`}
+>
             <div className="flex w-3 shrink-0 flex-col items-center">
               <div className="w-[3px] flex-1 bg-gray-300" />
               <div className="h-3 w-3 shrink-0 rounded-full border-2 border-white bg-red-500 shadow" />
@@ -4178,9 +4390,25 @@ function JourneyLeg({
                   <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="mt-1 hidden justify-start sm:flex" />
                 ) : null}
               </div>
-              {showDetailedCallingPointLiveTimes ? (
-                <RailCallingPointLiveTime point={arrivalLivePoint} detailed className="shrink-0 sm:hidden" />
-              ) : <RailCallingPointLiveTime point={arrivalLivePoint} />}
+           <div className="flex shrink-0 items-center gap-2">
+  {showStops && !isBus && arrivalHasMobileSignal ? (
+    <Signal
+      size={17}
+      className="text-blue-700"
+      aria-label="Mobile signal available"
+    />
+  ) : null}
+
+  {showDetailedCallingPointLiveTimes ? (
+    <RailCallingPointLiveTime
+      point={arrivalLivePoint}
+      detailed
+      className="sm:hidden"
+    />
+  ) : (
+    <RailCallingPointLiveTime point={arrivalLivePoint} />
+  )}
+</div>
             </div>
           </div>
         </div>

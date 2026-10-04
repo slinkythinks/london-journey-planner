@@ -3382,8 +3382,8 @@
         "connectingLine": "Piccadilly"
       },
       "position": {
-        "carriage": 6,
-        "door": 3,
+        "carriage": 3,
+        "door": 1,
         "totalCarriages": 7,
         "side": null
       },
@@ -3442,8 +3442,8 @@
         "connectingLine": "Piccadilly"
       },
       "position": {
-        "carriage": 6,
-        "door": 3,
+        "carriage": 3,
+        "door": 1,
         "totalCarriages": 7,
         "side": null
       },
@@ -3502,8 +3502,8 @@
         "connectingLine": "Piccadilly"
       },
       "position": {
-        "carriage": 6,
-        "door": 3,
+        "carriage": 3,
+        "door": 1,
         "totalCarriages": 7,
         "side": null
       },
@@ -5221,7 +5221,7 @@
         "connectingLine": null
       },
       "position": {
-        "carriage": 2,
+        "carriage": 3,
         "door": 2,
         "totalCarriages": 7,
         "side": "right"
