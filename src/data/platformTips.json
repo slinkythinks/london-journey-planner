@@ -5429,7 +5429,23 @@
 
 
 
-
+     {
+      "id": "knight-wb",
+      "line": "piccadilly",
+      "previousStop": "Hyde Park Corner",
+      "alightAt": "Knightsbridge",
+      "connection": {
+        "type": "interchange",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 3,
+        "door": 4,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
 
     {
       "id": "hpc-eb1",
@@ -5535,6 +5551,42 @@
       },
       "reason": "Go up stairs for street exit"
     },
+    {
+      "id": "piccirc-exit-eb1",
+      "line": "piccadilly",
+      "previousStop": "Green Park",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": "bakerloo"
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
+    {
+      "id": "piccirc-exit-eb2",
+      "line": "piccadilly",
+      "previousStop": "Green Park",
+      "alightAt": "Piccadilly Circus",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 6,
+        "side": "right"
+      },
+      "reason": "Follow signs"
+    },
+
+
 
     {
       "id": "leisq-picceb2",
