@@ -3582,14 +3582,14 @@
         "carriage": 1,
         "door": 2,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For south exit (Warwick Road)"
       },
        {
-        "carriage": 7,
-        "door": 3,
+        "carriage": 6,
+        "door": 2,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For main eastern exit (Earl's Court Road)"
       }],
       "reason": "Choose exit based on your onward direction"
@@ -3607,14 +3607,14 @@
         "carriage": 1,
         "door": 2,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For south exit (Warwick Road)"
       },
        {
-        "carriage": 7,
-        "door": 3,
+        "carriage": 6,
+        "door": 2,
         "totalCarriages": 7,
-        "side": "right",
+        "side": null,
         "label": "For main eastern exit (Earl's Court Road)"
       }],
       "reason": "Choose exit based on your onward direction"
@@ -3632,7 +3632,7 @@
         "carriage": 3,
         "door": 2,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Take stairs down for Piccadilly line"
     },
@@ -3649,7 +3649,7 @@
         "carriage": 3,
         "door": 2,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Take stairs down for Piccadilly line"
     },
@@ -3666,7 +3666,7 @@
         "carriage": 1,
         "door": 2,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Best for connecting bridge for any District train. There is direct cross-platform interchange for any eastbound District line train towards Edgware Road or via South Kensington and beyond."
     },
@@ -3683,7 +3683,7 @@
         "carriage": 1,
         "door": 2,
         "totalCarriages": 7,
-        "side": "left"
+        "side": null
       },
       "reason": "Best for connecting bridge for any District train. There is direct cross-platform interchange for any eastbound District line train towards Edgware Road or via South Kensington and beyond."
     },
@@ -3704,6 +3704,40 @@
         "side": "left"
       },
       "reason": "Towards front of train - up stairs for Mildmay Overground connections or street exit"
+    },
+    {
+      "id": "westbrom-sbdt",
+      "line": "district",
+      "previousStop": "Earl's Court",
+      "alightAt": "West Brompton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["national-rail", "mildmay"]
+      },
+      "position": {
+        "carriage": 7,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Towards back of train - go up stairs for train connections."
+    },
+    {
+      "id": "westbrom-sbdt2",
+      "line": "district",
+      "previousStop": "Earl's Court",
+      "alightAt": "West Brompton",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 3,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Very back of train - go up stairs for street exit."
     },
 
     {
