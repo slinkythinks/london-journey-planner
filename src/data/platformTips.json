@@ -1216,7 +1216,7 @@
       "reason": "Follow signs for street exit."
     },
     {
-      "id": "pimlico-nb",
+      "id": "pimlico-sb",
       "line": "victoria",
       "previousStop": "Victoria",
       "alightAt": "Pimlico",

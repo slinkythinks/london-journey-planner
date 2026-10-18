@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Lightbulb, Search, X } from 'lucide-react'
-import { searchStations } from '../api/tfl'
 import { searchOfflinePlatformTipStations } from '../data/platformTipStationIndex'
 import { isNationalRailLikeValue } from '../utils/nationalRail'
 
@@ -521,7 +520,7 @@ function PlatformTipsSearch({ onSelection }) {
     }
   }, [])
 
-  const handleStationSearch = async (query) => {
+  const handleStationSearch = (query) => {
     setSearchQuery(query)
     setSelectedStation(null)
 
@@ -530,29 +529,10 @@ function PlatformTipsSearch({ onSelection }) {
       return
     }
 
-    // Offline search is deliberately limited to stations that have authored
-    // platform tips in platformTips.json. No TfL request is attempted.
-    if (!isOnline) {
-      const offlineResults = searchOfflinePlatformTipStations(query)
-      setSearchResults(buildMergedPlatformTipsSearchResults(offlineResults, query))
-      return
-    }
-
-    try {
-      const results = await searchStations(query)
-      const transitStations = results.filter(station =>
-        !station.isAddress &&
-        station.modes?.some(mode =>
-          ['tube', 'elizabeth-line', 'overground', 'dlr', 'national-rail', 'international-rail']
-            .includes(String(mode || '').toLowerCase())
-        )
-      )
-
-      setSearchResults(buildMergedPlatformTipsSearchResults(transitStations, query))
-    } catch (error) {
-      console.error('Station search failed:', error)
-      setSearchResults([])
-    }
+    // Platform tips are deliberately limited to stations with authored tips,
+    // regardless of connectivity. No TfL request is needed for this search.
+    const offlineResults = searchOfflinePlatformTipStations(query)
+    setSearchResults(buildMergedPlatformTipsSearchResults(offlineResults, query))
   }
 
   const handleSelectStation = (station) => {
