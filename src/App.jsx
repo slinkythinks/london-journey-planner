@@ -7640,7 +7640,6 @@ function App() {
 
       <div className="flex flex-1 flex-col rounded-xl border border-dashed border-gray-200 bg-gray-50/80 px-4 py-5 lg:hidden">
         <div className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-500">
-          <span className="text-base">🚌</span>
           <span>Preparing your results…</span>
         </div>
 
