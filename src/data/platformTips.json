@@ -6962,11 +6962,11 @@
 
 
     {
-      "id": "balham-p3",
+      "id": "balham-p2nb",
       "line": "southern",
       "alightAt": "Balham",
       "platforms": ["2"],
-      "platformNote": "towards London Victoria",
+      "platformNote": "northbound Southern trainstowards London Victoria",
       "requiredStations": ["Mitcham Eastfields", "Streatham Common", "Streatham Hill"],
       "connection": {
         "type": "exit",
@@ -6974,9 +6974,29 @@
       },
       "position": 
       {
-            "carriage": 4,
-            "door": 1,
+            "carriage": 3,
+            "door": 2,
             "side": "right"
+      },
+      "reason": "Go down stairs for street exit and any interchange."
+    },
+    {
+      "id": "balham-p1sb",
+      "line": "southern",
+      "alightAt": "Balham",
+      "platforms": ["1"],
+      "platformNote": "southbound Southern trains",
+      "requiredStations": ["Wandsworth Common", "Clapham Junction"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 7,
+            "door": 2,
+            "side": "right",
+            "formation": [8]
       },
       "reason": "Go down stairs for street exit and any interchange."
     },
