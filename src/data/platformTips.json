@@ -6959,29 +6959,8 @@
 
 
 
-
-
-    {
-      "id": "balham-p2nb",
-      "line": "southern",
-      "alightAt": "Balham",
-      "platforms": ["2"],
-      "platformNote": "northbound Southern trainstowards London Victoria",
-      "requiredStations": ["Mitcham Eastfields", "Streatham Common", "Streatham Hill"],
-      "connection": {
-        "type": "exit",
-        "connectingLine": null
-      },
-      "position": 
-      {
-            "carriage": 3,
-            "door": 2,
-            "side": "right"
-      },
-      "reason": "Go down stairs for street exit and any interchange."
-    },
-    {
-      "id": "balham-p1sb",
+    
+     { "id": "balham-p1sb",
       "line": "southern",
       "alightAt": "Balham",
       "platforms": ["1"],
@@ -7000,6 +6979,27 @@
       },
       "reason": "Go down stairs for street exit and any interchange."
     },
+
+    {
+      "id": "balham-p2nb",
+      "line": "southern",
+      "alightAt": "Balham",
+      "platforms": ["2"],
+      "platformNote": "northbound Southern trains towards London Victoria",
+      "requiredStations": ["Mitcham Eastfields", "Streatham Common", "Streatham Hill"],
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": 
+      {
+            "carriage": 3,
+            "door": 2,
+            "side": "right"
+      },
+      "reason": "Go down stairs for street exit and any interchange."
+    },
+    
 
 
 
