@@ -2982,6 +2982,49 @@
 
 
 
+
+
+
+    {
+      "id": "edgwareroad-hc-eb",
+      "line": ["hammersmith-city", "circle"],
+      "previousStop": "Paddington (H&C Line)",
+      "alightAt": "Edgware Road (Circle Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["district", "circle", "hammersmith-city"]
+      },
+      "position": {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Go up stairs for any interchange"
+    },
+    {
+      "id": "edgwareroad-hc-ebexit",
+      "line": ["hammersmith-city", "circle"],
+      "previousStop": "Paddington (H&C Line)",
+      "alightAt": "Edgware Road (Circle Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "right"
+      },
+      "reason": "Go up stairs for street exit"
+    },
+
+
+
+
+
+
     {
       "id": "bakerst-hc-eb",
       "line": ["circle", "hammersmith-city"],
@@ -2999,12 +3042,6 @@
       },
       "reason": "Follow signs"
     },
-
-
-
-
-
-
 
 
     {
@@ -3040,6 +3077,151 @@
         "side": "left"
       },
       "reason": "Follow signs"
+    },
+
+    
+    {
+      "id": "gpst-eb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "Baker Street",
+      "alightAt": "Great Portland Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "gpst-ebmet",
+      "line": ["metropolitan"],
+      "previousStop": "Baker Street",
+      "alightAt": "Great Portland Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "gpst-wb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "Euston Square",
+      "alightAt": "Great Portland Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "gpst-wb2",
+      "line": ["metropolitan"],
+      "previousStop": "Euston Square",
+      "alightAt": "Great Portland Street",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+
+
+
+
+
+
+    
+    {
+      "id": "eusq-eb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "Great Portland Street",
+      "alightAt": "Euston Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "eusq-ebmet",
+      "line": ["metropolitan"],
+      "previousStop": "Great Portland Street",
+      "alightAt": "Euston Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 6,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "eusq-wb",
+      "line": ["circle", "hammersmith-city"],
+      "previousStop": "King's Cross St. Pancras",
+      "alightAt": "Euston Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
+    },
+    {
+      "id": "eusq-wb2",
+      "line": ["metropolitan"],
+      "previousStop": "King's Cross St. Pancras",
+      "alightAt": "Euston Square",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 2,
+        "door": 1,
+        "totalCarriages": 8,
+        "side": "left"
+      },
+      "reason": "Approximate - follow signs"
     },
 
 
@@ -3883,6 +4065,53 @@
       },
       "reason": "Very front of train - for Euston Road exit and best for any interchange."
     },
+
+
+
+
+
+
+
+
+
+
+
+    {
+      "id": "edgwareroad-cd-eb",
+      "line": ["district", "circle"],
+      "previousStop": "Paddington",
+      "alightAt": "Edgware Road (Circle Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": ["district", "circle", "hammersmith-city"]
+      },
+      "position": {
+        "carriage": 5,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Go up stairs for any interchange"
+    },
+    {
+      "id": "edgwareroad-cd-ebexit",
+      "line": ["district", "circle"],
+      "previousStop": "Paddington",
+      "alightAt": "Edgware Road (Circle Line)",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "totalCarriages": 7,
+        "side": null
+      },
+      "reason": "Go up stairs for street exit"
+    },
+
+
 
 
 
