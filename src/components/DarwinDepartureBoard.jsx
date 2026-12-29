@@ -177,6 +177,8 @@ const DARWIN_OPERATOR_META = {
   ga: { label: 'Greater Anglia', lineId: 'greater anglia' },
   greateranglia: { label: 'Greater Anglia', lineId: 'greater anglia' },
   'greater anglia': { label: 'Greater Anglia', lineId: 'greater anglia' },
+  gx: { label: 'Gatwick Express', lineId: 'gatwick express' },
+  'gatwick express': { label: 'Gatwick Express', lineId: 'gatwick express' },
   lner: { label: 'LNER', lineId: 'london north eastern railway' },
   'london north eastern railway': {
     label: 'LNER',
@@ -239,7 +241,9 @@ function getDarwinOperatorMeta(departure) {
   }
 
   const nameMatch = Object.entries(DARWIN_OPERATOR_META).find(([key]) =>
-    operatorName && (operatorName.includes(key) || key.includes(operatorName))
+    key.length > 3 &&
+    operatorName.length > 3 &&
+    (operatorName.includes(key) || key.includes(operatorName))
   )?.[1]
 
   if (nameMatch) {
