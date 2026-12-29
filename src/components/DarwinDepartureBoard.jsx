@@ -53,17 +53,40 @@ function LoadingPill({ value }) {
   );
 }
 
-function LinePill({ lineId, label, colour }) {
+function LinePill({ lineId, label, colour, onClick, active = true }) {
   const key = String(lineId || '').toLowerCase()
   const resolvedColour = colour || LINE_COLOURS[key] || '#4e4e4e'
 
+  const className = `rounded-lg px-3 py-1.5 text-sm font-bold ${
+    onClick
+      ? `cursor-pointer transition-opacity hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-700 ${
+          active ? 'opacity-100' : 'opacity-45'
+        }`
+      : ''
+  }`
+  const style = {
+    backgroundColor: resolvedColour,
+    color: '#ffffff',
+  }
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={className}
+        style={style}
+        aria-pressed={active}
+        onClick={onClick}
+      >
+        {label}
+      </button>
+    )
+  }
+
   return (
     <span
-      className="rounded-lg px-3 py-1.5 text-sm font-bold"
-      style={{
-        backgroundColor: resolvedColour,
-        color: '#ffffff',
-      }}
+      className={className}
+      style={style}
     >
       {label}
     </span>
@@ -257,6 +280,11 @@ function getDisplayedDarwinOperatorPills(departures) {
     .filter(Boolean)
 }
 
+function getDarwinOperatorFilterKey(departure) {
+  const meta = getDarwinOperatorMeta(departure)
+  return `${meta.label.toLowerCase()}|${meta.colour}`
+}
+
 function getBranchPortionLabel(index, branchCount, coachCount) {
   const safeCoachCount = Number(coachCount)
 
@@ -326,7 +354,7 @@ function CallingPointsPanel({ departure }) {
     ) : (
       <div className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
         <div className="hidden grid-cols-[1.6fr_0.7fr_1fr] gap-3 bg-gray-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-500 sm:grid">
-          <span>Calling point</span>
+          <span>Calling points</span>
           <span>ST</span>
           <span>Live</span>
         </div>
@@ -452,7 +480,7 @@ function CallingPointsPanel({ departure }) {
                       {cleanStationName(branch.destination || 'Unknown destination')}
                     </span>
                   ) : (
-                    <div className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                    <div className="text-xs font-bold uppercase tracking-wide text-gray-500 sm:hidden">
                       Calling points
                     </div>
                   )}
@@ -669,6 +697,11 @@ function DepartureRow({ departure, expanded, onToggle }) {
 
 function DarwinDepartureBoard({ data }) {
   const [expandedIds, setExpandedIds] = useState([]);
+  const [selectedOperatorKeys, setSelectedOperatorKeys] = useState(null);
+
+  useEffect(() => {
+    setSelectedOperatorKeys(null);
+  }, [data?.crs, data?.stationName]);
 
   if (!data) return null;
 
@@ -695,6 +728,26 @@ function DarwinDepartureBoard({ data }) {
   const elizabethDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'elizabeth');
   const overgroundDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'overground');
   const nationalRailDepartures = departures.filter((departure) => getDarwinLineMeta(departure).type === 'national-rail');
+  const operatorPills = getDisplayedDarwinOperatorPills(nationalRailDepartures);
+  const visibleNationalRailDepartures = selectedOperatorKeys
+    ? nationalRailDepartures.filter(departure =>
+        selectedOperatorKeys.includes(getDarwinOperatorFilterKey(departure))
+      )
+    : nationalRailDepartures;
+
+  function toggleOperator(key) {
+    setSelectedOperatorKeys(current => {
+      if (current === null) return [key];
+
+      if (current.includes(key)) {
+        if (current.length === 1) return null;
+        return current.filter(operatorKey => operatorKey !== key);
+      }
+
+      const next = [...current, key];
+      return next.length === operatorPills.length ? null : next;
+    });
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -733,12 +786,14 @@ function DarwinDepartureBoard({ data }) {
   <div className="bg-white rounded-xl shadow-md overflow-hidden">
     <div className="bg-gray-200 border-b border-gray-300 px-4 py-3">
       <div className="flex flex-wrap gap-2">
-        {getDisplayedDarwinOperatorPills(nationalRailDepartures).map(pill => (
+      {operatorPills.map(pill => (
           <LinePill
             key={pill.key}
             lineId={pill.lineId}
             label={pill.label}
             colour={pill.colour}
+          active={selectedOperatorKeys === null || selectedOperatorKeys.includes(pill.key)}
+          onClick={() => toggleOperator(pill.key)}
           />
         ))}
       </div>
@@ -755,7 +810,7 @@ function DarwinDepartureBoard({ data }) {
     </div>
 
     <div className="divide-y divide-gray-100">
-      {nationalRailDepartures.map(departure => (
+      {visibleNationalRailDepartures.map(departure => (
         <DepartureRow
           key={departure.id}
           departure={departure}

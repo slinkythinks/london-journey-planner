@@ -7508,6 +7508,7 @@
     "alightAt": "Clapham Junction",
     "platforms": ["14"],
     "trainImageHint": "middle",
+    "requiredStations": ["Balham", "Wandsworth Common"],
     "connection": {
       "type": "exit",
       "connectingLine": null
@@ -7736,11 +7737,11 @@
         },
         {
           "label": "For interchange bridge or side exit to Croydon Town Centre",
-          "carriage": 8,
+          "carriage": 7,
           "door": 1,
           "side": "left",
           "formation": [8],
-          "trainImageHint": "rear"
+          "trainImageHint": "middle"
         },{
           "label": "For main exit, tram and bus connections",
           "carriage": 2,
@@ -7756,6 +7757,35 @@
           "side": "left",
           "formation": [12],
           "trainImageHint": "middle"
+        }
+      ]
+    },
+    {
+      "id": "sn-ecr-p4",
+      "line": "southern",
+      "alightAt": "East Croydon",
+      "platforms": ["4"],
+      "platformNote": "trains towards London",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 5,
+          "door": 2,
+          "side": "left",
+          "formation": [10],
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": "rear",
+          "door": 2,
+          "side": "left",
+          "formation": [4,5,8,10],
+          "trainImageHint": "rear"
         }
       ]
     },
@@ -7973,7 +8003,7 @@
           "label": "For escalators up to airport terminal",
           "carriage": 3,
           "door": 1,
-          "formation": [12],
+          "formation": [8, 12],
           "side": "left",
           "trainImageHint": "middle"
         },
@@ -7983,7 +8013,7 @@
           "door": 2,
           "side": "left",
           "trainImageHint": "middle",
-          "formation": [12]
+          "formation": [8, 12]
         },
         {
           "label": "For lift access to airport terminal",
@@ -7991,7 +8021,45 @@
           "door": 1,
           "side": "left",
           "trainImageHint": "middle",
-          "formation": [12]
+          "formation": [8, 12]
+        }
+      ]
+    },
+
+    {
+      "id": "gtw-sn-p7",
+      "line": "southern",
+      "alightAt": "Gatwick Airport",
+      "platforms": ["7"],
+      "platformNote": "from London",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": [
+        {
+          "label": "For escalators up to airport terminal",
+          "carriage": 3,
+          "door": 1,
+          "formation": [8, 12],
+          "side": "left",
+          "trainImageHint": "middle"
+        },
+        {
+          "label": "For escalators up to airport terminal",
+          "carriage": 6,
+          "door": 2,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [8, 12]
+        },
+        {
+          "label": "For lift access to airport terminal",
+          "carriage": 5,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [8, 12]
         }
       ]
     },
@@ -8236,13 +8304,38 @@
           "trainImageHint": "middle",
           "formation": [5]
         },
+        {
+          "carriage": 7,
+          "door": 1,
+          "side": "left",
+          "trainImageHint": "middle",
+          "formation": [8]
+        },
       {
           "carriage": 9,
           "door": 1,
           "side": "left",
           "trainImageHint": "middle",
           "formation": [10]
-      }]
+      }],
+      "reason": "Towards back of train - for exit or stairs down for interchange."
+    },
+    {
+      "id": "sn8-nwd-p2",
+      "line": "southern",
+      "alightAt": "Norwood Junction",
+      "platforms": ["3"],
+      "trainImageHint": "middle",
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 7,
+        "door": 2,
+        "side": "left"
+      },
+      "reason": "Approximate - go down stairs for street exit or interchange."
     },
     {
       "id": "nwd-exit-windrush-nb",

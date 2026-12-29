@@ -379,10 +379,6 @@ function getFareInfo(journey) {
   if (totalCost === null || totalCost === undefined) return null
 
   const firstFare = journey.fare?.fares?.[0]
-  const rawCrossedOutFare = journey.fare?.crossedOutFare
-  const crossedOutFare = rawCrossedOutFare != null && rawCrossedOutFare !== totalCost
-    ? rawCrossedOutFare
-    : null
   const requiresContactless = journeyRequiresContactless(journey)
 
   // ── Only show zone if it's a valid positive integer ──
@@ -400,8 +396,6 @@ function getFareInfo(journey) {
   return {
     cost: formatFare(totalCost),
     rawCost: totalCost,
-    crossedOutCost: crossedOutFare ? formatFare(crossedOutFare) : null,
-    hasMismatch: !!crossedOutFare,
     lowZone: validZone ? lowZone : null,
     highZone: validZone ? highZone : null,
     paymentMethod: journey.fare?.paymentMethod === 'CONTACTLESS' || requiresContactless
@@ -4642,14 +4636,6 @@ function ExpandedJourney({
                   <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
                     {fareInfo.cost}
                   </span>
-                  {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
-                    <span
-                      title="Alternative fare calculation"
-                      className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
-                    >
-                      {fareInfo.crossedOutCost}
-                    </span>
-                  )}
                 </div>
               ) : (
                 <span className="text-xs text-gray-400 italic">Fare not available</span>
@@ -4953,15 +4939,6 @@ function JourneyGroup({ journeys, groupIndex, onSelect, isCheapest = false, isAl
             <span className="bg-blue-50 text-blue-700 text-base font-bold px-2.5 py-1 rounded-full border border-blue-100">
               {fareInfo.cost}
             </span>
-            {/* Crossed out fare if mismatch */}
-            {fareInfo.hasMismatch && fareInfo.crossedOutCost && (
-              <span
-                title="Alternative fare calculation"
-                className="bg-gray-100 text-gray-400 text-xs px-2 py-1 rounded-full line-through"
-              >
-                {fareInfo.crossedOutCost}
-              </span>
-            )}
           </div>
         ) : (
           <span className="text-xs text-gray-400 italic">
