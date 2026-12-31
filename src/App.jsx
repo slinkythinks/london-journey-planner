@@ -3560,6 +3560,15 @@ function normaliseMobileSignalStationName(name) {
     .trim()
 }
 
+function getMobileSignalStationNames(stop) {
+  return [...new Set(
+    [stop?.commonName, stop?.name]
+      .filter(Boolean)
+      .map(normaliseMobileSignalStationName)
+      .filter(Boolean)
+  )]
+}
+
 function isRailLegWithMobileSignalAtStop(leg, stop) {
   const mode = String(leg?.mode?.name || leg?.mode?.id || '').toLowerCase()
   const isRailLike = [
@@ -3580,15 +3589,14 @@ function isRailLegWithMobileSignalAtStop(leg, stop) {
   // The complete Elizabeth line is covered; no individual-station records.
   if (MOBILE_SIGNAL_WHOLE_LINES.has(line)) return true
 
-  const stopName = normaliseMobileSignalStationName(stop?.name || stop?.commonName || '')
-  if (!stopName) return false
+  const stopNames = getMobileSignalStationNames(stop)
+  if (stopNames.length === 0) return false
 
   return MOBILE_SIGNAL_SECTIONS.some(section => {
     if (section.line !== line) return false
 
-    return section.stations.some(station =>
-      normaliseMobileSignalStationName(station) === stopName
-    )
+    const sectionNames = section.stations.map(normaliseMobileSignalStationName)
+    return stopNames.some(stopName => sectionNames.includes(stopName))
   })
 }
 
@@ -3625,14 +3633,10 @@ function isRailLegWithMobileSignalBetweenStops(leg, fromStop, toStop) {
   // Every section of the Elizabeth line is covered.
   if (MOBILE_SIGNAL_WHOLE_LINES.has(line)) return true
 
-  const fromName = normaliseMobileSignalStationName(
-    fromStop?.name || fromStop?.commonName || ''
-  )
-  const toName = normaliseMobileSignalStationName(
-    toStop?.name || toStop?.commonName || ''
-  )
+  const fromNames = getMobileSignalStationNames(fromStop)
+  const toNames = getMobileSignalStationNames(toStop)
 
-  if (!fromName || !toName) return false
+  if (fromNames.length === 0 || toNames.length === 0) return false
 
   // Both ends must appear in the SAME configured coverage section.
   return MOBILE_SIGNAL_SECTIONS.some(section => {
@@ -3640,7 +3644,8 @@ function isRailLegWithMobileSignalBetweenStops(leg, fromStop, toStop) {
 
     const stations = section.stations.map(normaliseMobileSignalStationName)
 
-    return stations.includes(fromName) && stations.includes(toName)
+    return fromNames.some(name => stations.includes(name)) &&
+      toNames.some(name => stations.includes(name))
   })
 }
 

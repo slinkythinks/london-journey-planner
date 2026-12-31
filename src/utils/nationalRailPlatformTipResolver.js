@@ -44,11 +44,10 @@ function getLivePreviousStop(leg) {
 }
 
 // ─────────────────────────────────────────────
-// NEW — All live calling-point names strictly BEFORE the leg's alighting
-// station, taken from the live Darwin service itself (not the planned
-// route). Used to check a tip's `requiredStations` condition against what
-// this specific live service actually did — proving the route pattern
-// even when the arrival platform itself has not been confirmed yet.
+// All live calling-point names strictly BEFORE the leg's alighting station,
+// taken from this Darwin service rather than the planned route. They prove
+// the route pattern for `requiredStations`, whether or not its arrival
+// platform is confirmed.
 // Fails safe (returns []) if the alighting point can't be located in the
 // live calling points, so it never wrongly satisfies a requiredStations
 // check.
@@ -426,23 +425,24 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
 
     const platformConditions = getArrivalPlatformConditions(tip)
 
-    // ── NEW — infer the platform from `requiredStations` ──
-    // When the live arrival platform is not yet known, a tip can still be
-    // shown if its `requiredStations` condition is satisfied by this
-    // service's ACTUAL live calling points (proving the specific route
-    // pattern) AND the live formation is known (collapsing the tip's
-    // position list to a single, unambiguous entry). This is only ever a
-    // bypass of the "unknown platform" gate — every other condition below
-    // (line, previousStop, connection, terminatesAtAlight, samePlatform,
-    // unsafeFormation) still applies as normal.
+    // `requiredStations` distinguishes route patterns and must match this
+    // service's actual calling points even when its arrival platform is known.
+    const requiredStations = Array.isArray(tip?.requiredStations)
+      ? tip.requiredStations
+      : []
+    const requiredStationMatch = requiredStations.length > 0 &&
+      includesAnyNormalised(requiredStations, livePriorCallingPoints)
+
+    if (requiredStations.length > 0 && !requiredStationMatch) return []
+
+    // When the live arrival platform is unknown, a matching route pattern
+    // can still verify the platform if formation is known.
     let inferredFromRequiredStations = false
 
     if (!arrivalPlatform) {
       const canInferFromRequiredStations =
         formationKnown &&
-        Array.isArray(tip?.requiredStations) &&
-        tip.requiredStations.length > 0 &&
-        includesAnyNormalised(tip.requiredStations, livePriorCallingPoints)
+        requiredStationMatch
 
       if (canInferFromRequiredStations) {
         inferredFromRequiredStations = true
