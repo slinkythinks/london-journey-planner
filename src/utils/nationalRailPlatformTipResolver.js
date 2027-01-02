@@ -44,13 +44,10 @@ function getLivePreviousStop(leg) {
 }
 
 // ─────────────────────────────────────────────
-// All live calling-point names strictly BEFORE the leg's alighting station,
-// taken from this Darwin service rather than the planned route. They prove
-// the route pattern for `requiredStations`, whether or not its arrival
-// platform is confirmed.
-// Fails safe (returns []) if the alighting point can't be located in the
-// live calling points, so it never wrongly satisfies a requiredStations
-// check.
+// Live stops before alighting, used to infer platform advice when Darwin
+// has not confirmed an arrival platform. The matched boarding station is
+// included because it may be the service origin and absent from callingPoints.
+// Fails safe if the alighting point is missing from the live calling points.
 // ─────────────────────────────────────────────
 function getLiveCallingPointNamesBeforeAlight(leg) {
   const service = leg?.liveRail?.service
@@ -62,9 +59,17 @@ function getLiveCallingPointNamesBeforeAlight(leg) {
     normalise(point?.name) === targetName
   )
 
-  if (index <= 0) return []
+  if (index < 0) return []
 
-  return points.slice(0, index).map(point => normalise(point?.name)).filter(Boolean)
+  const departurePoint = leg?.departurePoint
+  const departureIsAlight =
+    (targetCrs && String(departurePoint?.crs || '').toUpperCase() === targetCrs) ||
+    normalise(departurePoint?.commonName) === targetName
+
+  return [
+    ...(departureIsAlight ? [] : [departurePoint?.commonName]),
+    ...points.slice(0, index).map(point => point?.name),
+  ].map(normalise).filter(Boolean)
 }
 
 /*
@@ -425,15 +430,13 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
 
     const platformConditions = getArrivalPlatformConditions(tip)
 
-    // `requiredStations` distinguishes route patterns and must match this
-    // service's actual calling points even when its arrival platform is known.
+    // `requiredStations` is route evidence for inferring advice when the live
+    // platform is unknown; a known arrival platform is authoritative.
     const requiredStations = Array.isArray(tip?.requiredStations)
       ? tip.requiredStations
       : []
     const requiredStationMatch = requiredStations.length > 0 &&
       includesAnyNormalised(requiredStations, livePriorCallingPoints)
-
-    if (requiredStations.length > 0 && !requiredStationMatch) return []
 
     // When the live arrival platform is unknown, a matching route pattern
     // can still verify the platform if formation is known.
@@ -481,19 +484,7 @@ export function resolveNationalRailPlatformTips({ leg, nextLeg, tips = [] }) {
     return [materialised]
   })
 
-    // A null `connectingLine` is the generic fallback. If an authored tip
-  // explicitly matches the actual onward connection, do not also return
-  // generic/null tips: they are intended only for every other connection,
-  // exit, bus, walking transfer, or unmatched onward line.
-  const connectionSpecificMatches = matches.filter(
-    tip => tip?.connection?.connectingLine != null
-  )
-
-  const preferredMatches = connectionSpecificMatches.length > 0
-    ? connectionSpecificMatches
-    : matches
-
-  const scored = preferredMatches.map(tip => {
+  const scored = matches.map(tip => {
     let score = 0
     if (tip.previousStop) score += 20
     if (getArrivalPlatformConditions(tip).length && arrivalPlatform) score += 25
@@ -646,16 +637,8 @@ export function resolveScheduledNationalRailPlatformTips({ leg, nextLeg, tips = 
     }]
   })
 
-    const connectionSpecificMatches = matches.filter(
-    tip => tip?.connection?.connectingLine != null
-  )
-
-  const preferredMatches = connectionSpecificMatches.length > 0
-    ? connectionSpecificMatches
-    : matches
-
   return {
-    tips: preferredMatches,
-    reason: preferredMatches.length ? null : 'No schedule-verified National Rail platform tip',
+      tips: matches,
+      reason: matches.length ? null : 'No schedule-verified National Rail platform tip',
   }
 }

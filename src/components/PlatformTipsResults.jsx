@@ -761,7 +761,7 @@ function PlatformTipsResults({ selectedStation }) {
             <div className="flex flex-col gap-4 items-center lg:items-stretch">
               {uniqueTips.map((tip, i) => (
                 <div key={`${tip.id}-${i}`} className="w-full max-w-2xl lg:max-w-none">
-                  <PlatformTipDisplay tip={tip} selectedLine={selectedLine} tips={uniqueTips} />
+                  <PlatformTipDisplay tip={tip} selectedLine={selectedLine} />
                 </div>
               ))}
             </div>
@@ -780,7 +780,7 @@ function PlatformTipsResults({ selectedStation }) {
   )
 }
 
-function PlatformTipDisplay({ tip, selectedLine, tips }) {
+function PlatformTipDisplay({ tip, selectedLine }) {
   if (!tip) return null
 
   const { position, reason, connection } = tip
@@ -1010,16 +1010,6 @@ function sideLabel(pos) {
 
   const connectionLabel = getConnectionLabel()
 
-  const hasOtherSpecificTips = tips.some(t =>
-    t.id !== tip.id &&
-    t.connection?.connectingLine !== null &&
-    t.connection?.connectingLine !== undefined
-  )
-
-  const displayLabel = connectionLabel === 'For any transfer or exit' && hasOtherSpecificTips
-    ? 'For any other transfer or exit'
-    : connectionLabel
-
   const groupedNationalRailPositions = (() => {
     if (!isNationalRail || !isMultiple) return []
 
@@ -1052,9 +1042,9 @@ function sideLabel(pos) {
       <div className="p-4">
         <div className="platform-tips-display-main flex flex-col lg:flex-row gap-4">
           <div className="platform-tips-display-details flex-1 lg:w-2/5 flex flex-col gap-3">
-            {displayLabel && (
+            {connectionLabel && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                <p className="text-xs font-semibold text-blue-700">{displayLabel}</p>
+                <p className="text-xs font-semibold text-blue-700">{connectionLabel}</p>
               </div>
             )}
 

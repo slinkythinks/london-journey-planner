@@ -7035,6 +7035,22 @@
       },
       "reason": "Very front of train for any exit or interchange."
     },
+    {
+      "id": "southeasternvic-anyarrival-nb",
+      "line": "southeastern",
+      "alightAt": "London Victoria",
+      "allowWithoutArrivalPlatform": true,
+      "connection": {
+        "type": "exit",
+        "connectingLine": null
+      },
+      "position": {
+        "carriage": 1,
+        "door": 1,
+        "side": null
+      },
+      "reason": "Very front of train for any exit or interchange."
+    },
 
 
     {
@@ -7678,11 +7694,27 @@
           "trainImageHint": "middle"
         },
         {
+          "label": "For interchange bridge or side exit to Croydon Town Centre",
+          "carriage": 5,
+          "door": 2,
+          "side": null,
+          "trainImageHint": "middle",
+          "formation": [12]
+        },
+        {
           "label": "For main exit, tram and bus connections",
           "carriage": 8,
           "door": 2,
           "side": null,
           "formation": [8],
+          "trainImageHint": "rear"
+        },
+        {
+          "label": "For main exit, tram and bus connections",
+          "carriage": 12,
+          "door": 2,
+          "side": null,
+          "formation": [12],
           "trainImageHint": "rear"
         }
       ]
@@ -8548,7 +8580,7 @@
     "line": "southern",
     "alightAt": "Sutton (London)",
     "platforms": ["2"],
-    "requiredStations": ["Carshalton"],
+    "requiredStations": ["Carshalton", "London Bridge", "Norwood Junction"],
     "connection": {
       "type": "exit",
       "connectingLine": null
